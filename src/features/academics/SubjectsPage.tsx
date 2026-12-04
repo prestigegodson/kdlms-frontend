@@ -11,11 +11,13 @@ import {
 } from "@/api/subjectGroups";
 import {
   activateSubject,
+  bulkDeleteSubjects,
   createSubject,
   deactivateSubject,
   deleteSubject,
   listSubjects,
   type SubjectAssessmentPeriods,
+  type SubjectBulkDeleteResult,
   type SubjectView,
   updateSubject,
 } from "@/api/subjects";
@@ -33,6 +35,7 @@ import { FormField } from "@/components/ui/FormField";
 import { Input } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { ResultDialog } from "@/components/ui/ResultDialog";
 import { SearchInput } from "@/components/ui/SearchInput";
 import { Select } from "@/components/ui/Select";
 import { Spinner } from "@/components/ui/Spinner";
@@ -381,6 +384,16 @@ function AdminSubjects() {
   const [createOpen, setCreateOpen] = useState(false);
   const [editing, setEditing] = useState<SubjectView | null>(null);
   const [deleting, setDeleting] = useState<SubjectView | null>(null);
+  // Bulk delete is offered for early-years learning areas only, to the same
+  // SCHOOL_ADMIN-only audience as the single-row Delete.
+  const bulkDeleteEnabled = canDelete && groupsEnabled;
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [bulkDeleting, setBulkDeleting] = useState(false);
+  // Names are captured at confirm time - the reload that follows drops the deleted rows.
+  const [bulkDeleteResult, setBulkDeleteResult] = useState<{
+    result: SubjectBulkDeleteResult;
+    names: Map<string, string>;
+  } | null>(null);
   const [managingGroups, setManagingGroups] = useState(false);
   const [copying, setCopying] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -449,6 +462,30 @@ function AdminSubjects() {
         (groupFilter === UNGROUPED_FILTER ? !subject.subjectGroupId : subject.subjectGroupId === groupFilter)) &&
       (!gradedFilter || (subject.graded && subject.assessmentPeriods === gradedFilter)),
   );
+  // Derived rather than pruned via an effect: a selection hidden by a filter
+  // (or gone after a reload) is never acted on.
+  const selectedSubjects = bulkDeleteEnabled ? visibleSubjects.filter((subject) => selectedIds.has(subject.id)) : [];
+
+  function toggleSelected(subjectId: string) {
+    setSelectedIds((current) => {
+      const next = new Set(current);
+      if (next.has(subjectId)) next.delete(subjectId);
+      else next.add(subjectId);
+      return next;
+    });
+  }
+
+  function toggleSection(sectionSubjects: SubjectView[], select: boolean) {
+    setSelectedIds((current) => {
+      const next = new Set(current);
+      for (const subject of sectionSubjects) {
+        if (select) next.add(subject.id);
+        else next.delete(subject.id);
+      }
+      return next;
+    });
+  }
+
   const sections: SubjectSection[] = groupsEnabled
     ? sectionByGroup(visibleSubjects, terms.ungrouped)
     : [{ label: "", subjects: visibleSubjects }];
@@ -501,6 +538,7 @@ function AdminSubjects() {
               onChange={(nextLevelId) => {
                 setSelectedLevelId(nextLevelId);
                 setSelectedGroupFilter("");
+                setSelectedIds(new Set());
               }}
             />
           </FormField>
@@ -573,89 +611,127 @@ function AdminSubjects() {
           title={gradedFilter ? `No ${terms.items} match these filters` : `No ${terms.items} in this ${terms.group}`}
         />
       )}
+      {selectedSubjects.length > 0 && (
+        <div
+          role="toolbar"
+          aria-label={`Selected ${terms.items}`}
+          className="flex flex-wrap items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 px-4 py-2"
+        >
+          <span className="text-sm font-medium text-slate-700">{selectedSubjects.length} selected</span>
+          <Button size="sm" variant="danger" onClick={() => setBulkDeleting(true)}>
+            Delete selected
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => setSelectedIds(new Set())}>
+            Clear
+          </Button>
+        </div>
+      )}
+
       {visibleSubjects.length > 0 && (
         <div className="space-y-6">
-          {sections.map((section) => (
-            <Card key={section.label} className="p-0">
-              {section.label && (
-                <div className="border-b border-slate-100 px-4 py-2 text-sm font-medium text-slate-700">
-                  {section.label}
-                </div>
-              )}
-              <Table>
-                <TableHead>
-                  <TableRow>
-                    <TableHeaderCell>Name</TableHeaderCell>
-                    <TableHeaderCell>Code</TableHeaderCell>
-                    <TableHeaderCell>Terms</TableHeaderCell>
-                    <TableHeaderCell>Selective</TableHeaderCell>
-                    <TableHeaderCell>Graded</TableHeaderCell>
-                    <TableHeaderCell>Status</TableHeaderCell>
-                    {canManage && <TableHeaderCell>Actions</TableHeaderCell>}
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {section.subjects.map((subject) => (
-                    <TableRow key={subject.id}>
-                      <TableCell label="Name" className="font-medium text-slate-900">
-                        {subject.name}
-                      </TableCell>
-                      <TableCell label="Code">{subject.code ?? "—"}</TableCell>
-                      <TableCell label="Terms">
-                        <Badge variant="neutral">{termNumbersLabel(subject.termNumbers)}</Badge>
-                      </TableCell>
-                      <TableCell label="Selective">
-                        {subject.selective ? <Badge variant="neutral">Selective</Badge> : "—"}
-                      </TableCell>
-                      <TableCell label="Graded">
-                        {!subject.graded ? (
-                          <Badge variant="neutral">Non-graded</Badge>
-                        ) : subject.assessmentPeriods !== "BOTH" ? (
-                          <Badge variant="neutral">{ASSESSMENT_PERIOD_LABELS[subject.assessmentPeriods]}</Badge>
-                        ) : (
-                          "—"
+          {sections.map((section) => {
+            const sectionAllSelected = section.subjects.every((subject) => selectedIds.has(subject.id));
+            const sectionLabel = section.label || terms.Items;
+            return (
+              <Card key={section.label} className="p-0">
+                {section.label && (
+                  <div className="border-b border-slate-100 px-4 py-2 text-sm font-medium text-slate-700">
+                    {section.label}
+                  </div>
+                )}
+                <Table>
+                  <TableHead>
+                    <TableRow>
+                      {bulkDeleteEnabled && (
+                        <TableHeaderCell className="w-10">
+                          <Checkbox
+                            aria-label={`Select all in ${sectionLabel}`}
+                            checked={sectionAllSelected}
+                            onChange={() => toggleSection(section.subjects, !sectionAllSelected)}
+                          />
+                        </TableHeaderCell>
+                      )}
+                      <TableHeaderCell>Name</TableHeaderCell>
+                      <TableHeaderCell>Code</TableHeaderCell>
+                      <TableHeaderCell>Terms</TableHeaderCell>
+                      <TableHeaderCell>Selective</TableHeaderCell>
+                      <TableHeaderCell>Graded</TableHeaderCell>
+                      <TableHeaderCell>Status</TableHeaderCell>
+                      {canManage && <TableHeaderCell>Actions</TableHeaderCell>}
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {section.subjects.map((subject) => (
+                      <TableRow key={subject.id}>
+                        {bulkDeleteEnabled && (
+                          <TableCell label="Select">
+                            <Checkbox
+                              aria-label={`Select ${subject.name}`}
+                              checked={selectedIds.has(subject.id)}
+                              onChange={() => toggleSelected(subject.id)}
+                            />
+                          </TableCell>
                         )}
-                      </TableCell>
-                      <TableCell label="Status">
-                        <Badge variant={subject.status === "ACTIVE" ? "success" : "neutral"}>
-                          {subject.status}
-                        </Badge>
-                      </TableCell>
-                      {canManage && (
-                        <TableCell label="Actions">
-                          <div className="flex gap-3">
-                            <button
-                              type="button"
-                              className="text-brand-500 hover:text-brand-600"
-                              onClick={() => setEditing(subject)}
-                            >
-                              Edit
-                            </button>
-                            <button
-                              type="button"
-                              className="text-slate-500 hover:text-slate-700"
-                              onClick={() => toggleActive(subject)}
-                            >
-                              {subject.status === "ACTIVE" ? "Deactivate" : "Activate"}
-                            </button>
-                            {canDelete && (
+                        <TableCell label="Name" className="font-medium text-slate-900">
+                          {subject.name}
+                        </TableCell>
+                        <TableCell label="Code">{subject.code ?? "—"}</TableCell>
+                        <TableCell label="Terms">
+                          <Badge variant="neutral">{termNumbersLabel(subject.termNumbers)}</Badge>
+                        </TableCell>
+                        <TableCell label="Selective">
+                          {subject.selective ? <Badge variant="neutral">Selective</Badge> : "—"}
+                        </TableCell>
+                        <TableCell label="Graded">
+                          {!subject.graded ? (
+                            <Badge variant="neutral">Non-graded</Badge>
+                          ) : subject.assessmentPeriods !== "BOTH" ? (
+                            <Badge variant="neutral">{ASSESSMENT_PERIOD_LABELS[subject.assessmentPeriods]}</Badge>
+                          ) : (
+                            "—"
+                          )}
+                        </TableCell>
+                        <TableCell label="Status">
+                          <Badge variant={subject.status === "ACTIVE" ? "success" : "neutral"}>
+                            {subject.status}
+                          </Badge>
+                        </TableCell>
+                        {canManage && (
+                          <TableCell label="Actions">
+                            <div className="flex gap-3">
                               <button
                                 type="button"
-                                className="text-red-600 hover:text-red-700"
-                                onClick={() => setDeleting(subject)}
+                                className="text-brand-500 hover:text-brand-600"
+                                onClick={() => setEditing(subject)}
                               >
-                                Delete
+                                Edit
                               </button>
-                            )}
-                          </div>
-                        </TableCell>
-                      )}
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </Card>
-          ))}
+                              <button
+                                type="button"
+                                className="text-slate-500 hover:text-slate-700"
+                                onClick={() => toggleActive(subject)}
+                              >
+                                {subject.status === "ACTIVE" ? "Deactivate" : "Activate"}
+                              </button>
+                              {canDelete && (
+                                <button
+                                  type="button"
+                                  className="text-red-600 hover:text-red-700"
+                                  onClick={() => setDeleting(subject)}
+                                >
+                                  Delete
+                                </button>
+                              )}
+                            </div>
+                          </TableCell>
+                        )}
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </Card>
+            );
+          })}
         </div>
       )}
 
@@ -749,7 +825,82 @@ function AdminSubjects() {
           onClose={() => setDeleting(null)}
         />
       )}
+      {bulkDeleting && selectedSubjects.length > 0 && (
+        <ConfirmDialog
+          title={`Delete ${selectedSubjects.length} ${selectedSubjects.length === 1 ? terms.item : terms.items}?`}
+          message={
+            <>
+              <ul className="mb-2 max-h-48 list-disc overflow-y-auto pl-5">
+                {selectedSubjects.map((subject) => (
+                  <li key={subject.id}>
+                    <strong>{subject.name}</strong>
+                  </li>
+                ))}
+              </ul>
+              These will be removed, along with any teacher assigned to them in a classroom. Any that already have
+              recorded assessments or learning content will be kept. This can't be undone.
+            </>
+          }
+          confirmLabel="Delete"
+          variant="danger"
+          onConfirm={async () => {
+            const names = new Map(selectedSubjects.map((subject) => [subject.id, subject.name]));
+            const result = await bulkDeleteSubjects(selectedSubjects.map((subject) => subject.id));
+            setBulkDeleting(false);
+            setSelectedIds(new Set());
+            setBulkDeleteResult({ result, names });
+            load();
+          }}
+          onClose={() => setBulkDeleting(false)}
+        />
+      )}
+      {bulkDeleteResult && (
+        <BulkDeleteResultDialog
+          result={bulkDeleteResult.result}
+          names={bulkDeleteResult.names}
+          terms={terms}
+          onClose={() => setBulkDeleteResult(null)}
+        />
+      )}
     </div>
+  );
+}
+
+function BulkDeleteResultDialog({
+  result,
+  names,
+  terms,
+  onClose,
+}: {
+  result: SubjectBulkDeleteResult;
+  names: Map<string, string>;
+  terms: SubjectTerms;
+  onClose: () => void;
+}) {
+  const failures = result.outcomes.filter((outcome) => !outcome.success);
+  const deleted = result.outcomes.length - failures.length;
+  return (
+    <ResultDialog
+      variant={failures.length === 0 ? "success" : "error"}
+      title={failures.length === 0 ? `${terms.Items} deleted` : `Some ${terms.items} weren't deleted`}
+      message={
+        <>
+          <p>
+            Deleted {deleted} of {result.outcomes.length}.
+          </p>
+          {failures.length > 0 && (
+            <ul className="mt-2 list-disc space-y-1 pl-5">
+              {failures.map((outcome) => (
+                <li key={outcome.subjectId}>
+                  <strong>{names.get(outcome.subjectId) ?? `Unknown ${terms.item}`}</strong>: {outcome.message}
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      }
+      onClose={onClose}
+    />
   );
 }
 

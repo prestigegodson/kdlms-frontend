@@ -28,6 +28,7 @@ vi.mock("@/api/subjects", async () => {
     activateSubject: vi.fn(),
     deactivateSubject: vi.fn(),
     deleteSubject: vi.fn(),
+    bulkDeleteSubjects: vi.fn(),
     copySubjects: vi.fn(),
   };
 });
@@ -680,6 +681,82 @@ describe("SubjectsPage", () => {
     await user.click(screen.getByRole("button", { name: "Add learning area" }));
     const dialog = await screen.findByRole("dialog", { name: "Add learning area" });
     expect(within(dialog).getByLabelText("Subject")).toBeInTheDocument();
+  });
+
+  describe("bulk delete of learning areas", () => {
+    beforeEach(() => {
+      vi.mocked(levelsApi.listLevels).mockResolvedValue([NURSERY_LEVEL, SECONDARY_LEVEL]);
+    });
+
+    it("selects a whole section, confirms, deletes the selection and reloads", async () => {
+      mockSubjects([GROUPED_SUBJECT, UNGROUPED_SUBJECT]);
+      vi.mocked(subjectsApi.bulkDeleteSubjects).mockResolvedValue({
+        outcomes: [{ subjectId: "subject-1", success: true }],
+      });
+      const user = userEvent.setup();
+
+      renderAsSchoolAdmin();
+      await screen.findByText("Basic Science");
+      expect(screen.queryByRole("toolbar")).not.toBeInTheDocument();
+
+      await user.click(screen.getByLabelText("Select all in Sciences"));
+      const toolbar = screen.getByRole("toolbar");
+      expect(within(toolbar).getByText("1 selected")).toBeInTheDocument();
+
+      await user.click(within(toolbar).getByRole("button", { name: "Delete selected" }));
+      const dialog = await screen.findByRole("dialog", { name: "Delete 1 learning area?" });
+      expect(within(dialog).getByText("Basic Science")).toBeInTheDocument();
+      await user.click(within(dialog).getByRole("button", { name: "Delete" }));
+
+      expect(subjectsApi.bulkDeleteSubjects).toHaveBeenCalledWith(["subject-1"]);
+      expect(await screen.findByRole("dialog", { name: "Learning areas deleted" })).toHaveTextContent(
+        "Deleted 1 of 1.",
+      );
+      expect(subjectsApi.listSubjects).toHaveBeenCalledTimes(2);
+    });
+
+    it("lists each learning area that couldn't be deleted with the server's reason", async () => {
+      mockSubjects([GROUPED_SUBJECT, UNGROUPED_SUBJECT]);
+      vi.mocked(subjectsApi.bulkDeleteSubjects).mockResolvedValue({
+        outcomes: [
+          { subjectId: "subject-1", success: true },
+          { subjectId: "subject-2", success: false, message: "'Mathematics' has recorded assessments" },
+        ],
+      });
+      const user = userEvent.setup();
+
+      renderAsSchoolAdmin();
+      await screen.findByText("Basic Science");
+
+      await user.click(screen.getByLabelText("Select Basic Science"));
+      await user.click(screen.getByLabelText("Select Mathematics"));
+      await user.click(screen.getByRole("button", { name: "Delete selected" }));
+      const dialog = await screen.findByRole("dialog", { name: "Delete 2 learning areas?" });
+      await user.click(within(dialog).getByRole("button", { name: "Delete" }));
+
+      expect(subjectsApi.bulkDeleteSubjects).toHaveBeenCalledWith(["subject-1", "subject-2"]);
+      const result = await screen.findByRole("dialog", { name: "Some learning areas weren't deleted" });
+      expect(result).toHaveTextContent("Deleted 1 of 2.");
+      expect(result).toHaveTextContent("Mathematics: 'Mathematics' has recorded assessments");
+    });
+
+    it("offers no selection to a BRANCH_ADMIN", async () => {
+      mockSubjects([GROUPED_SUBJECT]);
+
+      renderAsBranchAdmin();
+      await screen.findByText("Basic Science");
+
+      expect(screen.queryByLabelText("Select Basic Science")).not.toBeInTheDocument();
+    });
+  });
+
+  it("offers no bulk selection on a primary/secondary level", async () => {
+    mockSubjects([UNGROUPED_SUBJECT]);
+
+    renderAsSchoolAdmin();
+    await screen.findByText("Mathematics");
+
+    expect(screen.queryByLabelText("Select Mathematics")).not.toBeInTheDocument();
   });
 
   it("shows a flat subject list with no group controls on a primary/secondary level", async () => {

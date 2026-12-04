@@ -134,3 +134,27 @@ export interface CopySubjectsRequest {
 export function copySubjects(request: CopySubjectsRequest): Promise<SubjectCopyResult> {
   return apiFetch<SubjectCopyResult>(`${BASE}/copy`, { method: "POST", body: JSON.stringify(request) });
 }
+
+/** Mirrors backend academics BulkDeleteSubjectsUseCase.SubjectDeleteOutcome. {@code message} is unset on a successful row. */
+export interface SubjectDeleteOutcome {
+  subjectId: string;
+  success: boolean;
+  message?: string;
+}
+
+/** Mirrors backend academics BulkDeleteSubjectsUseCase.BulkDeleteResult. */
+export interface SubjectBulkDeleteResult {
+  outcomes: SubjectDeleteOutcome[];
+}
+
+/**
+ * SCHOOL_ADMIN-only. Deletes each selected subject under the same rules as
+ * {@link deleteSubject}; a subject that can't be deleted (e.g. recorded
+ * assessments) is reported as a failed outcome rather than failing the rest.
+ */
+export function bulkDeleteSubjects(subjectIds: string[]): Promise<SubjectBulkDeleteResult> {
+  return apiFetch<SubjectBulkDeleteResult>(`${BASE}/bulk-delete`, {
+    method: "POST",
+    body: JSON.stringify({ subjectIds }),
+  });
+}
