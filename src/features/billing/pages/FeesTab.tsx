@@ -1,19 +1,33 @@
-import { Plus } from "lucide-react";
+import { Pencil, Plus, Trash2, Users } from "lucide-react";
 import { useEffect, useState } from "react";
 import { deleteFee, type FeeView, listFees } from "@/api/billing";
 import { ApiError } from "@/api/client";
 import { can } from "@/auth/permissions";
+import { ActionMenu, type ActionMenuItem } from "@/components/ui/ActionMenu";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Skeleton } from "@/components/ui/Skeleton";
-import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from "@/components/ui/Table";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeaderCell,
+  TableRow,
+} from "@/components/ui/Table";
 import { FeeFormModal } from "@/features/billing/components/FeeFormModal";
+import { FeeOptInsModal } from "@/features/billing/components/FeeOptInsModal";
 import { OtherPaymentItemsSection } from "@/features/billing/components/OtherPaymentItemsSection";
 import { useAuthStore } from "@/stores/authStore";
 import { useFeatureStore } from "@/stores/featureStore";
+
+/** Only an optional STANDARD fee has opt-ins - a school-bus fee's pupils are its riders, managed on the Transport tab. */
+function hasOptIns(fee: FeeView): boolean {
+  return !fee.compulsory && fee.kind !== "TRANSPORT";
+}
 
 /**
  * The fee catalogue - a definition list, no amounts - and, below it, the "other payment" items
@@ -28,11 +42,14 @@ export function FeesTab() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [editingFee, setEditingFee] = useState<FeeView | "new" | null>(null);
   const [deletingFee, setDeletingFee] = useState<FeeView | null>(null);
+  const [viewingOptInsFee, setViewingOptInsFee] = useState<FeeView | null>(null);
 
   function load() {
     listFees()
       .then(setFees)
-      .catch((err: unknown) => setLoadError(err instanceof ApiError ? err.message : "Failed to load fees"));
+      .catch((err: unknown) =>
+        setLoadError(err instanceof ApiError ? err.message : "Failed to load fees"),
+      );
   }
 
   useEffect(load, []);
@@ -44,6 +61,26 @@ export function FeesTab() {
     await deleteFee(fee.id);
     setDeletingFee(null);
     load();
+  }
+
+  // Grouped into one ActionMenu, the ResultTemplatesPage convention. "Pupils" is read-only, so a
+  // BRANCH_ADMIN sees it too; Edit/Delete stay SCHOOL_ADMIN-only.
+  function feeActions(fee: FeeView): ActionMenuItem[] {
+    const items: ActionMenuItem[] = [];
+    if (hasOptIns(fee)) {
+      items.push({ label: "Pupils", icon: Users, onSelect: () => setViewingOptInsFee(fee) });
+    }
+    if (canManage) {
+      items.push({ label: "Edit", icon: Pencil, onSelect: () => setEditingFee(fee) });
+      items.push({
+        label: "Delete",
+        icon: Trash2,
+        variant: "danger",
+        separated: items.length > 0,
+        onSelect: () => setDeletingFee(fee),
+      });
+    }
+    return items;
   }
 
   if (loadError) {
@@ -59,6 +96,8 @@ export function FeesTab() {
       </div>
     );
   }
+
+  const showActions = canManage || fees.some(hasOptIns);
 
   return (
     <div className="space-y-4">
@@ -89,7 +128,7 @@ export function FeesTab() {
               <TableHeaderCell>Classes</TableHeaderCell>
               <TableHeaderCell>Compulsory</TableHeaderCell>
               <TableHeaderCell>Status</TableHeaderCell>
-              {canManage && <TableHeaderCell>Actions</TableHeaderCell>}
+              {showActions && <TableHeaderCell>Actions</TableHeaderCell>}
             </TableRow>
           </TableHead>
           <TableBody>
@@ -98,9 +137,7 @@ export function FeesTab() {
                 <TableCell label="Name">
                   <span className="flex items-center gap-2">
                     {fee.name}
-                    {fee.kind === "TRANSPORT" && (
-                      <Badge variant="neutral">School bus</Badge>
-                    )}
+                    {fee.kind === "TRANSPORT" && <Badge variant="neutral">School bus</Badge>}
                     {fee.priceVariesByTerm && <Badge variant="neutral">Per term</Badge>}
                   </span>
                 </TableCell>
@@ -120,18 +157,17 @@ export function FeesTab() {
                   </Badge>
                 </TableCell>
                 <TableCell label="Status">
-                  <Badge variant={fee.active ? "success" : "neutral"}>{fee.active ? "Active" : "Inactive"}</Badge>
+                  <Badge variant={fee.active ? "success" : "neutral"}>
+                    {fee.active ? "Active" : "Inactive"}
+                  </Badge>
                 </TableCell>
-                {canManage && (
+                {showActions && (
                   <TableCell label="Actions">
-                    <div className="flex gap-3">
-                      <Button variant="ghost" size="sm" onClick={() => setEditingFee(fee)}>
-                        Edit
-                      </Button>
-                      <Button variant="ghost" size="sm" onClick={() => setDeletingFee(fee)}>
-                        Delete
-                      </Button>
-                    </div>
+                    {feeActions(fee).length > 0 && (
+                      <div className="flex justify-end sm:justify-start">
+                        <ActionMenu items={feeActions(fee)} ariaLabel={`Actions for ${fee.name}`} />
+                      </div>
+                    )}
                   </TableCell>
                 )}
               </TableRow>
@@ -147,6 +183,10 @@ export function FeesTab() {
           onClose={() => setEditingFee(null)}
           onSaved={load}
         />
+      )}
+
+      {viewingOptInsFee && (
+        <FeeOptInsModal fee={viewingOptInsFee} onClose={() => setViewingOptInsFee(null)} />
       )}
 
       {deletingFee && (

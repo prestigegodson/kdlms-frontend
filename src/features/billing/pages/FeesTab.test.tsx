@@ -12,7 +12,24 @@ import { resetFeatureStore, useFeatureStore } from "@/stores/featureStore";
 
 vi.mock("@/api/billing", async () => {
   const actual = await vi.importActual<typeof import("@/api/billing")>("@/api/billing");
-  return { ...actual, listFees: vi.fn(), createFee: vi.fn(), updateFee: vi.fn(), deleteFee: vi.fn() };
+  return {
+    ...actual,
+    listFees: vi.fn(),
+    createFee: vi.fn(),
+    updateFee: vi.fn(),
+    deleteFee: vi.fn(),
+  };
+});
+
+vi.mock("@/api/sessions", async () => {
+  const actual = await vi.importActual<typeof import("@/api/sessions")>("@/api/sessions");
+  return {
+    ...actual,
+    listSessions: vi
+      .fn()
+      .mockResolvedValue({ content: [], totalElements: 0, totalPages: 0, number: 0, size: 50 }),
+    listTerms: vi.fn().mockResolvedValue([]),
+  };
 });
 
 vi.mock("@/api/levels", async () => {
@@ -45,6 +62,17 @@ const TUITION: FeeView = {
   priceVariesByTerm: false,
   createdAt: "2026-01-01T00:00:00Z",
   updatedAt: "2026-01-01T00:00:00Z",
+};
+
+const SWIMMING: FeeView = { ...TUITION, id: "fee-2", name: "Swimming", compulsory: false };
+
+const SCHOOL_BUS: FeeView = {
+  ...TUITION,
+  id: "fee-3",
+  kind: "TRANSPORT",
+  name: "School bus",
+  compulsory: false,
+  levels: [],
 };
 
 function signInAs(role: "SCHOOL_ADMIN" | "BRANCH_ADMIN") {
@@ -101,9 +129,11 @@ describe("FeesTab", () => {
     vi.mocked(billingApi.listFees).mockResolvedValue([TUITION]);
     await user.click(within(dialog).getByRole("button", { name: "Add fee" }));
 
-    await waitFor(() => expect(billingApi.createFee).toHaveBeenCalledWith(
-      expect.objectContaining({ name: "Tuition", levelIds: ["level-1"] }),
-    ));
+    await waitFor(() =>
+      expect(billingApi.createFee).toHaveBeenCalledWith(
+        expect.objectContaining({ name: "Tuition", levelIds: ["level-1"] }),
+      ),
+    );
   });
 
   it("a BRANCH_ADMIN sees no write controls", async () => {
@@ -114,26 +144,72 @@ describe("FeesTab", () => {
 
     await screen.findByText("Tuition");
     expect(screen.queryByRole("button", { name: "Add fee" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Edit" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Actions for Tuition" })).not.toBeInTheDocument();
+  });
+
+  it("offers Pupils only for an optional standard fee, grouped with Edit and Delete", async () => {
+    vi.mocked(billingApi.listFees).mockResolvedValue([TUITION, SWIMMING, SCHOOL_BUS]);
+    const user = userEvent.setup();
+
+    render(<FeesTab />);
+    await screen.findByText("Swimming");
+
+    await user.click(screen.getByRole("button", { name: "Actions for Swimming" }));
+    expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
+      "Pupils",
+      "Edit",
+      "Delete",
+    ]);
+    await user.keyboard("{Escape}");
+
+    await user.click(screen.getByRole("button", { name: "Actions for Tuition" }));
+    expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
+      "Edit",
+      "Delete",
+    ]);
+    await user.keyboard("{Escape}");
+
+    await user.click(screen.getByRole("button", { name: "Actions for School bus" }));
+    expect(screen.queryByRole("menuitem", { name: "Pupils" })).not.toBeInTheDocument();
+  });
+
+  it("a BRANCH_ADMIN can still list an optional fee's pupils", async () => {
+    signInAs("BRANCH_ADMIN");
+    vi.mocked(billingApi.listFees).mockResolvedValue([TUITION, SWIMMING]);
+    const user = userEvent.setup();
+
+    render(<FeesTab />);
+    await screen.findByText("Swimming");
+
+    expect(screen.queryByRole("button", { name: "Actions for Tuition" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Actions for Swimming" }));
+    expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Pupils"]);
+    await user.click(screen.getByRole("menuitem", { name: "Pupils" }));
+    expect(await screen.findByRole("dialog", { name: "Pupils · Swimming" })).toBeInTheDocument();
   });
 
   it("renders a delete rejection's message inline, without closing the confirm dialog", async () => {
     vi.mocked(billingApi.listFees).mockResolvedValue([TUITION]);
     vi.mocked(billingApi.deleteFee).mockRejectedValue(
-      new ApiError(422, "'Tuition' has recorded payments and can no longer be deleted - deactivate it instead."),
+      new ApiError(
+        422,
+        "'Tuition' has recorded payments and can no longer be deleted - deactivate it instead.",
+      ),
     );
     const user = userEvent.setup();
 
     render(<FeesTab />);
     await screen.findByText("Tuition");
 
-    await user.click(screen.getByRole("button", { name: "Delete" }));
+    await user.click(screen.getByRole("button", { name: "Actions for Tuition" }));
+    await user.click(screen.getByRole("menuitem", { name: "Delete" }));
     const dialog = await screen.findByRole("dialog", { name: "Delete fee" });
     await user.click(within(dialog).getByRole("button", { name: "Delete" }));
 
     expect(
-      await screen.findByText("'Tuition' has recorded payments and can no longer be deleted - deactivate it instead."),
+      await screen.findByText(
+        "'Tuition' has recorded payments and can no longer be deleted - deactivate it instead.",
+      ),
     ).toBeInTheDocument();
     expect(screen.getByRole("dialog", { name: "Delete fee" })).toBeInTheDocument();
   });
@@ -147,7 +223,9 @@ describe("FeesTab", () => {
 
     await user.click(screen.getByRole("button", { name: "Add fee" }));
     const dialog = await screen.findByRole("dialog", { name: "Add fee" });
-    const priceVariesByTerm = within(dialog).getByRole("checkbox", { name: /Price varies by term/ });
+    const priceVariesByTerm = within(dialog).getByRole("checkbox", {
+      name: /Price varies by term/,
+    });
 
     // Every term ticked by default (a fresh TERMLY fee) - the checkbox is enabled.
     expect(priceVariesByTerm).toBeEnabled();
@@ -173,7 +251,8 @@ describe("FeesTab", () => {
     render(<FeesTab />);
     await screen.findByText("Tuition");
 
-    await user.click(screen.getByRole("button", { name: "Edit" }));
+    await user.click(screen.getByRole("button", { name: /^Actions for / }));
+    await user.click(screen.getByRole("menuitem", { name: "Edit" }));
     const dialog = await screen.findByRole("dialog", { name: "Edit fee" });
     await user.click(within(dialog).getByRole("button", { name: "Save changes" }));
 

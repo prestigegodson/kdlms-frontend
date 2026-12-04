@@ -75,7 +75,9 @@ const OPTIONS: ProspectiveBillOptionsView = {
   sessionId: "session-1",
   sessionName: "2027/2028",
   currency: "NGN",
-  fees: [{ feeId: "fee-1", feeName: "Tuition", compulsory: true, priced: true, standardAmount: 10000 }],
+  fees: [
+    { feeId: "fee-1", feeName: "Tuition", compulsory: true, priced: true, standardAmount: 10000 },
+  ],
   routes: [],
 };
 
@@ -162,15 +164,17 @@ describe("ProspectiveBillTab", () => {
     await user.type(screen.getByLabelText("Child's full name"), "Ada Obi");
     await user.click(screen.getByRole("button", { name: "Preview" }));
 
-    await waitFor(() => expect(billingApi.previewProspectiveBill).toHaveBeenCalledWith(
-      expect.objectContaining({
-        fullName: "Ada Obi",
-        guardianEmail: null,
-        levelId: "level-primary",
-        termId: "term-1",
-        fees: [{ feeId: "fee-1", selected: true, overrideAmount: null }],
-      }),
-    ));
+    await waitFor(() =>
+      expect(billingApi.previewProspectiveBill).toHaveBeenCalledWith(
+        expect.objectContaining({
+          fullName: "Ada Obi",
+          guardianEmail: null,
+          levelId: "level-primary",
+          termId: "term-1",
+          fees: [{ feeId: "fee-1", selected: true, overrideAmount: null }],
+        }),
+      ),
+    );
     expect(await screen.findByText("Ada Obi")).toBeInTheDocument();
     // Appears twice - the Tuition line and the total row both show the same single-fee amount.
     expect(screen.getAllByText("₦10,000.00").length).toBeGreaterThan(0);
@@ -190,15 +194,20 @@ describe("ProspectiveBillTab", () => {
 
     await user.click(screen.getByRole("button", { name: "Email guardian" }));
 
-    await waitFor(() => expect(billingApi.emailProspectiveBill).toHaveBeenCalledWith(
-      expect.objectContaining({ guardianEmail: "parent@example.com" }),
-    ));
+    await waitFor(() =>
+      expect(billingApi.emailProspectiveBill).toHaveBeenCalledWith(
+        expect.objectContaining({ guardianEmail: "parent@example.com" }),
+      ),
+    );
     expect(await screen.findByText("Sent to parent@example.com.")).toBeInTheDocument();
   });
 
   it("shows a server validation error rather than silently failing", async () => {
     vi.mocked(billingApi.previewProspectiveBill).mockRejectedValue(
-      new ApiError(422, "This level has no price set for the following compulsory fee(s): Tuition."),
+      new ApiError(
+        422,
+        "This level has no price set for the following compulsory fee(s): Tuition.",
+      ),
     );
     const user = userEvent.setup();
 
@@ -206,6 +215,8 @@ describe("ProspectiveBillTab", () => {
     await user.type(screen.getByLabelText("Child's full name"), "Ada Obi");
     await user.click(screen.getByRole("button", { name: "Preview" }));
 
-    expect(await screen.findByText(/no price set for the following compulsory fee/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/no price set for the following compulsory fee/),
+    ).toBeInTheDocument();
   });
 });

@@ -247,6 +247,8 @@ export interface BillSummaryView {
   creditApplied: number;
   /** This term's overpayment moved on to another term (D10'). */
   creditTransferred: number;
+  /** Every optional fee this student is opted into for the term - drives the Bills tab's optional-fee filter. */
+  selectedOptionalFeeIds: string[];
 }
 
 /** Mirrors backend billing.application.port.in.BranchBillingSummaryView.LevelSummary. */
@@ -277,12 +279,37 @@ export function listFees(): Promise<FeeView[]> {
   return apiFetch<FeeView[]>(FEES_BASE);
 }
 
+/** Mirrors backend billing.application.port.in.FeeOptInsView - the students opted in to one optional fee for one term. */
+export interface FeeOptInsView {
+  feeId: string;
+  feeName: string;
+  termId: string;
+  students: FeeOptInStudent[];
+}
+
+export interface FeeOptInStudent {
+  studentId: string;
+  studentName: string;
+  admissionNumber: string | null;
+  /** `true` when the opt-in is scoped to this term alone, `false` when it's a standing (recurring) opt-in. */
+  thisTermOnly: boolean;
+}
+
+/** Students opted in to an optional STANDARD fee for `termId` - a compulsory or school-bus fee is refused (422). */
+export function listFeeOptIns(feeId: string, termId: string): Promise<FeeOptInsView> {
+  const params = new URLSearchParams({ termId });
+  return apiFetch<FeeOptInsView>(`${FEES_BASE}/${feeId}/students?${params}`);
+}
+
 export function createFee(request: SaveFeeRequest): Promise<FeeView> {
   return apiFetch<FeeView>(FEES_BASE, { method: "POST", body: JSON.stringify(request) });
 }
 
 export function updateFee(feeId: string, request: SaveFeeRequest): Promise<FeeView> {
-  return apiFetch<FeeView>(`${FEES_BASE}/${feeId}`, { method: "PUT", body: JSON.stringify(request) });
+  return apiFetch<FeeView>(`${FEES_BASE}/${feeId}`, {
+    method: "PUT",
+    body: JSON.stringify(request),
+  });
 }
 
 export function deleteFee(feeId: string): Promise<void> {
@@ -293,8 +320,13 @@ export function getBillingSettings(): Promise<BillingSettingsView> {
   return apiFetch<BillingSettingsView>(SETTINGS_BASE);
 }
 
-export function saveBillingSettings(request: SaveBillingSettingsRequest): Promise<BillingSettingsView> {
-  return apiFetch<BillingSettingsView>(SETTINGS_BASE, { method: "PUT", body: JSON.stringify(request) });
+export function saveBillingSettings(
+  request: SaveBillingSettingsRequest,
+): Promise<BillingSettingsView> {
+  return apiFetch<BillingSettingsView>(SETTINGS_BASE, {
+    method: "PUT",
+    body: JSON.stringify(request),
+  });
 }
 
 /** branchId is optional for a BRANCH_ADMIN - their own branch is derived server-side; a SCHOOL_ADMIN must supply one. */
@@ -335,14 +367,21 @@ export function getStudentBill(studentId: string, termId: string): Promise<BillV
 }
 
 /** One branch's one level's whole roster for one term - every student, a non-billable one shown as "No bill". branchId optional for a BRANCH_ADMIN (own branch derived server-side); a SCHOOL_ADMIN must supply one. */
-export function getLevelBills(levelId: string, termId: string, branchId?: string): Promise<BillSummaryView[]> {
+export function getLevelBills(
+  levelId: string,
+  termId: string,
+  branchId?: string,
+): Promise<BillSummaryView[]> {
   const params = new URLSearchParams({ termId });
   if (branchId) params.set("branchId", branchId);
   return apiFetch<BillSummaryView[]>(`${BILLING_BASE}/levels/${levelId}/bills?${params}`);
 }
 
 /** branchId is optional for a BRANCH_ADMIN - their own branch is derived server-side; a SCHOOL_ADMIN must supply one. */
-export function getBillingSummary(termId: string, branchId?: string): Promise<BranchBillingSummaryView> {
+export function getBillingSummary(
+  termId: string,
+  branchId?: string,
+): Promise<BranchBillingSummaryView> {
   const params = new URLSearchParams({ termId });
   if (branchId) params.set("branchId", branchId);
   return apiFetch<BranchBillingSummaryView>(`${BILLING_BASE}/summary?${params}`);
@@ -463,9 +502,14 @@ export interface ExtraRequest {
 }
 
 /** One student's optional-fee opt-ins, per-fee overrides, and custom charges for one term - see `StudentBillAdjustmentsView`'s own doc for the full-replace contract. */
-export function getStudentBillAdjustments(studentId: string, termId: string): Promise<StudentBillAdjustmentsView> {
+export function getStudentBillAdjustments(
+  studentId: string,
+  termId: string,
+): Promise<StudentBillAdjustmentsView> {
   const params = new URLSearchParams({ termId });
-  return apiFetch<StudentBillAdjustmentsView>(`${BILLING_BASE}/students/${studentId}/adjustments?${params}`);
+  return apiFetch<StudentBillAdjustmentsView>(
+    `${BILLING_BASE}/students/${studentId}/adjustments?${params}`,
+  );
 }
 
 /**
@@ -484,10 +528,13 @@ export function saveStudentBillAdjustments(
   transportDirection: TransportDirection | null,
 ): Promise<StudentBillAdjustmentsView> {
   const params = new URLSearchParams({ termId });
-  return apiFetch<StudentBillAdjustmentsView>(`${BILLING_BASE}/students/${studentId}/adjustments?${params}`, {
-    method: "PUT",
-    body: JSON.stringify({ fees, extras, transportRouteId, transportDirection }),
-  });
+  return apiFetch<StudentBillAdjustmentsView>(
+    `${BILLING_BASE}/students/${studentId}/adjustments?${params}`,
+    {
+      method: "PUT",
+      body: JSON.stringify({ fees, extras, transportRouteId, transportDirection }),
+    },
+  );
 }
 
 /**
@@ -518,7 +565,11 @@ function billExportPath(levelId: string, termId: string, branchId: string | unde
 }
 
 /** Creates a fresh export job, or regenerates/returns the existing one for this level+term. */
-export function createBillExport(levelId: string, termId: string, branchId?: string): Promise<BillExportView> {
+export function createBillExport(
+  levelId: string,
+  termId: string,
+  branchId?: string,
+): Promise<BillExportView> {
   return apiFetch<BillExportView>(billExportPath(levelId, termId, branchId), { method: "POST" });
 }
 
@@ -539,8 +590,14 @@ export async function getBillExport(
 }
 
 /** The finished ZIP archive - only call once the job is `READY`. */
-export function downloadBillExport(levelId: string, termId: string, branchId?: string): Promise<Blob> {
-  return apiFetchBlob(billExportPath(levelId, termId, branchId).replace("/exports?", "/exports/download?"));
+export function downloadBillExport(
+  levelId: string,
+  termId: string,
+  branchId?: string,
+): Promise<Blob> {
+  return apiFetchBlob(
+    billExportPath(levelId, termId, branchId).replace("/exports?", "/exports/download?"),
+  );
 }
 
 /** Mirrors backend billing.application.port.in.BillPublicationView.DeliveryCounters. */
@@ -615,13 +672,19 @@ export interface IssueMissingResult {
 const PUBLICATIONS_BASE = "/api/v1/billing/publications";
 
 /** branchId is optional for a BRANCH_ADMIN - their own branch is derived server-side; a SCHOOL_ADMIN must supply one. */
-export function getBillPublication(termId: string, branchId?: string): Promise<BillPublicationView> {
+export function getBillPublication(
+  termId: string,
+  branchId?: string,
+): Promise<BillPublicationView> {
   const params = new URLSearchParams({ termId });
   if (branchId) params.set("branchId", branchId);
   return apiFetch<BillPublicationView>(`${PUBLICATIONS_BASE}?${params}`);
 }
 
-export function getBillPublicationPreflight(termId: string, branchId?: string): Promise<BillPublicationPreflightView> {
+export function getBillPublicationPreflight(
+  termId: string,
+  branchId?: string,
+): Promise<BillPublicationPreflightView> {
   const params = new URLSearchParams({ termId });
   if (branchId) params.set("branchId", branchId);
   return apiFetch<BillPublicationPreflightView>(`${PUBLICATIONS_BASE}/preflight?${params}`);
@@ -641,7 +704,10 @@ export function unpublishBills(termId: string, branchId?: string): Promise<void>
 }
 
 /** "Send bills to new students" - queues a delivery for every billable student not already tracked. Idempotent. */
-export function issueMissingBillDeliveries(termId: string, branchId?: string): Promise<IssueMissingResult> {
+export function issueMissingBillDeliveries(
+  termId: string,
+  branchId?: string,
+): Promise<IssueMissingResult> {
   return apiFetch<IssueMissingResult>(`${PUBLICATIONS_BASE}/deliveries/missing`, {
     method: "POST",
     body: JSON.stringify({ branchId: branchId ?? null, termId }),
@@ -809,20 +875,28 @@ export function updateTransportRoute(
   const params = new URLSearchParams();
   if (branchId) params.set("branchId", branchId);
   const query = params.toString();
-  return apiFetch<TransportRouteView>(`${TRANSPORT_BASE}/routes/${routeId}${query ? `?${query}` : ""}`, {
-    method: "PUT",
-    body: JSON.stringify(request),
-  });
+  return apiFetch<TransportRouteView>(
+    `${TRANSPORT_BASE}/routes/${routeId}${query ? `?${query}` : ""}`,
+    {
+      method: "PUT",
+      body: JSON.stringify(request),
+    },
+  );
 }
 
 export function deleteTransportRoute(routeId: string, branchId?: string): Promise<void> {
   const params = new URLSearchParams();
   if (branchId) params.set("branchId", branchId);
   const query = params.toString();
-  return apiFetch<void>(`${TRANSPORT_BASE}/routes/${routeId}${query ? `?${query}` : ""}`, { method: "DELETE" });
+  return apiFetch<void>(`${TRANSPORT_BASE}/routes/${routeId}${query ? `?${query}` : ""}`, {
+    method: "DELETE",
+  });
 }
 
-export function getTransportFareGrid(sessionId: string, branchId?: string): Promise<TransportFareGridView> {
+export function getTransportFareGrid(
+  sessionId: string,
+  branchId?: string,
+): Promise<TransportFareGridView> {
   const params = new URLSearchParams({ sessionId });
   if (branchId) params.set("branchId", branchId);
   return apiFetch<TransportFareGridView>(`${TRANSPORT_BASE}/fares?${params}`);
@@ -852,7 +926,10 @@ export function copyTransportFares(
   });
 }
 
-export function getTransportRiders(classId: string, sessionId: string): Promise<TransportRidersView> {
+export function getTransportRiders(
+  classId: string,
+  sessionId: string,
+): Promise<TransportRidersView> {
   const params = new URLSearchParams({ classId, sessionId });
   return apiFetch<TransportRidersView>(`${TRANSPORT_BASE}/riders?${params}`);
 }
@@ -968,7 +1045,10 @@ export interface AdvanceBillPreviewView {
 const ADVANCE_BILL_PLANS_BASE = "/api/v1/billing/advance-plans";
 
 /** branchId is optional for a BRANCH_ADMIN - their own branch is derived server-side; a SCHOOL_ADMIN must supply one. */
-export function getAdvanceBillPlans(sessionId: string, branchId?: string): Promise<AdvanceBillPlanView> {
+export function getAdvanceBillPlans(
+  sessionId: string,
+  branchId?: string,
+): Promise<AdvanceBillPlanView> {
   const params = new URLSearchParams({ sessionId });
   if (branchId) params.set("branchId", branchId);
   return apiFetch<AdvanceBillPlanView>(`${ADVANCE_BILL_PLANS_BASE}?${params}`);

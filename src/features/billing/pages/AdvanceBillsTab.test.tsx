@@ -150,6 +150,7 @@ const PREVIEW_WITH_STUDENTS: AdvanceBillPreviewView = {
       inCredit: false,
       creditApplied: 0,
       creditTransferred: 0,
+      selectedOptionalFeeIds: [],
     },
   ],
 };
@@ -412,7 +413,9 @@ describe("AdvanceBillsTab", () => {
 
     // Switch to a level with no plan row - the "no classes" alert, not a stuck skeleton.
     await user.selectOptions(await screen.findByLabelText("Class"), "level-secondary");
-    expect(await screen.findByText("This class has no classrooms in this branch to advance-bill.")).toBeInTheDocument();
+    expect(
+      await screen.findByText("This class has no classrooms in this branch to advance-bill."),
+    ).toBeInTheDocument();
     expect(screen.queryByLabelText("Bills at")).not.toBeInTheDocument();
 
     // Switch back - the picker returns immediately with the level's saved billing level, with no

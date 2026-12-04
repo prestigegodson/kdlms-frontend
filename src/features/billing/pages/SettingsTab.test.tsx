@@ -17,7 +17,9 @@ const DEFAULTS: BillingSettingsView = { currency: "NGN", instructions: null, acc
 const WITH_ONE_ACCOUNT: BillingSettingsView = {
   currency: "NGN",
   instructions: "Pay before the term ends.",
-  accounts: [{ position: 0, bankName: "GTBank", accountName: "Billing School", accountNumber: "0123456789" }],
+  accounts: [
+    { position: 0, bankName: "GTBank", accountName: "Billing School", accountNumber: "0123456789" },
+  ],
 };
 
 function signInAsSchoolAdmin() {
@@ -71,7 +73,9 @@ describe("SettingsTab", () => {
     expect(billingApi.saveBillingSettings).toHaveBeenCalledWith({
       currency: "NGN",
       instructions: null,
-      accounts: [{ bankName: "GTBank", accountName: "Billing School", accountNumber: "0123456789" }],
+      accounts: [
+        { bankName: "GTBank", accountName: "Billing School", accountNumber: "0123456789" },
+      ],
     });
     expect(await screen.findByText("Settings saved.")).toBeInTheDocument();
   });

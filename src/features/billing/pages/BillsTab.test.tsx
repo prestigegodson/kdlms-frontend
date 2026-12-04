@@ -18,6 +18,7 @@ vi.mock("@/api/billing", async () => {
   const actual = await vi.importActual<typeof import("@/api/billing")>("@/api/billing");
   return {
     ...actual,
+    listFees: vi.fn(),
     getBillingSummary: vi.fn(),
     getLevelBills: vi.fn(),
     getStudentBill: vi.fn(),
@@ -28,8 +29,14 @@ vi.mock("@/api/billing", async () => {
 });
 
 vi.mock("@/api/staffFeePayments", async () => {
-  const actual = await vi.importActual<typeof import("@/api/staffFeePayments")>("@/api/staffFeePayments");
-  return { ...actual, getStudentPaymentLedger: vi.fn(), voidAllocation: vi.fn(), getPendingPaymentCount: vi.fn() };
+  const actual =
+    await vi.importActual<typeof import("@/api/staffFeePayments")>("@/api/staffFeePayments");
+  return {
+    ...actual,
+    getStudentPaymentLedger: vi.fn(),
+    voidAllocation: vi.fn(),
+    getPendingPaymentCount: vi.fn(),
+  };
 });
 
 vi.mock("@/api/levels", async () => {
@@ -80,7 +87,9 @@ const SUMMARY: BranchBillingSummaryView = {
   termName: "First Term",
   currency: "NGN",
   totalExpectedRevenue: 5000,
-  byLevel: [{ levelId: "level-1", levelName: "Primary", billableStudentCount: 1, expectedRevenue: 5000 }],
+  byLevel: [
+    { levelId: "level-1", levelName: "Primary", billableStudentCount: 1, expectedRevenue: 5000 },
+  ],
 };
 
 const ROSTER: BillSummaryView[] = [
@@ -101,6 +110,7 @@ const ROSTER: BillSummaryView[] = [
     inCredit: false,
     creditApplied: 0,
     creditTransferred: 0,
+    selectedOptionalFeeIds: [],
   },
   {
     studentId: "student-2",
@@ -119,6 +129,7 @@ const ROSTER: BillSummaryView[] = [
     inCredit: false,
     creditApplied: 0,
     creditTransferred: 0,
+    selectedOptionalFeeIds: [],
   },
 ];
 
@@ -232,6 +243,7 @@ describe("BillsTab", () => {
       size: 50,
     });
     vi.mocked(sessionsApi.listTerms).mockResolvedValue([TERM]);
+    vi.mocked(billingApi.listFees).mockResolvedValue([]);
     vi.mocked(billingApi.getBillingSummary).mockResolvedValue(SUMMARY);
     vi.mocked(billingApi.getLevelBills).mockResolvedValue(ROSTER);
     vi.mocked(billingApi.getStudentBill).mockResolvedValue(BILL);
@@ -245,7 +257,14 @@ describe("BillsTab", () => {
       termName: "First Term",
       published: false,
       publishedAt: null,
-      deliveries: { pending: 0, processing: 0, sent: 0, sentWithoutBill: 0, cancelled: 0, failed: 0 },
+      deliveries: {
+        pending: 0,
+        processing: 0,
+        sent: 0,
+        sentWithoutBill: 0,
+        cancelled: 0,
+        failed: 0,
+      },
     });
   });
 
@@ -259,6 +278,66 @@ describe("BillsTab", () => {
     expect(screen.getByText("Bola Ade")).toBeInTheDocument();
     // Appears both in the summary StatTile and the roster's own Total column.
     expect(await screen.findAllByText("₦5,000.00")).toHaveLength(2);
+  });
+
+  it("filters the roster to pupils opted into the chosen optional fee", async () => {
+    const user = userEvent.setup();
+    const fee = (
+      id: string,
+      name: string,
+      compulsory: boolean,
+      position: number,
+    ): billingApi.FeeView => ({
+      id,
+      kind: "STANDARD",
+      name,
+      description: null,
+      applicability: "TERMLY",
+      termNumbers: [1],
+      levels: [],
+      compulsory,
+      active: true,
+      position,
+      priceVariesByTerm: false,
+      createdAt: "2026-01-01T00:00:00Z",
+      updatedAt: "2026-01-01T00:00:00Z",
+    });
+    vi.mocked(billingApi.listFees).mockResolvedValue([
+      fee("fee-1", "Tuition", true, 0),
+      fee("fee-2", "Excursion", false, 1),
+      fee("fee-3", "Swimming", false, 2),
+    ]);
+    vi.mocked(billingApi.getLevelBills).mockResolvedValue([
+      { ...ROSTER[0], selectedOptionalFeeIds: ["fee-2"] },
+      ROSTER[1],
+    ]);
+    render(<BillsTab />);
+
+    await user.selectOptions(await screen.findByLabelText("Class"), "level-1");
+    const filter = await screen.findByLabelText("Optional fee");
+    // Compulsory fees are never offered as a filter.
+    expect(screen.queryByRole("option", { name: "Tuition" })).not.toBeInTheDocument();
+
+    await user.selectOptions(filter, "fee-2");
+    expect(screen.getByText("Ada Obi")).toBeInTheDocument();
+    expect(screen.queryByText("Bola Ade")).not.toBeInTheDocument();
+    expect(screen.getByText("1 of 2 pupils")).toBeInTheDocument();
+
+    await user.selectOptions(filter, "fee-3");
+    expect(screen.getByText("No pupils selected for this fee")).toBeInTheDocument();
+
+    await user.selectOptions(filter, "");
+    expect(screen.getByText("Ada Obi")).toBeInTheDocument();
+    expect(screen.getByText("Bola Ade")).toBeInTheDocument();
+  });
+
+  it("hides the optional-fee filter when the school has no optional fees", async () => {
+    const user = userEvent.setup();
+    render(<BillsTab />);
+
+    await user.selectOptions(await screen.findByLabelText("Class"), "level-1");
+    expect(await screen.findByText("Ada Obi")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Optional fee")).not.toBeInTheDocument();
   });
 
   it("shows each roster row's own class, since a level can span more than one", async () => {
@@ -320,7 +399,15 @@ describe("BillsTab", () => {
     const user = userEvent.setup();
     vi.mocked(billingApi.getLevelBills).mockResolvedValue([
       ROSTER[0],
-      { ...ROSTER[1], billable: true, total: 4000, confirmedPaid: 5000, balance: -1000, termPaymentStatus: "PAID_IN_FULL", inCredit: true },
+      {
+        ...ROSTER[1],
+        billable: true,
+        total: 4000,
+        confirmedPaid: 5000,
+        balance: -1000,
+        termPaymentStatus: "PAID_IN_FULL",
+        inCredit: true,
+      },
     ]);
     render(<BillsTab />);
 
@@ -342,7 +429,9 @@ describe("BillsTab", () => {
     await user.selectOptions(await screen.findByLabelText("Class"), "level-1");
     await user.click(await screen.findByText("Ada Obi"));
 
-    expect(await screen.findByRole("button", { name: "Download receipt RCT/2026/00001" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("button", { name: "Download receipt RCT/2026/00001" }),
+    ).toBeInTheDocument();
     expect(paymentsApi.getStudentPaymentLedger).toHaveBeenCalledWith("student-1", "term-1");
 
     await user.click(screen.getByRole("button", { name: "Void" }));

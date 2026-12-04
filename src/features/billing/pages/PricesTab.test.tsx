@@ -100,7 +100,9 @@ describe("PricesTab", () => {
       size: 50,
     });
     vi.mocked(branchesApi.listBranches).mockResolvedValue({
-      content: [{ id: "branch-1", schoolId: "school-1", name: "Main Campus", main: true, status: "ACTIVE" }],
+      content: [
+        { id: "branch-1", schoolId: "school-1", name: "Main Campus", main: true, status: "ACTIVE" },
+      ],
       totalElements: 1,
       totalPages: 1,
       number: 0,
@@ -124,7 +126,9 @@ describe("PricesTab", () => {
 
     await user.click(await screen.findByText("Tuition"));
 
-    expect(await screen.findByRole("heading", { name: "Edit prices · Tuition" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "Edit prices · Tuition" }),
+    ).toBeInTheDocument();
     const input = (await screen.findByLabelText("Tuition price for Primary")) as HTMLInputElement;
     expect(input.value).toBe("1000");
   });
@@ -147,12 +151,18 @@ describe("PricesTab", () => {
   it("saving in the modal refreshes the list and shows a success dialog", async () => {
     const user = userEvent.setup();
     vi.mocked(billingApi.saveFeePrices).mockResolvedValue({
-      outcomes: [{ feeId: "fee-1", levelId: "level-1", termNumber: null, success: true, message: null }],
+      outcomes: [
+        { feeId: "fee-1", levelId: "level-1", termNumber: null, success: true, message: null },
+      ],
     });
-    vi.mocked(billingApi.getFeePriceGrid).mockResolvedValueOnce(GRID).mockResolvedValueOnce({
-      ...GRID,
-      fees: [{ ...GRID.fees[0], prices: [{ levelId: "level-1", termNumber: null, amount: 1500 }] }],
-    });
+    vi.mocked(billingApi.getFeePriceGrid)
+      .mockResolvedValueOnce(GRID)
+      .mockResolvedValueOnce({
+        ...GRID,
+        fees: [
+          { ...GRID.fees[0], prices: [{ levelId: "level-1", termNumber: null, amount: 1500 }] },
+        ],
+      });
     render(<PricesTab />);
 
     await user.click(await screen.findByText("Tuition"));

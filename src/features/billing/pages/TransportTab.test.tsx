@@ -69,7 +69,15 @@ const FARE_GRID: TransportFareGridView = {
   branchName: "Main Campus",
   sessionId: "session-1",
   sessionName: "2026/2027",
-  routes: [{ routeId: "route-1", routeName: "Ikeja", active: true, oneWayAmount: 30000, toAndFroAmount: 50000 }],
+  routes: [
+    {
+      routeId: "route-1",
+      routeName: "Ikeja",
+      active: true,
+      oneWayAmount: 30000,
+      toAndFroAmount: 50000,
+    },
+  ],
 };
 
 const CLASS: SchoolClassView = {
@@ -129,7 +137,9 @@ describe("TransportTab", () => {
       size: 50,
     });
     vi.mocked(branchesApi.listBranches).mockResolvedValue({
-      content: [{ id: "branch-1", schoolId: "school-1", name: "Main Campus", main: true, status: "ACTIVE" }],
+      content: [
+        { id: "branch-1", schoolId: "school-1", name: "Main Campus", main: true, status: "ACTIVE" },
+      ],
       totalElements: 1,
       totalPages: 1,
       number: 0,
@@ -158,7 +168,11 @@ describe("TransportTab", () => {
 
   it("adding a route calls createTransportRoute with the branch scope", async () => {
     const user = userEvent.setup();
-    vi.mocked(billingApi.createTransportRoute).mockResolvedValue({ ...ROUTE, id: "route-2", name: "Yaba" });
+    vi.mocked(billingApi.createTransportRoute).mockResolvedValue({
+      ...ROUTE,
+      id: "route-2",
+      name: "Yaba",
+    });
     render(<TransportTab />);
 
     await screen.findAllByText("Ikeja");
