@@ -26,8 +26,8 @@ interface RemarksPanelProps {
  * subject-teach, via `listMyClasses`) shows a sheet, but only a class
  * teacher's own class comes back with `classTeacherEditable: true` -
  * `RemarksEntryGrid` renders read-only text for everyone else. Mid-term and
- * end-of-term remarks are separate sheets, switched by `ScopeToggle`;
- * behavioural-trait ratings are per term, so both sheets share them.
+ * end-of-term remarks are separate sheets, switched by `ScopeToggle`, and so
+ * are the behavioural-trait (affective/psychomotor) ratings.
  */
 export function RemarksPanel({ initialClassId }: RemarksPanelProps = {}) {
   const [classes, setClasses] = useState<TeacherClassView[] | null>(null);
