@@ -14,7 +14,10 @@ import { Pagination } from "@/components/ui/Pagination";
 import { Spinner } from "@/components/ui/Spinner";
 import { StickySubHeader } from "@/components/ui/StickySubHeader";
 import { Tabs } from "@/components/ui/Tabs";
-import { LogPaymentSheet, type LogPaymentIntent } from "@/features/guardian/components/LogPaymentSheet";
+import {
+  LogPaymentSheet,
+  type LogPaymentIntent,
+} from "@/features/guardian/components/LogPaymentSheet";
 import { WardBillDetail } from "@/features/guardian/components/WardBillDetail";
 import { WardFeeTermCard } from "@/features/guardian/components/WardFeeTermCard";
 import { WardSelector } from "@/features/guardian/components/WardSelector";
@@ -41,7 +44,14 @@ const TERMS_PER_PAGE = 6;
  * whole, newest-first. The payments logged against a term live on `WardPaymentsPage`.
  */
 export function WardBillsPage() {
-  const { wards, selectedWardId, status, errorMessage: wardsError, fetchIfNeeded, retry } = useWardStore();
+  const {
+    wards,
+    selectedWardId,
+    status,
+    errorMessage: wardsError,
+    fetchIfNeeded,
+    retry,
+  } = useWardStore();
   const billingEntitled = useFeatureStore((state) => state.billing);
   const canLog = can.logWardPayment("GUARDIAN", billingEntitled);
   const [searchParams, setSearchParams] = useSearchParams();
@@ -79,7 +89,9 @@ export function WardBillsPage() {
   const loadTerms = useCallback((studentId: string) => {
     return getWardFees(studentId)
       .then(setTerms)
-      .catch((error: unknown) => setTermsError(getErrorMessage(error, "Failed to load this ward's fees")));
+      .catch((error: unknown) =>
+        setTermsError(getErrorMessage(error, "Failed to load this ward's fees")),
+      );
   }, []);
 
   useEffect(() => {
@@ -138,9 +150,14 @@ export function WardBillsPage() {
           <Spinner /> Loading…
         </div>
       )}
-      {status === "error" && <ErrorState message={wardsError ?? "Failed to load your wards"} onRetry={retry} />}
+      {status === "error" && (
+        <ErrorState message={wardsError ?? "Failed to load your wards"} onRetry={retry} />
+      )}
       {status === "loaded" && wards.length === 0 && (
-        <EmptyState title="No wards linked yet" description="Contact your school if you believe this is a mistake." />
+        <EmptyState
+          title="No wards linked yet"
+          description="Contact your school if you believe this is a mistake."
+        />
       )}
 
       {hasWards && (
@@ -166,6 +183,7 @@ export function WardBillsPage() {
             <div className="space-y-4">
               <WardFeeTermCard
                 term={latest}
+                showOutstanding
                 canLog={canLog}
                 onLogPayment={() => logPaymentFor(selectedWardId, latest)}
               />

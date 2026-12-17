@@ -1,7 +1,8 @@
 import { Checkbox } from "@/components/ui/Checkbox";
-import type {
-  ChildDrafts,
-  PaymentChildOption,
+import {
+  type ChildDrafts,
+  offeredFees,
+  type PaymentChildOption,
 } from "@/features/billing/components/paymentForm/paymentChildren";
 import { formatMoney } from "@/utils/currency";
 
@@ -10,7 +11,7 @@ interface OptionalFeesStepProps {
   options: PaymentChildOption[];
   drafts: ChildDrafts;
   currency: string;
-  onToggleFee: (studentId: string, feeId: string) => void;
+  onToggleFee: (rowId: string, feeId: string) => void;
 }
 
 /**
@@ -24,7 +25,7 @@ export function OptionalFeesStep({
   currency,
   onToggleFee,
 }: OptionalFeesStepProps) {
-  const withFees = options.filter((option) => option.optionalFees.length > 0);
+  const withFees = options.filter((option) => offeredFees(option, drafts[option.rowId]).length > 0);
   return (
     <div className="space-y-4">
       <p className="text-sm text-slate-600">
@@ -32,9 +33,9 @@ export function OptionalFeesStep({
         you entered.
       </p>
       {withFees.map((option) => {
-        const ticked = new Set(drafts[option.studentId]?.optionalFeeIds ?? []);
+        const ticked = new Set(drafts[option.rowId]?.optionalFeeIds ?? []);
         return (
-          <fieldset key={option.studentId} className="space-y-1">
+          <fieldset key={option.rowId} className="space-y-1">
             <legend className="text-sm font-medium text-slate-900">{option.name}</legend>
             {option.optionalFees.map((fee) => (
               <label
@@ -43,7 +44,7 @@ export function OptionalFeesStep({
               >
                 <Checkbox
                   checked={ticked.has(fee.feeId)}
-                  onChange={() => onToggleFee(option.studentId, fee.feeId)}
+                  onChange={() => onToggleFee(option.rowId, fee.feeId)}
                 />
                 <span className="flex-1 text-sm text-slate-800">{fee.feeName}</span>
                 <span className="text-sm font-medium text-slate-700">

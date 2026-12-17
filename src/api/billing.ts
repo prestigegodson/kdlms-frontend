@@ -222,6 +222,30 @@ export interface BillView {
   bankAccounts: BankAccountView[];
   instructions: string | null;
   advance: boolean;
+  creditApplied: number;
+  /** Confirmed for this term, less any of it moved on as credit. */
+  amountReceived: number;
+  /** What the school let go by marking the term paid in full below its total. */
+  settledShortfall: number;
+  /** Earlier terms still owed for, oldest first. */
+  outstanding: OutstandingTermView[];
+  outstandingTotal: number;
+  /** Overpayment not applied to any term yet - an admin applies it. */
+  unusedCredit: number;
+  /** What is left of this bill plus `outstandingTotal`. */
+  totalDue: number;
+}
+
+/**
+ * Mirrors backend billing.application.port.in.OutstandingTermView - an earlier term still owed for.
+ * `pending` is claimed but not yet confirmed, so `amount` still includes it.
+ */
+export interface OutstandingTermView {
+  termId: string;
+  termName: string;
+  sessionName: string;
+  amount: number;
+  pending: number;
 }
 
 /** Mirrors backend billing.application.port.in.BillSummaryView - one level roster row. A non-billable student shows as "No bill" rather than being omitted. `className` (Phase 31) disambiguates rows when the level spans more than one class. `advance` (Phase 24) mirrors BillView's own field. */
@@ -249,6 +273,10 @@ export interface BillSummaryView {
   creditTransferred: number;
   /** Every optional fee this student is opted into for the term - drives the Bills tab's optional-fee filter. */
   selectedOptionalFeeIds: string[];
+  /** Still owed from earlier terms. */
+  outstandingTotal: number;
+  /** What is left of this term's bill plus `outstandingTotal`. */
+  totalDue: number;
 }
 
 /** Mirrors backend billing.application.port.in.BranchBillingSummaryView.LevelSummary. */

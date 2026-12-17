@@ -18,6 +18,7 @@ import {
   type AllocationDraft,
   type AllocationDrafts,
   buildReviewItems,
+  confirmRemaining,
   initialAllocationDrafts,
   reviewSubmittable,
 } from "@/features/billing/components/payments/reviewDraft";
@@ -225,7 +226,9 @@ function ReviewFlow({
               draft={drafts[allocation.id]}
               onDraftChange={(patch) => patchDraft(allocation.id, patch)}
               onVoid={() => actions.openVoid(allocation)}
-              onCorrect={() => actions.openCorrect(allocation, view.currency, view.purpose === "OTHER")}
+              onCorrect={() =>
+                actions.openCorrect(allocation, view.currency, view.purpose === "OTHER")
+              }
               disabled={submitting}
             />
           ))}
@@ -238,8 +241,18 @@ function ReviewFlow({
       {pendingCount > 0 && (
         <div
           data-sheet-dock
-          className="mt-auto flex border-t border-slate-100 pt-4 mobile:sticky mobile:bottom-0 mobile:-mx-6 mobile:bg-white/95 mobile:px-6 mobile:pb-4 mobile:backdrop-blur sm:justify-end"
+          className="mt-auto flex gap-2 border-t border-slate-100 pt-4 mobile:sticky mobile:bottom-0 mobile:-mx-6 mobile:bg-white/95 mobile:px-6 mobile:pb-4 mobile:backdrop-blur sm:justify-end"
         >
+          {pendingCount > 1 && (
+            <Button
+              variant="secondary"
+              className="min-h-11 flex-1 sm:flex-none"
+              onClick={() => setDrafts(confirmRemaining)}
+              disabled={submitting || Object.values(drafts).every((draft) => draft.action !== null)}
+            >
+              Confirm all
+            </Button>
+          )}
           <Button
             className="min-h-11 flex-1 sm:flex-none"
             onClick={submit}

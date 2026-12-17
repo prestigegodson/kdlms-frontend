@@ -21,7 +21,7 @@ interface PaymentQueueTableProps {
 }
 
 /**
- * The payments review queue - one row per child (allocation), each carrying its payment's date,
+ * The payments review queue - one row per child and term (allocation), each carrying its payment's date,
  * payer and method so a row reads on its own as a card on a phone. A multi-child payment's rows
  * sit together (the queue pages by payment); clicking any of them opens the payment's review.
  */
@@ -43,7 +43,9 @@ export function PaymentQueueTable({ items, showBranch, onOpen }: PaymentQueueTab
       <TableBody>
         {items.flatMap((item) =>
           item.allocations.map((allocation, index) => {
-            const siblings = item.allocations.length + item.hiddenAllocationCount;
+            const children =
+              new Set(item.allocations.map(({ studentId }) => studentId)).size +
+              item.hiddenAllocationCount;
             return (
               <TableRow
                 key={allocation.allocationId}
@@ -58,9 +60,9 @@ export function PaymentQueueTable({ items, showBranch, onOpen }: PaymentQueueTab
                   <span className="block text-xs text-slate-500">
                     {[allocation.className, allocation.admissionNumber].filter(Boolean).join(" · ")}
                   </span>
-                  {index === 0 && siblings > 1 && (
+                  {index === 0 && children > 1 && (
                     <span className="block text-xs text-slate-500">
-                      One payment for {siblings} children
+                      One payment for {children} children
                       {item.hiddenAllocationCount > 0
                         ? ` (${item.hiddenAllocationCount} in another branch)`
                         : ""}
@@ -83,9 +85,9 @@ export function PaymentQueueTable({ items, showBranch, onOpen }: PaymentQueueTab
                         claimed {formatMoney(allocation.claimedAmount, item.currency)}
                       </span>
                     )}
-                  {item.purpose === "OTHER" && (
-                    <span className="block break-words text-xs text-slate-500">For {item.purposeLabel}</span>
-                  )}
+                  <span className="block break-words text-xs text-slate-500">
+                    For {item.purpose === "OTHER" ? item.purposeLabel : allocation.termName}
+                  </span>
                 </TableCell>
                 <TableCell label="Status">
                   <div className="flex flex-wrap gap-1">

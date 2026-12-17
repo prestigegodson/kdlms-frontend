@@ -21,7 +21,8 @@ interface CollectionSummaryStripProps {
 /**
  * Billed / confirmed / outstanding / pending for one branch + term (Phase 45F's roster-based
  * summary), with a per-level breakdown. Outstanding sums only positive balances; credit is shown
- * separately, so one student's overpayment never hides another's debt.
+ * separately, so one student's overpayment never hides another's debt. What the same pupils still
+ * owe from earlier terms is its own figure.
  */
 export function CollectionSummaryStrip({ summary, error }: CollectionSummaryStripProps) {
   if (error) {
@@ -29,8 +30,8 @@ export function CollectionSummaryStrip({ summary, error }: CollectionSummaryStri
   }
   if (!summary) {
     return (
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        {[0, 1, 2, 3].map((n) => (
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 2xl:grid-cols-5">
+        {[0, 1, 2, 3, 4].map((n) => (
           <Skeleton key={n} className="h-20 w-full" />
         ))}
       </div>
@@ -42,7 +43,7 @@ export function CollectionSummaryStrip({ summary, error }: CollectionSummaryStri
 
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 2xl:grid-cols-5">
         <StatTile
           label="Billed"
           value={money(totals.billed)}
@@ -55,6 +56,13 @@ export function CollectionSummaryStrip({ summary, error }: CollectionSummaryStri
           hint={totals.credit > 0 ? `${money(totals.credit)} in credit` : undefined}
         />
         <StatTile label="Pending review" value={money(totals.pending)} />
+        <div className="col-span-2 grid lg:col-span-1">
+          <StatTile
+            label="Owed from earlier terms"
+            value={money(totals.owedFromEarlierTerms)}
+            hint="Not included in Outstanding"
+          />
+        </div>
       </div>
       {summary.byLevel.length > 0 && (
         <Accordion title="Breakdown by level" collapsible="always">
@@ -65,6 +73,7 @@ export function CollectionSummaryStrip({ summary, error }: CollectionSummaryStri
                 <TableHeaderCell numeric>Billed</TableHeaderCell>
                 <TableHeaderCell numeric>Confirmed</TableHeaderCell>
                 <TableHeaderCell numeric>Outstanding</TableHeaderCell>
+                <TableHeaderCell numeric>Owed from earlier terms</TableHeaderCell>
                 <TableHeaderCell numeric>Pending</TableHeaderCell>
               </TableRow>
             </TableHead>
@@ -80,6 +89,9 @@ export function CollectionSummaryStrip({ summary, error }: CollectionSummaryStri
                   </TableCell>
                   <TableCell label="Outstanding" numeric>
                     {money(level.totals.outstanding)}
+                  </TableCell>
+                  <TableCell label="Owed from earlier terms" numeric>
+                    {money(level.totals.owedFromEarlierTerms)}
                   </TableCell>
                   <TableCell label="Pending" numeric>
                     {money(level.totals.pending)}

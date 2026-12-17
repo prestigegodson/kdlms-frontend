@@ -4,7 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as feePaymentsApi from "@/api/feePayments";
 import type { FeePaymentView, WardFeePaymentView, WardFeeTermView } from "@/api/feePayments";
 import type { MyWardView } from "@/api/wards";
-import { LogPaymentSheet, type LogPaymentIntent } from "@/features/guardian/components/LogPaymentSheet";
+import {
+  LogPaymentSheet,
+  type LogPaymentIntent,
+} from "@/features/guardian/components/LogPaymentSheet";
 import { resetAuthStore, useAuthStore } from "@/stores/authStore";
 
 vi.mock("@/api/feePayments", async () => {
@@ -13,11 +16,14 @@ vi.mock("@/api/feePayments", async () => {
 });
 
 vi.mock("@/utils/compressImage", async () => {
-  const actual = await vi.importActual<typeof import("@/utils/compressImage")>("@/utils/compressImage");
+  const actual =
+    await vi.importActual<typeof import("@/utils/compressImage")>("@/utils/compressImage");
   return {
     ...actual,
     compressImage: vi.fn((file: File) =>
-      Promise.resolve(new File(["jpeg"], file.name.replace(/\.[^.]+$/, ".jpg"), { type: "image/jpeg" })),
+      Promise.resolve(
+        new File(["jpeg"], file.name.replace(/\.[^.]+$/, ".jpg"), { type: "image/jpeg" }),
+      ),
     ),
   };
 });
@@ -49,6 +55,8 @@ function payment(overrides: Partial<WardFeePaymentView> = {}): WardFeePaymentVie
     purposeLabel: null,
     termId: "term-1",
     termName: "First Term",
+    paymentTermId: "term-1",
+    childClaimedTotal: overrides.claimedAmount ?? 20000,
     status: "PENDING",
     claimedAmount: 20000,
     confirmedAmount: null,
@@ -64,7 +72,9 @@ function payment(overrides: Partial<WardFeePaymentView> = {}): WardFeePaymentVie
     submittedByMe: true,
     canEdit: true,
     optionalFees: [],
-    attachments: [{ fileId: "f1", fileName: "teller.jpg", contentType: "image/jpeg", sizeBytes: 1000 }],
+    attachments: [
+      { fileId: "f1", fileName: "teller.jpg", contentType: "image/jpeg", sizeBytes: 1000 },
+    ],
     receipts: [],
     ...overrides,
   };
@@ -91,6 +101,9 @@ function term(overrides: Partial<WardFeeTermView> = {}): WardFeeTermView {
     inCredit: false,
     creditApplied: 0,
     creditTransferred: 0,
+    outstanding: [],
+    outstandingTotal: 0,
+    totalDue: 0,
     canLogPayment: true,
     optionalFees: [],
     payments: [],
@@ -118,12 +131,17 @@ let siblingTerms: Record<string, WardFeeTermView[]>;
 
 function renderSheet(intent: LogPaymentIntent, wards: MyWardView[] = [ADA, BEN, CHI, DAN]) {
   const onSubmitted = vi.fn();
-  render(<LogPaymentSheet intent={intent} wards={wards} onClose={vi.fn()} onSubmitted={onSubmitted} />);
+  render(
+    <LogPaymentSheet intent={intent} wards={wards} onClose={vi.fn()} onSubmitted={onSubmitted} />,
+  );
   return { onSubmitted };
 }
 
 async function attachProof(user: ReturnType<typeof userEvent.setup>) {
-  await user.upload(screen.getByTestId("proof-file-input"), new File(["png"], "slip.png", { type: "image/png" }));
+  await user.upload(
+    screen.getByTestId("proof-file-input"),
+    new File(["png"], "slip.png", { type: "image/png" }),
+  );
   await screen.findByRole("button", { name: "Remove slip.jpg" });
 }
 
@@ -131,7 +149,13 @@ describe("LogPaymentSheet", () => {
   beforeEach(() => {
     resetAuthStore();
     useAuthStore.setState({
-      user: { id: "guardian-1", email: "g@example.com", firstName: "Gina", lastName: "G", role: "GUARDIAN" },
+      user: {
+        id: "guardian-1",
+        email: "g@example.com",
+        firstName: "Gina",
+        lastName: "G",
+        role: "GUARDIAN",
+      },
       accessToken: "access",
       refreshToken: "refresh",
     });
@@ -213,7 +237,9 @@ describe("LogPaymentSheet", () => {
 
   it("shows the optional-fees step and sends the ticked fees", async () => {
     const user = userEvent.setup();
-    const withFee = term({ optionalFees: [{ feeId: "fee-x", feeName: "Excursion", amount: 5000 }] });
+    const withFee = term({
+      optionalFees: [{ feeId: "fee-x", feeName: "Excursion", amount: 5000 }],
+    });
     renderSheet({ kind: "new", studentId: "s1", term: withFee }, [ADA]);
 
     expect(await screen.findByText(/Step 1 of 4/)).toBeInTheDocument();
@@ -228,7 +254,9 @@ describe("LogPaymentSheet", () => {
     await user.click(screen.getByRole("button", { name: "Submit payment" }));
 
     await waitFor(() => expect(feePaymentsApi.submitFeePayment).toHaveBeenCalled());
-    expect(vi.mocked(feePaymentsApi.submitFeePayment).mock.calls[0][0].children[0].optionalFeeIds).toEqual(["fee-x"]);
+    expect(
+      vi.mocked(feePaymentsApi.submitFeePayment).mock.calls[0][0].children[0].optionalFeeIds,
+    ).toEqual(["fee-x"]);
   });
 
   it("requires a guardian to attach proof before submitting", async () => {
@@ -247,13 +275,17 @@ describe("LogPaymentSheet", () => {
   it("prefills an edit from every child on the payment and keeps its attachments", async () => {
     const user = userEvent.setup();
     const adaPayment = payment();
+    siblingTerms.s1 = [term({ pendingAmount: 20000, payments: [adaPayment] })];
     siblingTerms.s2 = [
-      term({ balance: 30000, pendingAmount: 10000, payments: [payment({ allocationId: "a2", claimedAmount: 10000 })] }),
+      term({
+        balance: 30000,
+        pendingAmount: 10000,
+        payments: [payment({ allocationId: "a2", claimedAmount: 10000 })],
+      }),
     ];
     const { onSubmitted } = renderSheet({
       kind: "edit",
       studentId: "s1",
-      term: term({ pendingAmount: 20000, payments: [adaPayment] }),
       payment: adaPayment,
     });
 
@@ -293,7 +325,9 @@ describe("LogPaymentSheet", () => {
     expect(screen.getByRole("button", { name: "Remove slip.jpg" })).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Submit payment" }));
-    await waitFor(() => expect(onSubmitted).toHaveBeenCalledWith("Payment logged — the school will confirm it."));
+    await waitFor(() =>
+      expect(onSubmitted).toHaveBeenCalledWith("Payment logged — the school will confirm it."),
+    );
     const [first, second] = vi.mocked(feePaymentsApi.submitFeePayment).mock.calls;
     expect(second[0]).toEqual(first[0]);
     expect(second[1]).toEqual(first[1]);
@@ -342,7 +376,11 @@ describe("LogPaymentSheet", () => {
 
     it("asks for the school first and lists only that school's wards", async () => {
       const user = userEvent.setup();
-      siblingTerms = { s1: [term()], s2: [term({ balance: 30000 })], s4: [term({ balance: 25000 })] };
+      siblingTerms = {
+        s1: [term()],
+        s2: [term({ balance: 30000 })],
+        s4: [term({ balance: 25000 })],
+      };
       renderSheet({ kind: "open" }, [ADA, BEN, DAN]);
 
       expect(await screen.findByText(/Step 1 of 5 · School/)).toBeInTheDocument();
@@ -395,6 +433,109 @@ describe("LogPaymentSheet", () => {
       await user.click(screen.getByRole("button", { name: "Next" }));
       expect(screen.getByText("Second Term, 2026/2027")).toBeInTheDocument();
       expect(screen.getByLabelText("Amount for Ada Obi")).toHaveValue("60000");
+    });
+  });
+
+  describe("with earlier terms still owed for", () => {
+    const FIRST = { termId: "term-1", termName: "First Term", sessionName: "2026/2027" };
+    const SECOND = { termId: "term-2", termName: "Second Term", termNumber: 2 };
+
+    it("prefills everything owed and shows which term each part goes to", async () => {
+      const user = userEvent.setup();
+      const secondTerm = term({
+        ...SECOND,
+        balance: 100000,
+        outstanding: [{ ...FIRST, amount: 40000, pending: 0 }],
+        outstandingTotal: 40000,
+        totalDue: 140000,
+      });
+      renderSheet({ kind: "new", studentId: "s1", term: secondTerm }, [ADA]);
+
+      const amount = await screen.findByLabelText("Amount for Ada Obi");
+      expect(amount).toHaveValue("140000");
+      expect(screen.getByText("₦40,000.00 to First Term, 2026/2027")).toBeInTheDocument();
+      expect(screen.getByText("₦100,000.00 to Second Term, 2026/2027")).toBeInTheDocument();
+
+      await user.clear(amount);
+      await user.type(amount, "30000");
+      expect(screen.getByText("₦30,000.00 to First Term, 2026/2027")).toBeInTheDocument();
+      expect(screen.queryByText(/to Second Term/)).not.toBeInTheDocument();
+
+      await user.click(screen.getByRole("button", { name: "Next" }));
+      await user.click(screen.getByRole("radio", { name: "Cash" }));
+      await user.click(screen.getByRole("button", { name: "Next" }));
+      expect(screen.getByText("₦30,000.00 to First Term, 2026/2027")).toBeInTheDocument();
+      await attachProof(user);
+      await user.click(screen.getByRole("button", { name: "Submit payment" }));
+
+      // One amount per child - the backend splits it.
+      await waitFor(() => expect(feePaymentsApi.submitFeePayment).toHaveBeenCalled());
+      const [request] = vi.mocked(feePaymentsApi.submitFeePayment).mock.calls[0];
+      expect(request.termId).toBe("term-2");
+      expect(request.children).toEqual([{ studentId: "s1", amount: 30000, optionalFeeIds: [] }]);
+    });
+
+    it("takes no more than the earlier debt when the term itself is settled", async () => {
+      const user = userEvent.setup();
+      const settled = term({
+        ...SECOND,
+        balance: 0,
+        status: "PAID_IN_FULL",
+        outstanding: [{ ...FIRST, amount: 40000, pending: 10000 }],
+      });
+      renderSheet({ kind: "new", studentId: "s1", term: settled }, [ADA]);
+
+      const amount = await screen.findByLabelText("Amount for Ada Obi");
+      expect(amount).toHaveValue("30000");
+      await user.clear(amount);
+      await user.type(amount, "30001");
+      expect(
+        screen.getByText(/already paid in full. Enter ₦30,000.00 or less/),
+      ).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
+    });
+
+    it("edits the whole payment from an earlier term's share", async () => {
+      const user = userEvent.setup();
+      const shared = {
+        paymentTermId: "term-2",
+        childClaimedTotal: 140000,
+        totalAmount: 140000,
+        childCount: 1,
+      };
+      const firstShare = payment({ ...shared, claimedAmount: 40000 });
+      const secondShare = payment({
+        ...shared,
+        ...SECOND,
+        allocationId: "a2",
+        claimedAmount: 100000,
+      });
+      siblingTerms.s1 = [
+        term({
+          ...SECOND,
+          balance: 100000,
+          pendingAmount: 100000,
+          outstanding: [{ ...FIRST, amount: 40000, pending: 40000 }],
+          payments: [secondShare],
+        }),
+        term({ balance: 40000, pendingAmount: 40000, payments: [firstShare] }),
+      ];
+      const { onSubmitted } = renderSheet({ kind: "edit", studentId: "s1", payment: firstShare }, [
+        ADA,
+      ]);
+
+      expect(await screen.findByLabelText("Amount for Ada Obi")).toHaveValue("140000");
+      expect(screen.getByText("Second Term, 2026/2027")).toBeInTheDocument();
+      // Its own pending claims don't count against it.
+      expect(screen.getByText(/Left to pay ₦140,000.00/)).toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: "Next" }));
+      await user.click(screen.getByRole("button", { name: "Next" }));
+      await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+      await waitFor(() => expect(onSubmitted).toHaveBeenCalled());
+      const [, request] = vi.mocked(feePaymentsApi.editFeePayment).mock.calls[0];
+      expect(request.termId).toBe("term-2");
+      expect(request.totalAmount).toBe(140000);
     });
   });
 });

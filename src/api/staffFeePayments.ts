@@ -74,7 +74,8 @@ export interface StaffReceiptView {
 }
 
 /**
- * Mirrors backend StaffFeePaymentView.AllocationView - one child's share. `suggestedSettlement`
+ * Mirrors backend StaffFeePaymentView.AllocationView - one child's share for one term (`termId`,
+ * which may be earlier than the payment's own). `suggestedSettlement`
  * is what confirming the claim in full would settle as (PENDING), or what it settles as now
  * (CONFIRMED); `settlementMismatch` is a warning only - the admin's choice always wins (D5).
  */
@@ -86,6 +87,8 @@ export interface AllocationView {
   admissionNumber: string;
   className: string | null;
   branchId: string;
+  termId: string;
+  termName: string;
   status: AllocationStatus;
   claimedAmount: number;
   confirmedAmount: number | null;
@@ -117,7 +120,7 @@ export interface StaffFeePaymentView {
   status: CombinedPaymentStatus;
   createdAt: string;
   attachments: StaffAttachmentView[];
-  /** Allocations in branches the caller can't see (BRANCH_ADMIN) - left out of `allocations`. */
+  /** Children in branches the caller can't see (BRANCH_ADMIN) - left out of `allocations`. */
   hiddenAllocationCount: number;
   allocations: AllocationView[];
   /** An OTHER payment (D24) carries no bill on its children and is always confirmed FULL. */
@@ -135,6 +138,8 @@ export interface QueueAllocation {
   className: string | null;
   branchId: string;
   branchName: string | null;
+  termId: string;
+  termName: string;
   status: AllocationStatus;
   claimedAmount: number;
   confirmedAmount: number | null;
@@ -207,6 +212,8 @@ export interface CollectionTotals {
   outstanding: number;
   pending: number;
   credit: number;
+  /** Still owed by these pupils from earlier terms - not part of `outstanding`. */
+  owedFromEarlierTerms: number;
   students: number;
   billableStudents: number;
   studentsByState: Partial<Record<TermPaymentState, number>>;
@@ -224,6 +231,8 @@ export interface CollectionSummaryView {
 
 export interface StaffChildRequest {
   studentId: string;
+  /** An earlier term this row clears; omitted for the payment's own term. */
+  termId?: string;
   amount: number;
   optionalFeeIds: string[];
   /** Required when the payment is recorded with `confirmNow`. */
@@ -433,8 +442,13 @@ export interface SaveOtherPaymentItemRequest {
 }
 
 /** SCHOOL_ADMIN only. */
-export function createOtherPaymentItem(request: SaveOtherPaymentItemRequest): Promise<OtherPaymentItemView> {
-  return apiFetch<OtherPaymentItemView>(`${BASE}/other-payment-items`, { method: "POST", body: JSON.stringify(request) });
+export function createOtherPaymentItem(
+  request: SaveOtherPaymentItemRequest,
+): Promise<OtherPaymentItemView> {
+  return apiFetch<OtherPaymentItemView>(`${BASE}/other-payment-items`, {
+    method: "POST",
+    body: JSON.stringify(request),
+  });
 }
 
 /** SCHOOL_ADMIN only - retire an item with `active: false`; there is no delete. */

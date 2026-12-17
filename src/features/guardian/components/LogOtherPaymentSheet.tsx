@@ -206,6 +206,7 @@ function LogOtherPaymentFlow({
   const suggested = chosenItem(purpose, items)?.amount ?? null;
 
   const options: PaymentChildOption[] = schoolWards.map((ward) => ({
+    rowId: ward.studentId,
     studentId: ward.studentId,
     name: ward.fullName,
     groupLabel: ward.schoolName,

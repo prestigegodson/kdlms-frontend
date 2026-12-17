@@ -1,3 +1,4 @@
+import type { OutstandingTermView } from "@/api/billing";
 import { apiFetch, apiFetchBlob, apiUploadWithProgress, type UploadProgress } from "@/api/client";
 
 /**
@@ -33,13 +34,7 @@ export type ReceiptStatus = "ISSUED" | "VOID";
 
 /** Mirrors backend billing.domain.FeePayment.CombinedStatus - a whole submission's state across its children. */
 export type CombinedPaymentStatus =
-  | "PENDING"
-  | "PARTIALLY_REVIEWED"
-  | "CONFIRMED"
-  | "REJECTED"
-  | "WITHDRAWN"
-  | "VOIDED"
-  | "MIXED";
+  "PENDING" | "PARTIALLY_REVIEWED" | "CONFIRMED" | "REJECTED" | "WITHDRAWN" | "VOIDED" | "MIXED";
 
 export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
   BANK_TRANSFER: "Bank transfer",
@@ -75,6 +70,7 @@ export interface FeeReceiptView {
 
 /**
  * Mirrors backend WardFeeTermView.PaymentView - this ward's own share of one submission.
+ * A submission that also cleared earlier terms has one share per term, each on its own term card.
  * `totalAmount`/`childCount` describe the whole submission (it may also cover siblings);
  * `canEdit` is true only for the submitter while every child on it is still pending.
  */
@@ -102,8 +98,13 @@ export interface WardFeePaymentView {
   otherItemId: string | null;
   /** What an OTHER payment was for; null for school fees. */
   purposeLabel: string | null;
+  /** The term this share pays for. */
   termId: string;
   termName: string | null;
+  /** The term the whole submission was logged for. */
+  paymentTermId: string;
+  /** This ward's claim across every term the submission covers. */
+  childClaimedTotal: number;
 }
 
 /** Mirrors backend WardOtherPaymentsView - a ward's OTHER payments, newest first. */
@@ -129,7 +130,8 @@ export interface OtherPaymentItemView {
 /**
  * Mirrors backend billing.application.port.in.WardFeeTermView - one term card. `billed`/`balance`
  * are null when the term has no published, billable bill (amount-only payments are still allowed);
- * a negative `balance` is a credit. `canLogPayment` is false once the term is paid in full.
+ * a negative `balance` is a credit. `canLogPayment` is false once the term is paid in full and
+ * nothing is left to log for an earlier one.
  */
 export interface WardFeeTermView {
   sessionId: string;
@@ -156,6 +158,11 @@ export interface WardFeeTermView {
   creditApplied: number;
   /** This term's overpayment moved on to another term (D10'). */
   creditTransferred: number;
+  /** Terms before this one still owed for, oldest first. */
+  outstanding: OutstandingTermView[];
+  outstandingTotal: number;
+  /** What is left of this term plus `outstandingTotal`. */
+  totalDue: number;
 }
 
 /** Mirrors backend billing.domain.FeeCreditStatus. */
@@ -206,7 +213,10 @@ export function creditTermLabel(termName?: string | null, sessionName?: string |
   return sessionName ? `${term} (${sessionName})` : term;
 }
 
-/** One child on a submission - mirrors backend MyFeePaymentsController.ChildRequest. */
+/**
+ * One child on a submission - mirrors backend MyFeePaymentsController.ChildRequest. The backend puts
+ * `amount` towards what the child owes from earlier terms first.
+ */
 export interface PaymentChildRequest {
   studentId: string;
   amount: number;
@@ -247,6 +257,7 @@ export interface FeePaymentView {
   allocations: {
     id: string;
     studentId: string;
+    termId: string;
     claimedAmount: number;
     status: AllocationStatus;
     optionalFeeIds: string[];
@@ -300,7 +311,12 @@ export function submitFeePayment(
   files: File[],
   onProgress?: (progress: UploadProgress) => void,
 ): Promise<FeePaymentView> {
-  return apiUploadWithProgress<FeePaymentView>(`${ME}/fee-payments`, "POST", paymentFormData(request, files), onProgress);
+  return apiUploadWithProgress<FeePaymentView>(
+    `${ME}/fee-payments`,
+    "POST",
+    paymentFormData(request, files),
+    onProgress,
+  );
 }
 
 /** Full-replaces a still-pending submission - submitter only; `files` are added alongside the kept attachments. */

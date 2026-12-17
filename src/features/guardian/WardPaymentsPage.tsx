@@ -23,10 +23,16 @@ import {
   LogOtherPaymentSheet,
   type LogOtherPaymentIntent,
 } from "@/features/guardian/components/LogOtherPaymentSheet";
-import { LogPaymentSheet, type LogPaymentIntent } from "@/features/guardian/components/LogPaymentSheet";
+import {
+  LogPaymentSheet,
+  type LogPaymentIntent,
+} from "@/features/guardian/components/LogPaymentSheet";
 import { WardCreditSummary } from "@/features/guardian/components/WardCreditSummary";
 import { PAYMENT_STATUS_BADGES } from "@/features/guardian/components/paymentStatus";
-import { WardPaymentsTable, type WardPaymentRowData } from "@/features/guardian/components/WardPaymentsTable";
+import {
+  WardPaymentsTable,
+  type WardPaymentRowData,
+} from "@/features/guardian/components/WardPaymentsTable";
 import { usePageParam } from "@/hooks/usePageParam";
 import { useFeatureStore } from "@/stores/featureStore";
 import { useWardStore } from "@/stores/wardStore";
@@ -36,7 +42,13 @@ import { paginate } from "@/utils/paginate";
 
 const PAYMENTS_PER_PAGE = 20;
 
-const STATUS_FILTERS: AllocationStatus[] = ["PENDING", "CONFIRMED", "REJECTED", "WITHDRAWN", "VOIDED"];
+const STATUS_FILTERS: AllocationStatus[] = [
+  "PENDING",
+  "CONFIRMED",
+  "REJECTED",
+  "WITHDRAWN",
+  "VOIDED",
+];
 
 /**
  * Every fee payment across all of the guardian's wards, in one table (split out of Phase 45G's
@@ -60,7 +72,9 @@ export function WardPaymentsPage() {
   const [rows, setRows] = useState<WardPaymentRowData[] | null>(null);
   const [failedWards, setFailedWards] = useState<string[]>([]);
   // What the log-other-payment sheet reads: each ward's own other payments, and each school's currency.
-  const [otherByStudent, setOtherByStudent] = useState<Map<string, WardFeePaymentView[]>>(new Map());
+  const [otherByStudent, setOtherByStudent] = useState<Map<string, WardFeePaymentView[]>>(
+    new Map(),
+  );
   const [currencyBySchool, setCurrencyBySchool] = useState<Map<string, string>>(new Map());
   // Guards against an older refetch resolving after a newer one.
   const requestId = useRef(0);
@@ -71,7 +85,9 @@ export function WardPaymentsPage() {
     if (status !== "loaded" || wards.length === 0) return;
     const id = ++requestId.current;
     Promise.allSettled(
-      wards.map((ward) => Promise.all([getWardFees(ward.studentId), getWardOtherPayments(ward.studentId)])),
+      wards.map((ward) =>
+        Promise.all([getWardFees(ward.studentId), getWardOtherPayments(ward.studentId)]),
+      ),
     ).then((results) => {
       if (id !== requestId.current) return;
       const loaded: WardPaymentRowData[] = [];
@@ -87,10 +103,12 @@ export function WardPaymentsPage() {
         const [terms, other] = result.value;
         currencies.set(ward.schoolId, other.currency);
         for (const term of terms) {
-          for (const payment of term.payments) loaded.push({ ward, term, payment, currency: term.currency });
+          for (const payment of term.payments)
+            loaded.push({ ward, term, payment, currency: term.currency });
         }
         others.set(ward.studentId, other.payments);
-        for (const payment of other.payments) loaded.push({ ward, term: null, payment, currency: other.currency });
+        for (const payment of other.payments)
+          loaded.push({ ward, term: null, payment, currency: other.currency });
       });
       loaded.sort(
         (a, b) =>
@@ -116,7 +134,8 @@ export function WardPaymentsPage() {
     () =>
       (rows ?? []).filter(
         (row) =>
-          (!childFilter || row.ward.studentId === childFilter) && (!statusFilter || row.payment.status === statusFilter),
+          (!childFilter || row.ward.studentId === childFilter) &&
+          (!statusFilter || row.payment.status === statusFilter),
       ),
     [rows, childFilter, statusFilter],
   );
@@ -129,6 +148,25 @@ export function WardPaymentsPage() {
   const [otherIntent, setOtherIntent] = useState<LogOtherPaymentIntent | null>(null);
   const [withdrawing, setWithdrawing] = useState<WardPaymentRowData | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+
+  /** Resubmits everything rejected on this child's share of the payment, whichever terms it covered. */
+  function resubmitIntent(row: WardPaymentRowData): LogPaymentIntent {
+    const rejected = (rows ?? []).filter(
+      (other) =>
+        other.ward.studentId === row.ward.studentId &&
+        other.payment.paymentId === row.payment.paymentId &&
+        other.payment.status === "REJECTED",
+    );
+    return {
+      kind: "resubmit",
+      studentId: row.ward.studentId,
+      payment: {
+        ...row.payment,
+        claimedAmount: rejected.reduce((sum, { payment }) => sum + payment.claimedAmount, 0),
+        optionalFees: rejected.flatMap(({ payment }) => payment.optionalFees),
+      },
+    };
+  }
 
   async function confirmWithdraw() {
     if (!withdrawing) return;
@@ -176,19 +214,32 @@ export function WardPaymentsPage() {
           <Spinner /> Loading…
         </div>
       )}
-      {status === "error" && <ErrorState message={wardsError ?? "Failed to load your wards"} onRetry={retry} />}
+      {status === "error" && (
+        <ErrorState message={wardsError ?? "Failed to load your wards"} onRetry={retry} />
+      )}
       {status === "loaded" && wards.length === 0 && (
-        <EmptyState title="No wards linked yet" description="Contact your school if you believe this is a mistake." />
+        <EmptyState
+          title="No wards linked yet"
+          description="Contact your school if you believe this is a mistake."
+        />
       )}
 
       {hasWards && rows !== null && rows.length > 0 && (
         <StickySubHeader>
           {wards.length > 1 && (
-            <FormField label="Child" htmlFor="payments-child" className="min-w-0 flex-1 lg:max-w-xs lg:flex-initial">
-              <Select id="payments-child" value={childFilter} onChange={(event) => {
+            <FormField
+              label="Child"
+              htmlFor="payments-child"
+              className="min-w-0 flex-1 lg:max-w-xs lg:flex-initial"
+            >
+              <Select
+                id="payments-child"
+                value={childFilter}
+                onChange={(event) => {
                   setChildFilter(event.target.value);
                   setPageIndex(0);
-                }}>
+                }}
+              >
                 <option value="">All children</option>
                 {wards.map((ward) => (
                   <option key={ward.studentId} value={ward.studentId}>
@@ -198,7 +249,11 @@ export function WardPaymentsPage() {
               </Select>
             </FormField>
           )}
-          <FormField label="Status" htmlFor="payments-status" className="min-w-0 flex-1 lg:max-w-xs lg:flex-initial">
+          <FormField
+            label="Status"
+            htmlFor="payments-status"
+            className="min-w-0 flex-1 lg:max-w-xs lg:flex-initial"
+          >
             <Select
               id="payments-status"
               value={statusFilter}
@@ -223,7 +278,9 @@ export function WardPaymentsPage() {
         <Alert variant="warning">Couldn't load payments for {failedWards.join(", ")}.</Alert>
       )}
 
-      {hasWards && rows !== null && <WardCreditSummary wards={wards} refreshKey={creditRefreshKey} />}
+      {hasWards && rows !== null && (
+        <WardCreditSummary wards={wards} refreshKey={creditRefreshKey} />
+      )}
 
       {hasWards && rows === null && (
         <div className="flex items-center gap-2 text-sm text-slate-500">
@@ -250,7 +307,7 @@ export function WardPaymentsPage() {
           onEdit={(row) => {
             setNotice(null);
             if (row.term) {
-              setFormIntent({ kind: "edit", studentId: row.ward.studentId, term: row.term, payment: row.payment });
+              setFormIntent({ kind: "edit", studentId: row.ward.studentId, payment: row.payment });
             } else {
               setOtherIntent({ kind: "edit", studentId: row.ward.studentId, payment: row.payment });
             }
@@ -262,9 +319,13 @@ export function WardPaymentsPage() {
           onResubmit={(row) => {
             setNotice(null);
             if (row.term) {
-              setFormIntent({ kind: "resubmit", studentId: row.ward.studentId, term: row.term, payment: row.payment });
+              setFormIntent(resubmitIntent(row));
             } else {
-              setOtherIntent({ kind: "resubmit", studentId: row.ward.studentId, payment: row.payment });
+              setOtherIntent({
+                kind: "resubmit",
+                studentId: row.ward.studentId,
+                payment: row.payment,
+              });
             }
           }}
         />
@@ -300,10 +361,14 @@ export function WardPaymentsPage() {
           title="Withdraw payment"
           message={
             <>
-              Withdraw your {formatMoney(withdrawing.payment.totalAmount, withdrawing.currency)} payment of{" "}
-              {formatLongDate(withdrawing.payment.paymentDate)}? The proof you attached will be deleted
+              Withdraw your {formatMoney(withdrawing.payment.totalAmount, withdrawing.currency)}{" "}
+              payment of {formatLongDate(withdrawing.payment.paymentDate)}? The proof you attached
+              will be deleted
               {withdrawing.payment.childCount > 1
                 ? `, and it's withdrawn for all ${withdrawing.payment.childCount} children`
+                : ""}
+              {withdrawing.payment.childClaimedTotal > withdrawing.payment.claimedAmount
+                ? `${withdrawing.payment.childCount > 1 ? " and" : ", and it's withdrawn for"} every term it covers`
                 : ""}
               .
             </>

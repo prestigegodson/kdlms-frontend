@@ -177,7 +177,9 @@ describe("RecordPaymentModal", () => {
     // No optional-fees step for an other payment, and no settlement to choose.
     await user.click(screen.getByRole("button", { name: "Next" }));
     await fillDetails(user);
-    expect(screen.queryByRole("region", { name: "Settlement if confirming now" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("region", { name: "Settlement if confirming now" }),
+    ).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Record & confirm" }));
 
@@ -276,5 +278,80 @@ describe("RecordPaymentModal", () => {
     expect(await screen.findByText(/Already paid in full for this term/)).toBeInTheDocument();
     expect(screen.getByRole("checkbox", { name: /Ada Obi/ })).toBeEnabled();
     expect(screen.getByRole("checkbox", { name: /Ada Obi/ })).toBeChecked();
+  });
+
+  describe("with an earlier term still owed for", () => {
+    beforeEach(() => {
+      vi.mocked(billingApi.getStudentBill).mockResolvedValue({
+        ...BILL,
+        optionalLines: [],
+        outstanding: [
+          {
+            termId: "term-0",
+            termName: "Third Term",
+            sessionName: "2025/2026",
+            amount: 40000,
+            pending: 0,
+          },
+        ],
+      } as unknown as BillView);
+    });
+
+    it("prefills a row per term, lets staff change the split and sends each row's term", async () => {
+      const user = userEvent.setup();
+      renderModal();
+
+      const earlier = await screen.findByLabelText("Amount for Ada Obi - Third Term, 2025/2026");
+      expect(earlier).toHaveValue("40000");
+      expect(screen.getByLabelText("Amount for Ada Obi - First Term")).toHaveValue("30000");
+      expect(screen.getAllByRole("button", { name: /^Remove/ })).toHaveLength(1);
+
+      await user.clear(earlier);
+      await user.type(earlier, "25000");
+      await user.click(screen.getByRole("button", { name: "Next" }));
+      await fillDetails(user);
+      await user.click(screen.getByRole("button", { name: "Record & confirm" }));
+
+      expect(api.recordFeePayment).toHaveBeenCalledWith(
+        expect.objectContaining({
+          termId: "term-1",
+          totalAmount: 55000,
+          children: [
+            {
+              studentId: "student-1",
+              termId: "term-0",
+              amount: 25000,
+              optionalFeeIds: [],
+              settlement: "PARTIAL",
+            },
+            { studentId: "student-1", amount: 30000, optionalFeeIds: [], settlement: "FULL" },
+          ],
+        }),
+        [],
+        undefined,
+      );
+    });
+
+    it("leaves the term itself unticked when only the earlier one is owed", async () => {
+      vi.mocked(api.getStudentPaymentLedger).mockResolvedValue(
+        ledgerWith({ state: "PAID_IN_FULL", confirmedPaid: 50000, pendingAmount: 0, balance: 0 }),
+      );
+      renderModal();
+
+      expect(await screen.findByRole("checkbox", { name: /Third Term/ })).toBeChecked();
+      expect(screen.getByRole("checkbox", { name: /First Term/ })).not.toBeChecked();
+      expect(screen.getByRole("button", { name: "Next" })).toBeEnabled();
+    });
+
+    it("goes back to one row per pupil for an other payment", async () => {
+      const user = userEvent.setup();
+      vi.mocked(api.listOtherPaymentItems).mockResolvedValue([]);
+      renderModal();
+
+      await screen.findByLabelText("Amount for Ada Obi - First Term");
+      await user.click(screen.getByRole("radio", { name: "Other payment" }));
+      expect(screen.getByLabelText("Amount for Ada Obi")).toBeInTheDocument();
+      expect(screen.queryByLabelText(/Third Term/)).not.toBeInTheDocument();
+    });
   });
 });

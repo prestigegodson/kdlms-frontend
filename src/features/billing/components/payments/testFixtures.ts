@@ -31,6 +31,8 @@ export function allocation(overrides: Partial<AllocationView> = {}): AllocationV
     admissionNumber: "SCH/2026/0001",
     className: "Primary 1A",
     branchId: "branch-1",
+    termId: "term-1",
+    termName: "First Term",
     status: "PENDING",
     claimedAmount: 20000,
     confirmedAmount: null,

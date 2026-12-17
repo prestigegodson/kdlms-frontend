@@ -1,11 +1,14 @@
 import { useId } from "react";
 import { Alert } from "@/components/ui/Alert";
 import { Checkbox } from "@/components/ui/Checkbox";
+import { AmountSplit } from "@/features/billing/components/paymentForm/AmountSplit";
 import { MoneyInput } from "@/features/billing/components/paymentForm/MoneyInput";
 import { parseAmount } from "@/features/billing/components/paymentForm/paymentAmounts";
 import {
+  childCount,
   type ChildDrafts,
   MAX_PAYMENT_CHILDREN,
+  owedEarlierMinor,
   type PaymentChildOption,
   selectedOptions,
   totalMinor,
@@ -17,7 +20,7 @@ interface ChildrenAmountsStepProps {
   drafts: ChildDrafts;
   currency: string;
   onToggle: (option: PaymentChildOption) => void;
-  onAmountChange: (studentId: string, amountText: string) => void;
+  onAmountChange: (rowId: string, amountText: string) => void;
   /** The step's lead-in sentence - defaults to the guardian's wording. */
   intro?: string;
   /** The hint for a child with no bill (amount-only, D2) - defaults to the guardian's wording. */
@@ -38,13 +41,17 @@ function groupByLabel(options: PaymentChildOption[]): [string, PaymentChildOptio
 }
 
 function balanceHint(option: PaymentChildOption, currency: string, noBillHint: string): string {
-  if (option.balance == null) {
+  const owedEarlier = owedEarlierMinor(option);
+  if (option.balance == null && owedEarlier === 0) {
     return noBillHint;
   }
-  if (option.balance < 0) {
+  if (option.balance != null && option.balance < 0 && owedEarlier === 0) {
     return `In credit by ${formatMoney(Math.abs(option.balance), currency)}`;
   }
-  return `Left to pay ${formatMoney((option.outstandingMinor ?? 0) / 100, currency)}`;
+  const left = `Left to pay ${formatMoney((option.outstandingMinor ?? 0) / 100, currency)}`;
+  return owedEarlier > 0
+    ? `${left}, including ${formatMoney(owedEarlier / 100, currency)} from earlier terms`
+    : left;
 }
 
 /**
@@ -64,8 +71,9 @@ export function ChildrenAmountsStep({
 }: ChildrenAmountsStepProps) {
   const id = useId();
   const groups = groupByLabel(options);
-  const selectedCount = selectedOptions(options, drafts).length;
-  const atLimit = selectedCount >= MAX_PAYMENT_CHILDREN;
+  const selectedRows = selectedOptions(options, drafts);
+  const selectedStudents = new Set(selectedRows.map((option) => option.studentId));
+  const atLimit = childCount(selectedRows) >= MAX_PAYMENT_CHILDREN;
   const total = totalMinor(options, drafts);
 
   return (
@@ -81,20 +89,26 @@ export function ChildrenAmountsStep({
           )}
           <ul className="space-y-2">
             {groupOptions.map((option) => {
-              const draft = drafts[option.studentId];
+              const draft = drafts[option.rowId];
               const selected = option.disabledReason === null && !!draft?.selected;
-              const disabled = option.disabledReason !== null || (!selected && atLimit);
+              const disabled =
+                option.disabledReason !== null ||
+                (atLimit && !selectedStudents.has(option.studentId));
               const amountMinor = selected ? parseAmount(draft.amountText) : null;
               const amountInvalid =
                 selected && draft.amountText.trim() !== "" && amountMinor === null;
               const overpaying =
                 amountMinor !== null &&
+                option.maxMinor == null &&
+                option.balance !== null &&
                 option.outstandingMinor !== null &&
                 amountMinor > option.outstandingMinor;
-              const inputId = `${id}-${option.studentId}`;
+              const overMax =
+                amountMinor !== null && option.maxMinor != null && amountMinor > option.maxMinor;
+              const inputId = `${id}-${option.rowId}`;
               return (
                 <li
-                  key={option.studentId}
+                  key={option.rowId}
                   className={`rounded-control border p-3 ${
                     selected ? "border-brand-300 bg-brand-50/40" : "border-slate-200"
                   } ${option.disabledReason ? "bg-slate-50" : ""}`}
@@ -132,13 +146,27 @@ export function ChildrenAmountsStep({
                         currency={currency}
                         value={draft.amountText}
                         placeholder="0.00"
-                        aria-invalid={amountInvalid || undefined}
-                        onChange={(event) => onAmountChange(option.studentId, event.target.value)}
+                        aria-invalid={amountInvalid || overMax || undefined}
+                        onChange={(event) => onAmountChange(option.rowId, event.target.value)}
                       />
                       {amountInvalid && (
                         <p className="mt-1 text-sm text-red-600">
                           Enter an amount above zero, with at most two decimal places.
                         </p>
+                      )}
+                      {overMax && (
+                        <p className="mt-1 text-sm text-red-600">
+                          {option.termLabel ?? "This term"} is already paid in full. Enter{" "}
+                          {formatMoney((option.maxMinor ?? 0) / 100, currency)} or less for the
+                          earlier terms.
+                        </p>
+                      )}
+                      {!overMax && (
+                        <AmountSplit
+                          option={option}
+                          amountText={draft.amountText}
+                          currency={currency}
+                        />
                       )}
                       {overpaying && (
                         <p className="mt-1 text-sm text-amber-700">

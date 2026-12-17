@@ -32,7 +32,6 @@ import {
   childrenStepValid,
   hasOptionalFees,
   MAX_PAYMENT_CHILDREN,
-  prefillAmount,
   selectedOptions,
   toggleChild,
   toggleOptionalFee,
@@ -47,8 +46,10 @@ import { PaymentProofPicker } from "@/features/billing/components/paymentForm/Pa
 import { ReviewSummary } from "@/features/billing/components/paymentForm/ReviewSummary";
 import {
   buildStaffRequest,
+  earlierTermOptions,
   type RecordChildOption,
   recordChildOption,
+  recordDrafts,
   recordSuggestion,
 } from "@/features/billing/components/payments/recordPaymentDraft";
 import { SettlementToggle } from "@/features/billing/components/payments/SettlementToggle";
@@ -119,11 +120,12 @@ export function RecordPaymentModal({ target, onClose, onRecorded }: RecordPaymen
   );
 }
 
-/** A student's term status (from their ledger) and bill, as a children-step row. */
-async function fetchChildOption(
+/** A student's children-step rows: earlier terms owed for (from the bill), then the term itself. */
+async function fetchChildOptions(
   student: StudentSearchSelection,
   termId: string,
-): Promise<RecordChildOption> {
+  termLabel: string,
+): Promise<RecordChildOption[]> {
   const [ledger, bill] = await Promise.all([
     getStudentPaymentLedger(student.id, termId),
     // A student with no bill this term 404s - the payment is then amount-only (D2).
@@ -133,7 +135,10 @@ async function fetchChildOption(
   if (!status) {
     throw new Error(`Couldn't load ${student.name}'s fees for this term`);
   }
-  return recordChildOption(student, status, bill);
+  return [
+    ...earlierTermOptions(student, bill?.outstanding ?? []),
+    recordChildOption(student, status, bill, termLabel),
+  ];
 }
 
 interface RecordFlowProps {
@@ -203,30 +208,39 @@ function RecordFlow({ target, onCancel, onBusyChange, onRecorded }: RecordFlowPr
     };
   }, [other, items]);
 
+  /** Each added pupil once, by the row for the payment's own term. */
+  const added = options.filter((option) => option.earlierTermId === null);
+
   const [stepKey, setStepKey] = useState<StepKey>("children");
   const [submitting, setSubmitting] = useState<"pending" | "confirm" | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
-  function applyOption(option: RecordChildOption) {
+  function applyOptions(rows: RecordChildOption[]) {
     setOptions((current) =>
-      current.some((existing) => existing.studentId === option.studentId)
+      current.some((existing) => existing.studentId === rows[0].studentId)
         ? current
-        : [...current, option],
+        : [...current, ...rows],
     );
     const prefill = prefillRef.current;
     setDrafts((current) => ({
       ...current,
-      [option.studentId]: {
-        selected: true,
-        amountText: prefill.other
-          ? prefill.suggestedMinor === null
-            ? ""
-            : formatAmountInput(prefill.suggestedMinor / 100)
-          : prefillAmount(option),
-        optionalFeeIds: [],
-      },
+      ...(prefill.other ? otherDrafts(rows, prefill.suggestedMinor) : recordDrafts(rows)),
     }));
+  }
+
+  /** An other payment isn't split over terms, so only each pupil's own row counts. */
+  function otherDrafts(rows: RecordChildOption[], amountMinor: number | null): ChildDrafts {
+    return Object.fromEntries(
+      rows.map((row) => [
+        row.rowId,
+        {
+          selected: true,
+          amountText: amountMinor === null ? "" : formatAmountInput(amountMinor / 100),
+          optionalFeeIds: [],
+        },
+      ]),
+    );
   }
 
   /**
@@ -234,20 +248,19 @@ function RecordFlow({ target, onCancel, onBusyChange, onRecorded }: RecordFlowPr
    * or the picked item's suggested amount (blank without one).
    */
   function refill(nextOther: boolean, nextSuggestedMinor: number | null) {
+    const rows = added.map((student) =>
+      options.filter((option) => option.studentId === student.studentId),
+    );
     setDrafts((current) => {
-      const next: ChildDrafts = {};
-      for (const option of options) {
-        const draft = current[option.studentId];
-        if (!draft) continue;
-        next[option.studentId] = {
-          ...draft,
-          amountText: nextOther
-            ? nextSuggestedMinor === null
-              ? ""
-              : formatAmountInput(nextSuggestedMinor / 100)
-            : prefillAmount(option),
-          optionalFeeIds: nextOther ? [] : draft.optionalFeeIds,
-        };
+      const next: ChildDrafts = Object.assign(
+        {},
+        ...rows.map((own) =>
+          nextOther ? otherDrafts(own, nextSuggestedMinor) : recordDrafts(own),
+        ),
+      );
+      // Picking another item keeps whoever was unticked; switching kind starts over, as the rows differ.
+      if (other && nextOther) {
+        for (const rowId of Object.keys(next)) next[rowId].selected = current[rowId].selected;
       }
       return next;
     });
@@ -267,8 +280,9 @@ function RecordFlow({ target, onCancel, onBusyChange, onRecorded }: RecordFlowPr
 
   /** An other payment's rows show no bill, balance, warning or optional fees - none apply (D24). */
   const shownOptions: RecordChildOption[] = other
-    ? options.map((option) => ({
+    ? added.map((option) => ({
         ...option,
+        name: option.studentName,
         balance: null,
         outstandingMinor: null,
         warning: null,
@@ -277,8 +291,8 @@ function RecordFlow({ target, onCancel, onBusyChange, onRecorded }: RecordFlowPr
     : options;
 
   function load(student: StudentSearchSelection) {
-    fetchChildOption(student, termId)
-      .then(applyOption)
+    fetchChildOptions(student, termId, termLabel)
+      .then(applyOptions)
       .catch((error: unknown) =>
         setAddError(getErrorMessage(error, `Couldn't load ${student.name}'s fees for this term`)),
       )
@@ -317,7 +331,7 @@ function RecordFlow({ target, onCancel, onBusyChange, onRecorded }: RecordFlowPr
     proof: true,
   };
   const everyStepValid = steps.every((step) => stepValid[step]);
-  const atLimit = options.length >= MAX_PAYMENT_CHILDREN;
+  const atLimit = added.length >= MAX_PAYMENT_CHILDREN;
 
   function back() {
     if (stepIndex === 0) {
@@ -496,32 +510,27 @@ function RecordFlow({ target, onCancel, onBusyChange, onRecorded }: RecordFlowPr
                       : "No bill this term - enter the amount received"
                   }
                   onToggle={(option) => setDrafts((current) => toggleChild(current, option))}
-                  onAmountChange={(studentId, amountText) =>
+                  onAmountChange={(rowId, amountText) =>
                     setDrafts((current) => ({
                       ...current,
-                      [studentId]: { ...current[studentId], amountText },
+                      [rowId]: { ...current[rowId], amountText },
                     }))
                   }
                 />
                 <ul className="flex flex-wrap gap-2">
-                  {options.map((option) => (
+                  {added.map((option) => (
                     <li key={option.studentId}>
                       <Button
                         variant="ghost"
                         size="sm"
-                        aria-label={`Remove ${option.name}`}
+                        aria-label={`Remove ${option.studentName}`}
                         onClick={() => {
                           setOptions((current) =>
                             current.filter((existing) => existing.studentId !== option.studentId),
                           );
-                          setDrafts((current) => {
-                            const next = { ...current };
-                            delete next[option.studentId];
-                            return next;
-                          });
                         }}
                       >
-                        <X className="h-4 w-4" aria-hidden="true" /> {option.name}
+                        <X className="h-4 w-4" aria-hidden="true" /> {option.studentName}
                       </Button>
                     </li>
                   ))}
@@ -535,8 +544,8 @@ function RecordFlow({ target, onCancel, onBusyChange, onRecorded }: RecordFlowPr
             options={selected}
             drafts={drafts}
             currency={currency}
-            onToggleFee={(studentId, feeId) =>
-              setDrafts((current) => toggleOptionalFee(current, studentId, feeId))
+            onToggleFee={(rowId, feeId) =>
+              setDrafts((current) => toggleOptionalFee(current, rowId, feeId))
             }
           />
         )}
@@ -577,14 +586,14 @@ function RecordFlow({ target, onCancel, onBusyChange, onRecorded }: RecordFlowPr
                 {selected.map((option) => {
                   const suggested = recordSuggestion(option, drafts);
                   return (
-                    <div key={option.studentId} className="space-y-1">
+                    <div key={option.rowId} className="space-y-1">
                       <p className="text-sm text-slate-800">{option.name}</p>
                       <SettlementToggle
-                        value={settlements[option.studentId] ?? suggested}
+                        value={settlements[option.rowId] ?? suggested}
                         onChange={(settlement) =>
                           setSettlements((current) => ({
                             ...current,
-                            [option.studentId]: settlement,
+                            [option.rowId]: settlement,
                           }))
                         }
                         suggested={suggested}

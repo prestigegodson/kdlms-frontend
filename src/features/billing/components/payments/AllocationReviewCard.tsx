@@ -49,7 +49,7 @@ function Figure({ label, value }: { label: string; value: string }) {
 }
 
 /**
- * One child of a payment under review (D4): its live bill, paid so far and balance across the
+ * One child's share of a payment for one term, under review (D4): its live bill, paid so far and balance across the
  * whole term, and the claim. A PENDING child is confirmed (editable amount, Partial/Full
  * pre-selected from the balance, optional-fee ticks) or rejected with a reason; a CONFIRMED one
  * can be voided or have its amount corrected.
@@ -95,6 +95,9 @@ export function AllocationReviewCard({
           <p className="text-xs text-slate-500">
             {[allocation.className, allocation.admissionNumber].filter(Boolean).join(" · ")}
           </p>
+          {!otherPayment && (
+            <p className="text-xs font-medium text-slate-700">{allocation.termName}</p>
+          )}
         </div>
         <div className="flex flex-wrap gap-1">
           <AllocationStatusBadge
@@ -153,7 +156,7 @@ export function AllocationReviewCard({
         <div className="space-y-3 border-t border-slate-100 pt-3">
           <div
             role="radiogroup"
-            aria-label={`Decision for ${allocation.studentName}`}
+            aria-label={`Decision for ${allocation.studentName}, ${allocation.termName}`}
             className="grid grid-cols-3 gap-2"
           >
             {(

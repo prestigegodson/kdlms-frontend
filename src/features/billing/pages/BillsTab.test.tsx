@@ -111,6 +111,8 @@ const ROSTER: BillSummaryView[] = [
     creditApplied: 0,
     creditTransferred: 0,
     selectedOptionalFeeIds: [],
+    outstandingTotal: 0,
+    totalDue: 0,
   },
   {
     studentId: "student-2",
@@ -130,6 +132,8 @@ const ROSTER: BillSummaryView[] = [
     creditApplied: 0,
     creditTransferred: 0,
     selectedOptionalFeeIds: [],
+    outstandingTotal: 0,
+    totalDue: 0,
   },
 ];
 
@@ -156,6 +160,13 @@ const BILL: BillView = {
   bankAccounts: [],
   instructions: null,
   advance: false,
+  creditApplied: 0,
+  amountReceived: 0,
+  settledShortfall: 0,
+  outstanding: [],
+  outstandingTotal: 0,
+  unusedCredit: 0,
+  totalDue: 0,
 };
 
 const ADJUSTMENTS: billingApi.StudentBillAdjustmentsView = {
@@ -455,5 +466,24 @@ describe("BillsTab", () => {
 
     expect(await screen.findByRole("button", { name: /Record payment/ })).toBeInTheDocument();
     expect(paymentsApi.getStudentPaymentLedger).toHaveBeenCalledWith("student-2", "term-1");
+  });
+
+  it("shows what each pupil owes from earlier terms, and filters to those who do", async () => {
+    const user = userEvent.setup();
+    vi.mocked(billingApi.getLevelBills).mockResolvedValue([
+      { ...ROSTER[0], outstandingTotal: 40000, totalDue: 43000 },
+      ROSTER[1],
+    ]);
+    render(<BillsTab />);
+
+    await user.selectOptions(await screen.findByLabelText("Class"), "level-1");
+    expect(await screen.findByText("₦40,000.00")).toBeInTheDocument();
+    expect(screen.getByText("₦43,000.00")).toBeInTheDocument();
+    expect(screen.getByText("Bola Ade")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("checkbox", { name: "Owing from earlier terms" }));
+    expect(screen.getByText("Ada Obi")).toBeInTheDocument();
+    expect(screen.queryByText("Bola Ade")).not.toBeInTheDocument();
+    expect(screen.getByText("1 of 2 pupils")).toBeInTheDocument();
   });
 });

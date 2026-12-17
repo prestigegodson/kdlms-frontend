@@ -108,6 +108,16 @@ export function initialAllocationDrafts(allocations: AllocationView[]): Allocati
   return drafts;
 }
 
+/** Marks every share still undecided for confirming as claimed, leaving the ones already decided. */
+export function confirmRemaining(drafts: AllocationDrafts): AllocationDrafts {
+  return Object.fromEntries(
+    Object.entries(drafts).map(([id, draft]) => [
+      id,
+      draft.action === null ? { ...draft, action: "CONFIRM" as const } : draft,
+    ]),
+  );
+}
+
 /** A draft with no action is simply left pending; a confirm needs a valid amount, a reject a reason. */
 export function reviewItemValid(draft: AllocationDraft): boolean {
   if (draft.action === "CONFIRM") {

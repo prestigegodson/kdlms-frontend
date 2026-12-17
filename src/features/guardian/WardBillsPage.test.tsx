@@ -48,6 +48,8 @@ function payment(overrides: Partial<WardFeePaymentView> = {}): WardFeePaymentVie
     purposeLabel: null,
     termId: "term-1",
     termName: "First Term",
+    paymentTermId: "term-1",
+    childClaimedTotal: overrides.claimedAmount ?? 20000,
     status: "PENDING",
     claimedAmount: 20000,
     confirmedAmount: null,
@@ -63,7 +65,9 @@ function payment(overrides: Partial<WardFeePaymentView> = {}): WardFeePaymentVie
     submittedByMe: true,
     canEdit: true,
     optionalFees: [],
-    attachments: [{ fileId: "f1", fileName: "teller.jpg", contentType: "image/jpeg", sizeBytes: 1000 }],
+    attachments: [
+      { fileId: "f1", fileName: "teller.jpg", contentType: "image/jpeg", sizeBytes: 1000 },
+    ],
     receipts: [],
     ...overrides,
   };
@@ -90,6 +94,9 @@ function term(overrides: Partial<WardFeeTermView> = {}): WardFeeTermView {
     inCredit: false,
     creditApplied: 0,
     creditTransferred: 0,
+    outstanding: [],
+    outstandingTotal: 0,
+    totalDue: 0,
     canLogPayment: true,
     optionalFees: [],
     payments: [],
@@ -120,6 +127,13 @@ const BILL: BillView = {
   bankAccounts: [],
   instructions: null,
   advance: false,
+  creditApplied: 0,
+  amountReceived: 0,
+  settledShortfall: 0,
+  outstanding: [],
+  outstandingTotal: 0,
+  unusedCredit: 0,
+  totalDue: 0,
 };
 
 function renderPage(path = "/") {
@@ -136,7 +150,9 @@ function renderPage(path = "/") {
     accessToken: "access",
     refreshToken: "refresh",
   });
-  const router = createMemoryRouter([{ path: "/", element: <WardBillsPage /> }], { initialEntries: [path] });
+  const router = createMemoryRouter([{ path: "/", element: <WardBillsPage /> }], {
+    initialEntries: [path],
+  });
   render(<RouterProvider router={router} />);
 }
 
@@ -172,7 +188,12 @@ describe("WardBillsPage", () => {
 
   it("pages the past term cards six at a time", async () => {
     const terms = Array.from({ length: 9 }, (_, i) =>
-      term({ termId: `term-${i}`, termName: `Term ${i + 1}`, sessionName: "2026/2027", current: i === 0 }),
+      term({
+        termId: `term-${i}`,
+        termName: `Term ${i + 1}`,
+        sessionName: "2026/2027",
+        current: i === 0,
+      }),
     );
     vi.mocked(feePaymentsApi.getWardFees).mockResolvedValue(terms);
 
@@ -201,7 +222,13 @@ describe("WardBillsPage", () => {
 
   it("shows No bill for a term without a published bill, and hides View bill", async () => {
     vi.mocked(feePaymentsApi.getWardFees).mockResolvedValue([
-      term({ published: false, billReference: null, billed: null, balance: null, status: "UNPAID" }),
+      term({
+        published: false,
+        billReference: null,
+        billed: null,
+        balance: null,
+        status: "UNPAID",
+      }),
     ]);
 
     renderPage();
@@ -215,7 +242,13 @@ describe("WardBillsPage", () => {
 
   it("shows an overpayment as a credit", async () => {
     vi.mocked(feePaymentsApi.getWardFees).mockResolvedValue([
-      term({ confirmedPaid: 55000, balance: -5000, status: "PAID_IN_FULL", inCredit: true, canLogPayment: false }),
+      term({
+        confirmedPaid: 55000,
+        balance: -5000,
+        status: "PAID_IN_FULL",
+        inCredit: true,
+        canLogPayment: false,
+      }),
     ]);
 
     renderPage();
@@ -269,7 +302,10 @@ describe("WardBillsPage", () => {
     const card = await screen.findByLabelText("First Term, 2026/2027");
     expect(within(card).getByText("₦20,000.00 pending confirmation")).toBeInTheDocument();
     expect(within(card).getByText(/2 payments logged for this term/)).toBeInTheDocument();
-    expect(within(card).getByRole("link", { name: "View payments" })).toHaveAttribute("href", "/guardian/payments");
+    expect(within(card).getByRole("link", { name: "View payments" })).toHaveAttribute(
+      "href",
+      "/guardian/payments",
+    );
     expect(within(card).queryByRole("button", { name: "Edit" })).not.toBeInTheDocument();
     expect(within(card).queryByRole("button", { name: "Withdraw" })).not.toBeInTheDocument();
   });
@@ -280,20 +316,30 @@ describe("WardBillsPage", () => {
     const user = userEvent.setup();
     renderPage();
 
-    expect(await screen.findByRole("tab", { name: "Latest bill", selected: true })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("tab", { name: "Latest bill", selected: true }),
+    ).toBeInTheDocument();
     expect(await screen.findByText("Tuition")).toBeInTheDocument();
     const card = screen.getByLabelText("First Term, 2026/2027");
     expect(within(card).queryByRole("button", { name: "View bill" })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /Download PDF/ }));
 
-    await waitFor(() => expect(downloadBlob).toHaveBeenCalledWith(blob, "SCH/2026/0001-bill-First Term.pdf"));
+    await waitFor(() =>
+      expect(downloadBlob).toHaveBeenCalledWith(blob, "SCH/2026/0001-bill-First Term.pdf"),
+    );
     expect(wardsApi.getWardBill).toHaveBeenCalledWith("s1", "term-1");
   });
 
   it("makes an early-published advance bill the latest and moves the current term to Past", async () => {
     vi.mocked(feePaymentsApi.getWardFees).mockResolvedValue([
-      term({ termId: "term-2", termName: "Second Term", termNumber: 2, current: false, advance: true }),
+      term({
+        termId: "term-2",
+        termName: "Second Term",
+        termNumber: 2,
+        current: false,
+        advance: true,
+      }),
       term(),
     ]);
     const user = userEvent.setup();
@@ -311,7 +357,14 @@ describe("WardBillsPage", () => {
 
   it("prefers an older published bill over an unpublished current term", async () => {
     vi.mocked(feePaymentsApi.getWardFees).mockResolvedValue([
-      term({ termId: "term-2", termName: "Second Term", published: false, billReference: null, billed: null, balance: null }),
+      term({
+        termId: "term-2",
+        termName: "Second Term",
+        published: false,
+        billReference: null,
+        billed: null,
+        balance: null,
+      }),
       term({ termId: "term-1", current: false }),
     ]);
     renderPage();
@@ -347,8 +400,46 @@ describe("WardBillsPage", () => {
     expect(await within(dialog).findByText("Tuition")).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: /Download PDF/ }));
 
-    await waitFor(() => expect(downloadBlob).toHaveBeenCalledWith(blob, "SCH/2026/0001-bill-First Term.pdf"));
+    await waitFor(() =>
+      expect(downloadBlob).toHaveBeenCalledWith(blob, "SCH/2026/0001-bill-First Term.pdf"),
+    );
     expect(wardsApi.getWardBill).toHaveBeenCalledWith("s1", "term-1");
     expect(wardsApi.downloadWardBillPdf).toHaveBeenCalledWith("s1", "term-1");
+  });
+
+  it("leads the latest bill with the total due when earlier terms are owed for, and leaves past cards alone", async () => {
+    const outstanding = [
+      {
+        termId: "term-0",
+        termName: "Third Term",
+        sessionName: "2025/2026",
+        amount: 40000,
+        pending: 15000,
+      },
+    ];
+    vi.mocked(feePaymentsApi.getWardFees).mockResolvedValue([
+      term({ outstanding, outstandingTotal: 40000, totalDue: 80000 }),
+      term({
+        termId: "term-0",
+        termName: "Third Term",
+        sessionName: "2025/2026",
+        outstanding,
+        outstandingTotal: 40000,
+      }),
+    ]);
+
+    renderPage();
+
+    const card = await screen.findByLabelText("First Term, 2026/2027");
+    expect(within(card).getByText("Total due")).toBeInTheDocument();
+    expect(within(card).getByText("₦80,000.00")).toBeInTheDocument();
+    expect(within(card).getByText("Outstanding from earlier terms")).toBeInTheDocument();
+    expect(within(card).getByText("Third Term, 2025/2026")).toBeInTheDocument();
+    expect(within(card).getByText("₦15,000.00 pending confirmation")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("tab", { name: "Past bills" }));
+    const past = await screen.findByLabelText("Third Term, 2025/2026");
+    expect(within(past).queryByText("Total due")).not.toBeInTheDocument();
+    expect(within(past).getByText("Billed")).toBeInTheDocument();
   });
 });

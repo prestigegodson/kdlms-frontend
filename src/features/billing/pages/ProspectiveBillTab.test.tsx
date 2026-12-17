@@ -104,6 +104,13 @@ const PREVIEW: BillView = {
   bankAccounts: [],
   instructions: null,
   advance: false,
+  creditApplied: 0,
+  amountReceived: 0,
+  settledShortfall: 0,
+  outstanding: [],
+  outstandingTotal: 0,
+  unusedCredit: 0,
+  totalDue: 0,
 };
 
 function signIn() {

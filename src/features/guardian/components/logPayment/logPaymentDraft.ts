@@ -1,7 +1,8 @@
-import type { PaymentRequest, WardFeeTermView } from "@/api/feePayments";
+import type { PaymentRequest, WardFeePaymentView, WardFeeTermView } from "@/api/feePayments";
 import type { MyWardView } from "@/api/wards";
 import {
   formatAmountInput,
+  sumMinor,
   toMinorUnits,
 } from "@/features/billing/components/paymentForm/paymentAmounts";
 import {
@@ -9,6 +10,7 @@ import {
   type ChildDrafts,
   childRequests,
   hasOptionalFees,
+  type OwedTerm,
   type PaymentChildOption,
   prefillAmount,
   stillTickable,
@@ -30,11 +32,12 @@ export const STEP_TITLES: Record<StepKey, string> = {
 
 /**
  * One ward as a row of the children step - the shared `PaymentChildOption` (grouped by school)
- * plus the ward and its own card for the payment's term, which the edit/resubmit prefill reads.
+ * plus the ward, its own card for the payment's term, and its shares of the payment being edited.
  */
 export interface ChildOption extends PaymentChildOption {
   ward: MyWardView;
   term: WardFeeTermView | null;
+  claims: WardFeePaymentView[];
 }
 
 /** The payment being edited, if any - its own claims are never disabled and seed the prefill. */
@@ -42,72 +45,101 @@ export function editingPaymentId(intent: LogPaymentIntent): string | null {
   return intent.kind === "edit" ? intent.payment.paymentId : null;
 }
 
-/** This ward's own share of the payment being edited, if it's on it. */
-function claimOnEditedPayment(term: WardFeeTermView | null, paymentId: string | null) {
-  if (!term || !paymentId) {
-    return null;
-  }
-  return term.payments.find((payment) => payment.paymentId === paymentId) ?? null;
+/** This ward's own shares of the payment being edited - one per term it covers, none if it's not on it. */
+function claimsOnEditedPayment(cards: WardFeeTermView[], paymentId: string | null) {
+  return paymentId
+    ? cards.flatMap((card) => card.payments.filter((payment) => payment.paymentId === paymentId))
+    : [];
+}
+
+/** What's left to log for a term, in minor units: its balance less other pending claims. */
+function unclaimedMinor(balance: number, pending: number, ownClaim: number): number {
+  const otherPending = Math.max(toMinorUnits(pending) - toMinorUnits(ownClaim), 0);
+  return Math.max(toMinorUnits(balance) - otherPending, 0);
 }
 
 function option(
   ward: MyWardView,
   term: WardFeeTermView | null,
   disabledReason: string | null,
-  outstandingMinor: number | null,
+  claims: WardFeePaymentView[] = [],
 ): ChildOption {
   return {
     ward,
     term,
+    claims,
+    rowId: ward.studentId,
     studentId: ward.studentId,
     name: ward.fullName,
     groupLabel: ward.schoolName,
     disabledReason,
     balance: term?.balance ?? null,
-    outstandingMinor,
     optionalFees: term?.optionalFees ?? [],
+    ...(term ? amountsLeft(term, claims) : { outstandingMinor: null }),
   };
+}
+
+/** What's left on this term and the ones before it, as if the payment being edited weren't there. */
+function amountsLeft(term: WardFeeTermView, claims: WardFeePaymentView[]) {
+  const ownClaim = (termId: string) =>
+    claims.find((claim) => claim.termId === termId)?.claimedAmount ?? 0;
+  const owedEarlier: OwedTerm[] = term.outstanding.map((owed) => ({
+    label: termLabel(owed),
+    minor: unclaimedMinor(owed.amount, owed.pending, ownClaim(owed.termId)),
+  }));
+  const owedMinor = sumMinor(owedEarlier.map((owed) => owed.minor));
+  const settled = term.status === "PAID_IN_FULL";
+  const ownLeft =
+    term.balance == null || settled
+      ? 0
+      : unclaimedMinor(term.balance, term.pendingAmount, ownClaim(term.termId));
+  return {
+    owedEarlier,
+    outstandingMinor: term.balance == null && owedMinor === 0 ? null : owedMinor + ownLeft,
+    maxMinor: settled && owedMinor > 0 ? owedMinor : null,
+    termLabel: termLabel(term),
+  };
+}
+
+export function termLabel(term: { termName: string; sessionName: string }): string {
+  return `${term.termName}, ${term.sessionName}`;
 }
 
 /**
  * Every ward as a children-step row: the payment's school's wards are tickable unless the term
- * isn't open for them or is already paid in full (D6) - a child already on the payment being
+ * isn't open for them or there is nothing left to pay (D6) - a child already on the payment being
  * edited is never disabled. Every other school's ward is disabled outright (D3), or left out
  * altogether when `hideOtherSchools` is set (the page-level flow, where the school was picked
- * first). `termsByStudent` holds each same-school ward's card for the payment's term: a `null`
- * value means it has no card for that term (not open for it), and a missing key means its fees
- * failed to load.
+ * first). `cardsByStudent` holds every term card of each same-school ward; a missing key means its
+ * fees failed to load.
  */
 export function childOptions(
-  context: { schoolId: string; editingPaymentId: string | null; hideOtherSchools: boolean },
+  context: {
+    schoolId: string;
+    termId: string;
+    editingPaymentId: string | null;
+    hideOtherSchools: boolean;
+  },
   wards: MyWardView[],
-  termsByStudent: Map<string, WardFeeTermView | null>,
+  cardsByStudent: Map<string, WardFeeTermView[]>,
 ): ChildOption[] {
-  const { schoolId, editingPaymentId: paymentId, hideOtherSchools } = context;
+  const { schoolId, termId, editingPaymentId: paymentId, hideOtherSchools } = context;
   const rows = hideOtherSchools ? wards.filter((ward) => ward.schoolId === schoolId) : wards;
   return rows.map((ward) => {
     if (ward.schoolId !== schoolId) {
-      return option(ward, null, "Different school — log separately", null);
+      return option(ward, null, "Different school — log separately");
     }
-    if (!termsByStudent.has(ward.studentId)) {
-      return option(ward, null, "Couldn't load this child's fees", null);
+    const cards = cardsByStudent.get(ward.studentId);
+    if (!cards) {
+      return option(ward, null, "Couldn't load this child's fees");
     }
-    const term = termsByStudent.get(ward.studentId) ?? null;
+    const term = cards.find((card) => card.termId === termId);
     if (!term) {
-      return option(ward, null, "Not open for this term", null);
+      return option(ward, null, "Not open for this term");
     }
-    const ownClaim = claimOnEditedPayment(term, paymentId);
-    let disabledReason: string | null = null;
-    if (!ownClaim && !term.canLogPayment) {
-      disabledReason = "Paid in full";
-    }
-    let outstandingMinor: number | null = null;
-    if (term.balance != null) {
-      const otherPending =
-        toMinorUnits(term.pendingAmount) - (ownClaim ? toMinorUnits(ownClaim.claimedAmount) : 0);
-      outstandingMinor = Math.max(toMinorUnits(term.balance) - Math.max(otherPending, 0), 0);
-    }
-    return option(ward, term, disabledReason, outstandingMinor);
+    const claims = claimsOnEditedPayment(cards, paymentId);
+    const payable = claims.length > 0 || term.canLogPayment;
+    return option(ward, term, payable ? null : "Paid in full", claims);
   });
 }
 
@@ -137,26 +169,26 @@ export function defaultTermId(terms: WardFeeTermView[]): string | null {
 
 /**
  * The children step's starting state: a new payment ticks the intent ward with its outstanding
- * balance; an edit ticks every ward already on the payment with its own claim and ticks; a
+ * balance; an edit ticks every ward already on the payment with its whole claim and ticks; a
  * resubmit ticks the intent ward with the rejected claim. A page-level payment has no intent
  * ward, so it ticks a child only when exactly one can be ticked.
  */
 export function initialDrafts(intent: LogPaymentIntent, options: ChildOption[]): ChildDrafts {
   const drafts: ChildDrafts = {};
-  const paymentId = editingPaymentId(intent);
   const tickable = options.filter((childOption) => childOption.disabledReason === null);
-  const soleTickable = intent.kind === "open" && tickable.length === 1 ? tickable[0].studentId : null;
+  const soleTickable =
+    intent.kind === "open" && tickable.length === 1 ? tickable[0].studentId : null;
   for (const childOption of options) {
     const id = childOption.studentId;
     const draft: ChildDraft = { selected: false, amountText: "", optionalFeeIds: [] };
     if (intent.kind === "edit") {
-      const claim = claimOnEditedPayment(childOption.term, paymentId);
-      if (claim) {
+      const { claims } = childOption;
+      if (claims.length > 0) {
         draft.selected = true;
-        draft.amountText = formatAmountInput(claim.claimedAmount);
+        draft.amountText = formatAmountInput(claims[0].childClaimedTotal);
         draft.optionalFeeIds = stillTickable(
           childOption,
-          claim.optionalFees.map((fee) => fee.feeId),
+          claims.flatMap((claim) => claim.optionalFees.map((fee) => fee.feeId)),
         );
       }
     } else if (intent.kind === "open") {
@@ -185,7 +217,11 @@ export function initialDrafts(intent: LogPaymentIntent, options: ChildOption[]):
  * The optional-fees step only appears when some ticked child has an unselected optional fee (D8).
  * `leading` is the page-level flow's school/term steps, which come before everything else.
  */
-export function stepsFor(options: ChildOption[], drafts: ChildDrafts, leading: StepKey[] = []): StepKey[] {
+export function stepsFor(
+  options: ChildOption[],
+  drafts: ChildDrafts,
+  leading: StepKey[] = [],
+): StepKey[] {
   return hasOptionalFees(options, drafts)
     ? [...leading, "children", "optional", "details", "proof"]
     : [...leading, "children", "details", "proof"];

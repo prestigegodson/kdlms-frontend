@@ -1,9 +1,11 @@
 import { PAYMENT_METHOD_LABELS } from "@/api/feePayments";
+import { AmountSplit } from "@/features/billing/components/paymentForm/AmountSplit";
 import type { PaymentDetails } from "@/features/billing/components/paymentForm/paymentDetails";
 import { parseAmount } from "@/features/billing/components/paymentForm/paymentAmounts";
-import type {
-  ChildDrafts,
-  PaymentChildOption,
+import {
+  type ChildDrafts,
+  offeredFees,
+  type PaymentChildOption,
 } from "@/features/billing/components/paymentForm/paymentChildren";
 import { formatMoney } from "@/utils/currency";
 import { formatLongDate } from "@/utils/date";
@@ -35,18 +37,19 @@ export function ReviewSummary({
       <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{termLabel}</p>
       <ul className="space-y-2">
         {options.map((option) => {
-          const draft = drafts[option.studentId];
-          const fees = option.optionalFees.filter((fee) =>
+          const draft = drafts[option.rowId];
+          const fees = offeredFees(option, draft).filter((fee) =>
             draft.optionalFeeIds.includes(fee.feeId),
           );
           return (
-            <li key={option.studentId} className="text-sm">
+            <li key={option.rowId} className="text-sm">
               <div className="flex items-baseline justify-between gap-2">
                 <span className="text-slate-800">{option.name}</span>
                 <span className="font-medium text-slate-900">
                   {formatMoney((parseAmount(draft.amountText) ?? 0) / 100, currency)}
                 </span>
               </div>
+              <AmountSplit option={option} amountText={draft.amountText} currency={currency} />
               {fees.length > 0 && (
                 <p className="text-xs text-slate-500">
                   Includes {fees.map((fee) => fee.feeName).join(", ")}

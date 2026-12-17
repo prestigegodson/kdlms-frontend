@@ -93,7 +93,11 @@ describe("PaymentReviewModal", () => {
   it("shows an other payment's purpose and confirms it with no bill or settlement", async () => {
     const user = userEvent.setup();
     vi.mocked(api.getFeePayment).mockResolvedValue(
-      paymentView({ purpose: "OTHER", purposeLabel: "Christmas party", allocations: [allocation({ bill: null })] }),
+      paymentView({
+        purpose: "OTHER",
+        purposeLabel: "Christmas party",
+        allocations: [allocation({ bill: null })],
+      }),
     );
     renderModal();
 
@@ -204,5 +208,56 @@ describe("PaymentReviewModal", () => {
 
     expect(api.voidAllocation).toHaveBeenCalledWith("alloc-1", "Bounced");
     expect(await screen.findByText("Voided")).toBeInTheDocument();
+  });
+
+  it("names each share's term and confirms every undecided one at once", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.getFeePayment).mockResolvedValue(
+      paymentView({
+        totalAmount: 140000,
+        allocations: [
+          allocation({
+            claimedAmount: 40000,
+            termStatus: termStatus({ billed: 50000, confirmedPaid: 10000 }),
+          }),
+          allocation({
+            id: "alloc-2",
+            termId: "term-2",
+            termName: "Second Term",
+            claimedAmount: 100000,
+          }),
+        ],
+      }),
+    );
+    vi.mocked(api.reviewFeePayment).mockResolvedValue(paymentView());
+    renderModal();
+
+    await user.click(
+      await within(
+        await screen.findByRole("radiogroup", { name: "Decision for Ada Obi, Second Term" }),
+      ).findByRole("radio", { name: "Reject" }),
+    );
+    await user.type(screen.getByLabelText("Reason for rejecting"), "Only part arrived");
+    await user.click(screen.getByRole("button", { name: "Confirm all" }));
+    await user.click(screen.getByRole("button", { name: "Submit review" }));
+
+    // The one already rejected stays rejected.
+    expect(api.reviewFeePayment).toHaveBeenCalledWith("payment-1", [
+      expect.objectContaining({
+        allocationId: "alloc-1",
+        action: "CONFIRM",
+        confirmedAmount: 40000,
+        settlement: "FULL",
+      }),
+      expect.objectContaining({ allocationId: "alloc-2", action: "REJECT" }),
+    ]);
+  });
+
+  it("has no Confirm all for a single share", async () => {
+    vi.mocked(api.getFeePayment).mockResolvedValue(paymentView());
+    renderModal();
+
+    await screen.findByRole("button", { name: "Submit review" });
+    expect(screen.queryByRole("button", { name: "Confirm all" })).not.toBeInTheDocument();
   });
 });

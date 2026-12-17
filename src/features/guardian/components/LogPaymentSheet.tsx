@@ -17,7 +17,10 @@ import { Modal } from "@/components/ui/Modal";
 import { Select } from "@/components/ui/Select";
 import { Spinner } from "@/components/ui/Spinner";
 import { PaymentDetailsFields } from "@/features/billing/components/paymentForm/PaymentDetailsFields";
-import { type PaymentDetails, paymentDetailsValid } from "@/features/billing/components/paymentForm/paymentDetails";
+import {
+  type PaymentDetails,
+  paymentDetailsValid,
+} from "@/features/billing/components/paymentForm/paymentDetails";
 import { PaymentProofPicker } from "@/features/billing/components/paymentForm/PaymentProofPicker";
 import { ChildrenAmountsStep } from "@/features/billing/components/paymentForm/ChildrenAmountsStep";
 import { OptionalFeesStep } from "@/features/billing/components/paymentForm/OptionalFeesStep";
@@ -40,6 +43,7 @@ import {
   STEP_TITLES,
   type StepKey,
   stepsFor,
+  termLabel,
 } from "@/features/guardian/components/logPayment/logPaymentDraft";
 import { groupWardsBySchool } from "@/features/guardian/groupWardsBySchool";
 import { useAuthStore } from "@/stores/authStore";
@@ -47,15 +51,15 @@ import { todayIso } from "@/utils/date";
 
 /**
  * What the guardian asked the sheet to do: log a new payment for a term, edit a still-pending one,
- * or resubmit a rejected one prefilled from it - each from one ward's term card - or log one from
+ * or resubmit a rejected one prefilled from it - each from one ward - or log one from
  * the Fees page itself (`open`), picking the school (only when the wards span more than one) and
  * the term inside the sheet instead.
  */
 export type LogPaymentIntent =
   | { kind: "open" }
   | { kind: "new"; studentId: string; term: WardFeeTermView }
-  | { kind: "edit"; studentId: string; term: WardFeeTermView; payment: WardFeePaymentView }
-  | { kind: "resubmit"; studentId: string; term: WardFeeTermView; payment: WardFeePaymentView };
+  | { kind: "edit"; studentId: string; payment: WardFeePaymentView }
+  | { kind: "resubmit"; studentId: string; payment: WardFeePaymentView };
 
 interface LogPaymentSheetProps {
   intent: LogPaymentIntent | null;
@@ -92,7 +96,7 @@ export function LogPaymentSheet({ intent, wards, onClose, onSubmitted }: LogPaym
           key={
             intent.kind === "open"
               ? "open"
-              : `${intent.kind}-${intent.studentId}-${intent.term.termId}-${"payment" in intent ? intent.payment.paymentId : ""}`
+              : `${intent.kind}-${intent.studentId}-${"payment" in intent ? intent.payment.paymentId : intent.term.termId}`
           }
           intent={intent}
           wards={wards}
@@ -117,18 +121,22 @@ interface LogPaymentFlowProps {
  * One school's wards' term cards, fetched once per school per open (no entry yet = loading). A
  * ward whose fetch failed is absent from `cards`; `error` means the flow can't go on at all.
  */
-type SchoolLoad =
-  | { status: "error" }
-  | { status: "loaded"; cards: Map<string, WardFeeTermView[]> };
+type SchoolLoad = { status: "error" } | { status: "loaded"; cards: Map<string, WardFeeTermView[]> };
 
-function LogPaymentFlow({ intent, wards, onCancel, onBusyChange, onSubmitted }: LogPaymentFlowProps) {
+function LogPaymentFlow({
+  intent,
+  wards,
+  onCancel,
+  onBusyChange,
+  onSubmitted,
+}: LogPaymentFlowProps) {
   const user = useAuthStore((state) => state.user);
   const fieldId = useId();
   const cardIntent = intent.kind === "open" ? null : intent;
   const schoolGroups = groupWardsBySchool(wards);
   const multiSchool = new Set(wards.map((ward) => ward.schoolId)).size > 1;
 
-  // A card fixes the school (its ward's) and the term; the page-level flow picks both here.
+  // A card or payment fixes the school (its ward's) and the term; the page-level flow picks both here.
   const [chosenSchoolId, setChosenSchoolId] = useState<string | null>(
     multiSchool ? null : (wards[0]?.schoolId ?? null),
   );
@@ -142,13 +150,16 @@ function LogPaymentFlow({ intent, wards, onCancel, onBusyChange, onSubmitted }: 
   const needsLoad = schoolId !== null && load === undefined;
 
   // Each of the school's wards' term cards - its balance, paid-in-full flag, optional fees and (on
-  // edit) its share of the payment. A card's own ward already has its card, so isn't refetched.
+  // edit) its shares of the payment. A new payment's own ward already has its card, so isn't
+  // refetched.
   // A guardian has only a handful of wards.
   useEffect(() => {
     if (!needsLoad || !schoolId) return;
     let cancelled = false;
     const fetched = wards.filter(
-      (ward) => ward.schoolId === schoolId && ward.studentId !== cardIntent?.studentId,
+      (ward) =>
+        ward.schoolId === schoolId &&
+        !(intent.kind === "new" && ward.studentId === intent.studentId),
     );
     Promise.allSettled(fetched.map((ward) => getWardFees(ward.studentId))).then((results) => {
       if (cancelled) return;
@@ -157,11 +168,13 @@ function LogPaymentFlow({ intent, wards, onCancel, onBusyChange, onSubmitted }: 
         if (result.status === "fulfilled") cards.set(fetched[index].studentId, result.value);
       });
       const failed = cards.size < fetched.length;
+      if (intent.kind === "new") cards.set(intent.studentId, [intent.term]);
       // On edit, a sibling already on the payment whose fees failed to load would silently drop
       // off it on save - refuse to start rather than risk that. A page-level payment can't go on
-      // with nobody's fees loaded.
+      // with nobody's fees loaded, nor an edit or resubmit without its own ward's.
       const fatal = cardIntent
-        ? failed && cardIntent.kind === "edit" && cardIntent.payment.childCount > 1
+        ? !cards.has(cardIntent.studentId) ||
+          (failed && cardIntent.kind === "edit" && cardIntent.payment.childCount > 1)
         : fetched.length > 0 && cards.size === 0;
       setLoads((current) => ({
         ...current,
@@ -171,7 +184,7 @@ function LogPaymentFlow({ intent, wards, onCancel, onBusyChange, onSubmitted }: 
     return () => {
       cancelled = true;
     };
-  }, [needsLoad, schoolId, wards, cardIntent]);
+  }, [needsLoad, schoolId, wards, intent, cardIntent]);
 
   function retryLoad() {
     if (!schoolId) return;
@@ -185,25 +198,28 @@ function LogPaymentFlow({ intent, wards, onCancel, onBusyChange, onSubmitted }: 
   const loaded = load?.status === "loaded" ? load.cards : null;
   const payable = !cardIntent && loaded ? payableTerms([...loaded.values()]) : [];
   const termId = cardIntent
-    ? cardIntent.term.termId
+    ? "payment" in cardIntent
+      ? cardIntent.payment.paymentTermId
+      : cardIntent.term.termId
     : (payable.find((card) => card.termId === chosenTermId)?.termId ?? defaultTermId(payable));
-  const termCard = cardIntent ? cardIntent.term : (payable.find((card) => card.termId === termId) ?? null);
+  const termCard =
+    (cardIntent ? loaded?.get(cardIntent.studentId) : payable)?.find(
+      (card) => card.termId === termId,
+    ) ?? null;
   const currency = termCard?.currency ?? "NGN";
-  const termLabel = termCard ? `${termCard.termName}, ${termCard.sessionName}` : null;
+  const heading = termCard ? termLabel(termCard) : null;
 
-  const termsByStudent = new Map<string, WardFeeTermView | null>();
-  if (loaded && termId) {
-    loaded.forEach((cards, studentId) =>
-      termsByStudent.set(studentId, cards.find((card) => card.termId === termId) ?? null),
-    );
-    if (cardIntent) termsByStudent.set(cardIntent.studentId, cardIntent.term);
-  }
   const options =
     loaded && schoolId && termId
       ? childOptions(
-          { schoolId, editingPaymentId: editingPaymentId(intent), hideOtherSchools: !cardIntent },
+          {
+            schoolId,
+            termId,
+            editingPaymentId: editingPaymentId(intent),
+            hideOtherSchools: !cardIntent,
+          },
           wards,
-          termsByStudent,
+          loaded,
         )
       : [];
 
@@ -327,7 +343,10 @@ function LogPaymentFlow({ intent, wards, onCancel, onBusyChange, onSubmitted }: 
     } catch (error) {
       // Everything entered stays put - Submit becomes the retry.
       setSubmitError(
-        getErrorMessage(error, "Couldn't send your payment. Check your connection and try again - nothing you entered was lost."),
+        getErrorMessage(
+          error,
+          "Couldn't send your payment. Check your connection and try again - nothing you entered was lost.",
+        ),
       );
       setSubmitting(false);
       setProgress(null);
@@ -338,8 +357,8 @@ function LogPaymentFlow({ intent, wards, onCancel, onBusyChange, onSubmitted }: 
   return (
     <div className="flex flex-1 flex-col">
       <div className="mb-4 space-y-2">
-        {termLabel && currentStep !== "school" && currentStep !== "term" && (
-          <p className="text-sm text-slate-500">{termLabel}</p>
+        {heading && currentStep !== "school" && currentStep !== "term" && (
+          <p className="text-sm text-slate-500">{heading}</p>
         )}
         <p className="text-xs font-medium uppercase tracking-wide text-brand-700">
           Step {stepIndex + 1} of {steps.length} · {STEP_TITLES[currentStep]}
@@ -362,7 +381,9 @@ function LogPaymentFlow({ intent, wards, onCancel, onBusyChange, onSubmitted }: 
       <div className="space-y-4 pb-4">
         {currentStep === "school" && (
           <fieldset>
-            <legend className="block text-sm font-medium text-slate-700">Which school is this payment for?</legend>
+            <legend className="block text-sm font-medium text-slate-700">
+              Which school is this payment for?
+            </legend>
             <div className="mt-1 space-y-2">
               {schoolGroups.map(([schoolName, schoolWards]) => {
                 const id = schoolWards[0].schoolId;
@@ -371,7 +392,9 @@ function LogPaymentFlow({ intent, wards, onCancel, onBusyChange, onSubmitted }: 
                   <label
                     key={id}
                     className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-control border px-3 py-2.5 text-sm transition-colors ${
-                      checked ? "border-brand-500 bg-brand-50" : "border-slate-300 hover:bg-slate-50"
+                      checked
+                        ? "border-brand-500 bg-brand-50"
+                        : "border-slate-300 hover:bg-slate-50"
                     }`}
                   >
                     <input
@@ -386,7 +409,9 @@ function LogPaymentFlow({ intent, wards, onCancel, onBusyChange, onSubmitted }: 
                       className="mt-0.5 h-4 w-4 border-slate-300 text-brand-500"
                     />
                     <span>
-                      <span className={`block ${checked ? "font-medium text-brand-800" : "text-slate-800"}`}>
+                      <span
+                        className={`block ${checked ? "font-medium text-brand-800" : "text-slate-800"}`}
+                      >
                         {schoolName}
                       </span>
                       <span className="block text-xs text-slate-500">
@@ -402,7 +427,9 @@ function LogPaymentFlow({ intent, wards, onCancel, onBusyChange, onSubmitted }: 
         {currentStep === "term" &&
           (payable.length === 0 ? (
             <Alert variant="info">
-              Nothing to pay at {schoolGroups.find(([, group]) => group[0].schoolId === schoolId)?.[0] ?? "this school"}{" "}
+              Nothing to pay at{" "}
+              {schoolGroups.find(([, group]) => group[0].schoolId === schoolId)?.[0] ??
+                "this school"}{" "}
               right now — every open term is paid in full.
             </Alert>
           ) : (
@@ -431,26 +458,38 @@ function LogPaymentFlow({ intent, wards, onCancel, onBusyChange, onSubmitted }: 
           />
         )}
         {currentStep === "optional" && (
-          <OptionalFeesStep options={selected} drafts={drafts} currency={currency} onToggleFee={toggleFee} />
+          <OptionalFeesStep
+            options={selected}
+            drafts={drafts}
+            currency={currency}
+            onToggleFee={toggleFee}
+          />
         )}
         {currentStep === "details" && (
-          <PaymentDetailsFields value={details} onChange={(patch) => setDetails((current) => ({ ...current, ...patch }))} />
+          <PaymentDetailsFields
+            value={details}
+            onChange={(patch) => setDetails((current) => ({ ...current, ...patch }))}
+          />
         )}
         {currentStep === "proof" && (
           <>
             <PaymentProofPicker
               existing={kept}
-              onRemoveExisting={(fileId) => setKept((current) => current.filter((file) => file.fileId !== fileId))}
+              onRemoveExisting={(fileId) =>
+                setKept((current) => current.filter((file) => file.fileId !== fileId))
+              }
               files={files}
               onFilesChange={setFiles}
               required
               disabled={submitting}
             />
             {intent.kind === "resubmit" && attachmentCount === 0 && (
-              <p className="text-xs text-slate-500">Attach your proof again - the rejected payment keeps its own.</p>
+              <p className="text-xs text-slate-500">
+                Attach your proof again - the rejected payment keeps its own.
+              </p>
             )}
             <ReviewSummary
-              termLabel={termLabel ?? ""}
+              termLabel={heading ?? ""}
               options={selected}
               drafts={drafts}
               details={details}
@@ -476,13 +515,23 @@ function LogPaymentFlow({ intent, wards, onCancel, onBusyChange, onSubmitted }: 
               aria-valuemax={100}
               aria-valuenow={progress}
             >
-              <div className="h-full bg-brand-500 transition-all" style={{ width: `${progress}%` }} />
+              <div
+                className="h-full bg-brand-500 transition-all"
+                style={{ width: `${progress}%` }}
+              />
             </div>
-            <p className="text-xs text-slate-500">{progress < 100 ? `Uploading ${progress}%` : "Saving…"}</p>
+            <p className="text-xs text-slate-500">
+              {progress < 100 ? `Uploading ${progress}%` : "Saving…"}
+            </p>
           </div>
         )}
         <div className="flex gap-2 sm:justify-end">
-          <Button variant="secondary" className="min-h-11 flex-1 sm:flex-none" onClick={back} disabled={submitting}>
+          <Button
+            variant="secondary"
+            className="min-h-11 flex-1 sm:flex-none"
+            onClick={back}
+            disabled={submitting}
+          >
             {stepIndex === 0 ? "Cancel" : "Back"}
           </Button>
           {isLast ? (

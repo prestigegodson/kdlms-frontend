@@ -13,6 +13,7 @@ import { can } from "@/auth/permissions";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
+import { Checkbox } from "@/components/ui/Checkbox";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { FormField } from "@/components/ui/FormField";
 import { Select } from "@/components/ui/Select";
@@ -76,10 +77,13 @@ export function BillsTab() {
   const activeOptionalFeeId = optionalFees.some((fee) => fee.id === optionalFeeId)
     ? optionalFeeId
     : "";
+  const [owingOnly, setOwingOnly] = useState(false);
   const visibleRoster =
-    roster && activeOptionalFeeId
-      ? roster.filter((row) => row.selectedOptionalFeeIds.includes(activeOptionalFeeId))
-      : roster;
+    roster?.filter(
+      (row) =>
+        (!activeOptionalFeeId || row.selectedOptionalFeeIds.includes(activeOptionalFeeId)) &&
+        (!owingOnly || row.outstandingTotal > 0),
+    ) ?? null;
 
   function refreshRoster() {
     if (levelId) {
@@ -186,8 +190,8 @@ export function BillsTab() {
               <EmptyState icon={Receipt} title="No pupils at this class in this branch" />
             ) : (
               <div className="space-y-4">
-                {optionalFees.length > 0 && (
-                  <div className="flex flex-wrap items-end gap-4">
+                <div className="flex flex-wrap items-end gap-4">
+                  {optionalFees.length > 0 && (
                     <FormField label="Optional fee" htmlFor="bills-optional-fee">
                       <Select
                         id="bills-optional-fee"
@@ -202,15 +206,29 @@ export function BillsTab() {
                         ))}
                       </Select>
                     </FormField>
-                    {activeOptionalFeeId && (
-                      <p className="pb-2 text-sm text-slate-500">
-                        {visibleRoster?.length ?? 0} of {roster.length} pupils
-                      </p>
-                    )}
-                  </div>
-                )}
+                  )}
+                  <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-slate-700">
+                    <Checkbox
+                      checked={owingOnly}
+                      onChange={(event) => setOwingOnly(event.target.checked)}
+                    />
+                    Owing from earlier terms
+                  </label>
+                  {(activeOptionalFeeId || owingOnly) && (
+                    <p className="pb-2 text-sm text-slate-500">
+                      {visibleRoster?.length ?? 0} of {roster.length} pupils
+                    </p>
+                  )}
+                </div>
                 {visibleRoster && visibleRoster.length === 0 ? (
-                  <EmptyState icon={Receipt} title="No pupils selected for this fee" />
+                  <EmptyState
+                    icon={Receipt}
+                    title={
+                      owingOnly
+                        ? "No pupils owing from earlier terms"
+                        : "No pupils selected for this fee"
+                    }
+                  />
                 ) : (
                   <Table>
                     <TableHead>
@@ -222,6 +240,8 @@ export function BillsTab() {
                         <TableHeaderCell numeric>Total</TableHeaderCell>
                         <TableHeaderCell numeric>Paid</TableHeaderCell>
                         <TableHeaderCell numeric>Balance</TableHeaderCell>
+                        <TableHeaderCell numeric>Outstanding</TableHeaderCell>
+                        <TableHeaderCell numeric>Total due</TableHeaderCell>
                         {canEditStudentBills && (
                           <TableHeaderCell>{/* Edit bill */}</TableHeaderCell>
                         )}
@@ -273,6 +293,16 @@ export function BillsTab() {
                               : row.balance < 0
                                 ? `Credit ${formatMoney(Math.abs(row.balance), row.currency)}`
                                 : formatMoney(row.balance, row.currency)}
+                          </TableCell>
+                          <TableCell label="Outstanding" numeric>
+                            {row.outstandingTotal > 0
+                              ? formatMoney(row.outstandingTotal, row.currency)
+                              : "—"}
+                          </TableCell>
+                          <TableCell label="Total due" numeric>
+                            {row.billable || row.totalDue > 0
+                              ? formatMoney(row.totalDue, row.currency)
+                              : "—"}
                           </TableCell>
                           {canEditStudentBills && (
                             <TableCell label="Edit bill">

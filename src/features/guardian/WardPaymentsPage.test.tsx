@@ -45,7 +45,13 @@ const ADA = {
   schoolName: "Bright Star Academy",
 };
 
-const BEN = { ...ADA, studentId: "s2", fullName: "Ben Obi", admissionNumber: "SCH/2026/0002", gender: "MALE" as const };
+const BEN = {
+  ...ADA,
+  studentId: "s2",
+  fullName: "Ben Obi",
+  admissionNumber: "SCH/2026/0002",
+  gender: "MALE" as const,
+};
 
 function payment(overrides: Partial<WardFeePaymentView> = {}): WardFeePaymentView {
   return {
@@ -56,6 +62,8 @@ function payment(overrides: Partial<WardFeePaymentView> = {}): WardFeePaymentVie
     purposeLabel: null,
     termId: "term-1",
     termName: "First Term",
+    paymentTermId: "term-1",
+    childClaimedTotal: overrides.claimedAmount ?? 20000,
     status: "PENDING",
     claimedAmount: 20000,
     confirmedAmount: null,
@@ -71,7 +79,9 @@ function payment(overrides: Partial<WardFeePaymentView> = {}): WardFeePaymentVie
     submittedByMe: true,
     canEdit: true,
     optionalFees: [],
-    attachments: [{ fileId: "f1", fileName: "teller.jpg", contentType: "image/jpeg", sizeBytes: 1000 }],
+    attachments: [
+      { fileId: "f1", fileName: "teller.jpg", contentType: "image/jpeg", sizeBytes: 1000 },
+    ],
     receipts: [],
     ...overrides,
   };
@@ -98,6 +108,9 @@ function term(overrides: Partial<WardFeeTermView> = {}): WardFeeTermView {
     inCredit: false,
     creditApplied: 0,
     creditTransferred: 0,
+    outstanding: [],
+    outstandingTotal: 0,
+    totalDue: 0,
     canLogPayment: true,
     optionalFees: [],
     payments: [],
@@ -119,7 +132,9 @@ function renderPage() {
     accessToken: "access",
     refreshToken: "refresh",
   });
-  const router = createMemoryRouter([{ path: "/", element: <WardPaymentsPage /> }], { initialEntries: ["/"] });
+  const router = createMemoryRouter([{ path: "/", element: <WardPaymentsPage /> }], {
+    initialEntries: ["/"],
+  });
   render(<RouterProvider router={router} />);
 }
 
@@ -136,7 +151,10 @@ describe("WardPaymentsPage", () => {
     resetFeatureStore();
     useFeatureStore.setState({ billing: true });
     vi.mocked(wardsApi.listMyWards).mockResolvedValue([ADA, BEN]);
-    vi.mocked(feePaymentsApi.getWardOtherPayments).mockResolvedValue({ currency: "NGN", payments: [] });
+    vi.mocked(feePaymentsApi.getWardOtherPayments).mockResolvedValue({
+      currency: "NGN",
+      payments: [],
+    });
     vi.mocked(feePaymentsApi.getWardOtherPaymentItems).mockResolvedValue([]);
     vi.mocked(feePaymentsApi.getWardCredit).mockResolvedValue({
       studentId: "s1",
@@ -166,7 +184,19 @@ describe("WardPaymentsPage", () => {
                 ],
               }),
             ]
-          : [term({ payments: [payment({ paymentId: "p2", allocationId: "a2", paymentDate: "2026-09-25", canEdit: false, submittedByMe: false })] })],
+          : [
+              term({
+                payments: [
+                  payment({
+                    paymentId: "p2",
+                    allocationId: "a2",
+                    paymentDate: "2026-09-25",
+                    canEdit: false,
+                    submittedByMe: false,
+                  }),
+                ],
+              }),
+            ],
       ),
     );
   });
@@ -212,7 +242,9 @@ describe("WardPaymentsPage", () => {
 
     await user.click(within(row).getByRole("button", { name: "Edit" }));
     const dialog = await screen.findByRole("dialog", { name: "Edit payment" });
-    expect(await within(dialog).findByLabelText("Describe what you paid for")).toHaveValue("Christmas party");
+    expect(await within(dialog).findByLabelText("Describe what you paid for")).toHaveValue(
+      "Christmas party",
+    );
   });
 
   it("filters by child and by status", async () => {
@@ -304,7 +336,12 @@ describe("WardPaymentsPage", () => {
             confirmedAmount: 10000,
             settlement: "PARTIAL",
             receipts: [
-              { receiptId: "r1", receiptNumber: "RCT/2026/00001", status: "ISSUED", issuedAt: "2026-09-21T09:00:00Z" },
+              {
+                receiptId: "r1",
+                receiptNumber: "RCT/2026/00001",
+                status: "ISSUED",
+                issuedAt: "2026-09-21T09:00:00Z",
+              },
             ],
           }),
         ],
@@ -323,7 +360,9 @@ describe("WardPaymentsPage", () => {
     await user.click(screen.getByRole("button", { name: /Documents for Ada Obi/ }));
     await user.click(screen.getByRole("menuitem", { name: /Receipt RCT\/2026\/00001/ }));
 
-    await waitFor(() => expect(downloadBlob).toHaveBeenCalledWith(blob, "receipt-RCT-2026-00001.pdf"));
+    await waitFor(() =>
+      expect(downloadBlob).toHaveBeenCalledWith(blob, "receipt-RCT-2026-00001.pdf"),
+    );
     expect(feePaymentsApi.downloadFeeReceiptPdf).toHaveBeenCalledWith("r1");
   });
 
@@ -372,5 +411,45 @@ describe("WardPaymentsPage", () => {
     await user.click(await screen.findByRole("button", { name: "Log payment" }));
 
     expect(await screen.findByRole("dialog", { name: "Log payment" })).toBeInTheDocument();
+  });
+
+  it("lists a payment that cleared two terms once per term, and resubmits it whole", async () => {
+    const user = userEvent.setup();
+    const shared = {
+      paymentTermId: "term-2",
+      childClaimedTotal: 140000,
+      totalAmount: 140000,
+      status: "REJECTED" as const,
+      canEdit: false,
+    };
+    const second = { termId: "term-2", termName: "Second Term" };
+    vi.mocked(wardsApi.listMyWards).mockResolvedValue([ADA]);
+    vi.mocked(feePaymentsApi.getWardFees).mockResolvedValue([
+      term({
+        ...second,
+        balance: 100000,
+        outstanding: [
+          {
+            termId: "term-1",
+            termName: "First Term",
+            sessionName: "2026/2027",
+            amount: 40000,
+            pending: 0,
+          },
+        ],
+        payments: [payment({ ...shared, ...second, allocationId: "a2", claimedAmount: 100000 })],
+      }),
+      term({ payments: [payment({ ...shared, claimedAmount: 40000 })] }),
+    ]);
+    renderPage();
+
+    await screen.findByRole("table", { name: "Payments" });
+    expect(bodyRows()).toHaveLength(2);
+    expect(screen.getAllByText("Part of one ₦140,000.00 payment")).toHaveLength(2);
+
+    await user.click(screen.getAllByRole("button", { name: "Resubmit" })[1]);
+    const dialog = await screen.findByRole("dialog", { name: "Resubmit payment" });
+    expect(await within(dialog).findByLabelText("Amount for Ada Obi")).toHaveValue("140000");
+    expect(within(dialog).getByText("₦100,000.00 to Second Term, 2026/2027")).toBeInTheDocument();
   });
 });

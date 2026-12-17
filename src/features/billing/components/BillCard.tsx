@@ -1,9 +1,48 @@
 import type { BillLineView, BillView, TransportFareLineView } from "@/api/billing";
-import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from "@/components/ui/Table";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeaderCell,
+  TableRow,
+} from "@/components/ui/Table";
 import { formatMoney } from "@/utils/currency";
 
 interface BillCardProps {
   bill: BillView;
+}
+
+interface SummaryRow {
+  label: string;
+  amount: string;
+  strong?: boolean;
+}
+
+/** What follows the total, as on the PDF: deductions, earlier terms owed, then what is left to pay. */
+function summaryRows(bill: BillView): SummaryRow[] {
+  const money = (amount: number) => formatMoney(amount, bill.currency);
+  const rows: SummaryRow[] = [
+    { label: "Less: credit brought forward", amount: bill.creditApplied },
+    { label: "Less: payments received", amount: bill.amountReceived },
+    { label: "Less: settled by the school", amount: bill.settledShortfall },
+  ]
+    .filter((deduction) => deduction.amount > 0)
+    .map(({ label, amount }) => ({ label, amount: `−${money(amount)}` }));
+  for (const term of bill.outstanding) {
+    rows.push({
+      label: `Outstanding – ${term.termName} ${term.sessionName}`,
+      amount: money(term.amount),
+    });
+  }
+  if (rows.length > 0) {
+    rows.push({
+      label: bill.outstanding.length > 0 ? "Total due" : "Amount due",
+      amount: money(bill.totalDue),
+      strong: true,
+    });
+  }
+  return rows;
 }
 
 function FeeCell({ line }: { line: BillLineView }) {
@@ -33,7 +72,10 @@ export function BillCard({ bill }: BillCardProps) {
         <h2 className="font-display text-lg font-medium text-slate-900">{bill.studentName}</h2>
         <p className="text-sm text-slate-500">
           {/* A prospective bill (no student/class yet) omits admissionNumber/className - joins only what's there. */}
-          {[bill.admissionNumber, bill.className ? `${bill.className} (${bill.levelName})` : bill.levelName]
+          {[
+            bill.admissionNumber,
+            bill.className ? `${bill.className} (${bill.levelName})` : bill.levelName,
+          ]
             .filter(Boolean)
             .join(" · ")}
         </p>
@@ -41,7 +83,9 @@ export function BillCard({ bill }: BillCardProps) {
           {bill.termName}
           {bill.sessionName ? ` · ${bill.sessionName}` : ""}
         </p>
-        {bill.billReference && <p className="text-xs text-slate-400">Bill reference: {bill.billReference}</p>}
+        {bill.billReference && (
+          <p className="text-xs text-slate-400">Bill reference: {bill.billReference}</p>
+        )}
       </div>
 
       <div>
@@ -69,13 +113,34 @@ export function BillCard({ bill }: BillCardProps) {
                 {formatMoney(bill.total, bill.currency)}
               </TableCell>
             </TableRow>
+            {summaryRows(bill).map((row) => {
+              const className = row.strong ? "font-semibold text-slate-900" : "";
+              return (
+                <TableRow key={row.label}>
+                  <TableCell label="Fee" className={className}>
+                    {row.label}
+                  </TableCell>
+                  <TableCell label="Amount" numeric className={className}>
+                    {row.amount}
+                  </TableCell>
+                </TableRow>
+              );
+            })}
           </TableBody>
         </Table>
+        {bill.unusedCredit > 0 && (
+          <p className="mt-2 text-sm text-slate-600">
+            {formatMoney(bill.unusedCredit, bill.currency)} of unused credit is being held for this
+            pupil. The school can apply it to this bill.
+          </p>
+        )}
       </div>
 
       {bill.optionalLines.length > 0 && (
         <div>
-          <h3 className="mb-2 text-sm font-medium text-slate-700">Optional — not included in the total</h3>
+          <h3 className="mb-2 text-sm font-medium text-slate-700">
+            Optional — not included in the total
+          </h3>
           <Table>
             <TableHead>
               <TableRow>
@@ -101,8 +166,8 @@ export function BillCard({ bill }: BillCardProps) {
         <div>
           <h3 className="mb-2 text-sm font-medium text-slate-700">School bus fares</h3>
           <p className="mb-2 text-xs text-slate-400">
-            Published route prices for the whole school. This pupil&apos;s own school-bus fare, if assigned, is
-            already included in the charges above.
+            Published route prices for the whole school. This pupil&apos;s own school-bus fare, if
+            assigned, is already included in the charges above.
           </p>
           <Table>
             <TableHead>

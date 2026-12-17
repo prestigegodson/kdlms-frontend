@@ -151,6 +151,8 @@ const PREVIEW_WITH_STUDENTS: AdvanceBillPreviewView = {
       creditApplied: 0,
       creditTransferred: 0,
       selectedOptionalFeeIds: [],
+      outstandingTotal: 0,
+      totalDue: 0,
     },
   ],
 };
@@ -178,6 +180,13 @@ const ADVANCE_BILL: BillView = {
   bankAccounts: [],
   instructions: null,
   advance: true,
+  creditApplied: 0,
+  amountReceived: 0,
+  settledShortfall: 0,
+  outstanding: [],
+  outstandingTotal: 0,
+  unusedCredit: 0,
+  totalDue: 0,
 };
 
 const ADVANCE_ADJUSTMENTS: StudentBillAdjustmentsView = {
