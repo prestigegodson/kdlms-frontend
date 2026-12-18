@@ -32,6 +32,7 @@ Import with `@/`, not long relative paths.
 - Handle loading, empty and error states on every page.
 - Use `src/components/ui` before building a new component.
 - Keep components small and direct. Extract a hook or component when it is reused or a file gets hard to read.
+- The Fees & Bills help guide, `src/features/billing/components/BillingHelpModal.tsx`, describes the billing screens step by step. When a billing change alters what staff see or do (a tab, button, column, field label, flow or who can use it), update the guide in the same change, using the exact on-screen wording.
 
 ## Security
 

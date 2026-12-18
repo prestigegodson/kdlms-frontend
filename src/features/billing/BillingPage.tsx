@@ -2,6 +2,7 @@ import { useState } from "react";
 import { can } from "@/auth/permissions";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Tabs } from "@/components/ui/Tabs";
+import { BillingHelpMenu } from "@/features/billing/components/BillingHelpModal";
 import { AdvanceBillsTab } from "@/features/billing/pages/AdvanceBillsTab";
 import { BillsTab } from "@/features/billing/pages/BillsTab";
 import { FeesTab } from "@/features/billing/pages/FeesTab";
@@ -25,7 +26,8 @@ import { usePendingFeePaymentsStore } from "@/stores/pendingFeePaymentsStore";
 // roster of its own. Transport (Phase 22) sits after Prices since it is itself a pricing screen,
 // just for the school-bus fee's own axis. Payments (Phase 45I) sits right after Bills - reviewing
 // what guardians paid against those bills is the other everyday half of the same job.
-type Tab = "bills" | "payments" | "advance" | "prospective" | "fees" | "prices" | "transport" | "settings";
+type Tab =
+  "bills" | "payments" | "advance" | "prospective" | "fees" | "prices" | "transport" | "settings";
 
 /**
  * The school's fee catalogue and billing configuration - one page, tabbed,
@@ -53,7 +55,11 @@ export function BillingPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Fees & Bills" description="Define fees, bill pupils, and review payments." />
+      <PageHeader
+        title="Fees & Bills"
+        description="Define fees, bill pupils, and review payments."
+        actions={<BillingHelpMenu />}
+      />
 
       <Tabs
         ariaLabel="Billing views"
@@ -61,9 +67,13 @@ export function BillingPage() {
         onChange={setTab}
         items={[
           { value: "bills", label: "Bills" },
-          ...(canManagePayments ? [{ value: "payments" as const, label: "Payments", badge: pendingPayments }] : []),
+          ...(canManagePayments
+            ? [{ value: "payments" as const, label: "Payments", badge: pendingPayments }]
+            : []),
           ...(canManageAdvanceBills ? [{ value: "advance" as const, label: "Advance bills" }] : []),
-          ...(canGenerateProspectiveBills ? [{ value: "prospective" as const, label: "Prospective bill" }] : []),
+          ...(canGenerateProspectiveBills
+            ? [{ value: "prospective" as const, label: "Prospective bill" }]
+            : []),
           { value: "fees", label: "Fees" },
           ...(canManagePrices ? [{ value: "prices" as const, label: "Prices" }] : []),
           ...(canManageTransport ? [{ value: "transport" as const, label: "Transport" }] : []),
