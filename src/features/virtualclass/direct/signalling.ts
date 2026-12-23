@@ -13,7 +13,14 @@ export type EndedReason = "creator-ended" | "window-closed" | "cancelled";
 
 /** What the server sends. `offer`/`answer`/`ice`/`media-state` are the other peer's frames, relayed. */
 export type SignalIn =
-  | { type: "welcome"; role: ParticipantRole; peerPresent: boolean; expiresAt: string }
+  | {
+      type: "welcome";
+      role: ParticipantRole;
+      peerPresent: boolean;
+      /** Null when nobody else is there. */
+      peerRole: ParticipantRole | null;
+      expiresAt: string;
+    }
   | { type: "peer-joined"; role: ParticipantRole; name: string | null }
   | { type: "peer-left"; reason: string }
   | { type: "offer"; sdp: string }
@@ -59,6 +66,7 @@ export function parseSignal(text: string): SignalIn | null {
             type: "welcome",
             role: frame.role as ParticipantRole,
             peerPresent: frame.peerPresent,
+            peerRole: stringOrNull(frame.peerRole) as ParticipantRole | null,
             expiresAt: stringOrNull(frame.expiresAt) ?? "",
           }
         : null;

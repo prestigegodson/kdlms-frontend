@@ -1,4 +1,4 @@
-import { BookOpen, ClipboardCheck, ClipboardList, ListChecks, NotebookPen, Video } from "lucide-react";
+import { BookOpen, ClipboardCheck, ClipboardList, ListChecks, NotebookPen, PenLine, Video } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router";
 import type { MyClassTopics } from "@/api/classTopics";
@@ -20,6 +20,7 @@ import { meetingNote } from "../meeting/meetingLink";
 import { dateInZone, longDate, scheduleSummary, timeInZone } from "../scheduleUtils";
 import { AttendanceHistoryModal } from "./AttendanceModals";
 import { ClassTopicsModal } from "./ClassTopicsModal";
+import { type WhiteboardSource, WhiteboardsModal } from "./WhiteboardsModal";
 import { MeetingNote } from "./UpcomingSessionsPanel";
 
 const UPCOMING_SHOWN = 5;
@@ -39,6 +40,8 @@ interface OnlineClassCardProps {
   loadAttendance: () => Promise<AttendanceHistory>;
   /** Loads the class's topics with the viewer's published grades on them; omitted hides the button. */
   loadTopics?: () => Promise<MyClassTopics>;
+  /** Where the whiteboards shared with the class come from; omitted hides the button. */
+  whiteboards?: WhiteboardSource;
   /** Saves the viewer's reminder-email choice for this class (Phase C7); omitted hides the toggle. */
   saveReminders?: (enabled: boolean) => Promise<ReminderPreference>;
   /** Where this class's published lesson notes open (Phase C12); omitted hides the link. */
@@ -57,7 +60,7 @@ interface OnlineClassCardProps {
  * again (Phase C7) - saved straight away, and put back if the save fails. Since Phase C12 the card
  * also links to the class's published lesson notes, since Phase C13 to its quizzes, and since
  * Phase C14 to its learning resources. Its topics, with the tutor's published grades and comments,
- * open in a modal.
+ * open in a modal, and so do the whiteboards the tutor shared.
  */
 export function OnlineClassCard({
   onlineClass,
@@ -65,6 +68,7 @@ export function OnlineClassCard({
   joinLabel = "Join",
   loadAttendance,
   loadTopics,
+  whiteboards,
   saveReminders,
   lessonNotesHref,
   quizzesHref,
@@ -75,6 +79,7 @@ export function OnlineClassCard({
   const upcoming = onlineClass.upcoming.slice(0, UPCOMING_SHOWN);
   const [showAttendance, setShowAttendance] = useState(false);
   const [showTopics, setShowTopics] = useState(false);
+  const [showWhiteboards, setShowWhiteboards] = useState(false);
   const bannerUrl = useObjectUrl(
     onlineClass.creatorBannerVersion
       ? creatorImagePath(viewer, onlineClass.creatorId, "banner", onlineClass.creatorBannerVersion)
@@ -138,6 +143,12 @@ export function OnlineClassCard({
               Topics & grades
             </Button>
           )}
+          {whiteboards && (
+            <Button type="button" variant="ghost" size="sm" onClick={() => setShowWhiteboards(true)}>
+              <PenLine className="h-4 w-4" aria-hidden="true" />
+              Whiteboards
+            </Button>
+          )}
           <Button type="button" variant="ghost" size="sm" onClick={() => setShowAttendance(true)}>
             <ClipboardList className="h-4 w-4" aria-hidden="true" />
             Attendance
@@ -186,6 +197,13 @@ export function OnlineClassCard({
           title={`Topics & grades · ${onlineClass.name}`}
           load={loadTopics}
           onClose={() => setShowTopics(false)}
+        />
+      )}
+      {showWhiteboards && whiteboards && (
+        <WhiteboardsModal
+          title={`Whiteboards · ${onlineClass.name}`}
+          source={whiteboards}
+          onClose={() => setShowWhiteboards(false)}
         />
       )}
     </Card>

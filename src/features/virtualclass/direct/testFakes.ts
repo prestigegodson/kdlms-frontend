@@ -58,9 +58,26 @@ export class FakeSender {
     this.track = track;
   });
 
+  encodings: RTCRtpEncodingParameters[] = [{}];
+  getParameters = vi.fn(() => ({ encodings: this.encodings.map((encoding) => ({ ...encoding })) }));
+  setParameters = vi.fn(async (params: { encodings: RTCRtpEncodingParameters[] }) => {
+    this.encodings = params.encodings;
+  });
+
   constructor(track: MediaStreamTrack) {
     this.track = track;
   }
+}
+
+export class FakeDataChannel {
+  binaryType = "blob";
+  bufferedAmount = 0;
+  bufferedAmountLowThreshold = 0;
+  onopen: (() => void) | null = null;
+  onclose: (() => void) | null = null;
+  onmessage: ((event: { data: unknown }) => void) | null = null;
+  onbufferedamountlow: (() => void) | null = null;
+  send = vi.fn<(bytes: Uint8Array) => void>();
 }
 
 export class FakePeerConnection {
@@ -100,6 +117,10 @@ export class FakePeerConnection {
   getSenders = vi.fn(() => [...this.senders]);
   getStats = vi.fn(async () => new Map());
   close = vi.fn();
+  channel = new FakeDataChannel();
+  createDataChannel = vi.fn<(label: string, options: RTCDataChannelInit) => FakeDataChannel>(
+    () => this.channel,
+  );
 
   constructor(config: RTCConfiguration) {
     this.config = config;
@@ -117,7 +138,15 @@ export class FakePeerConnection {
 }
 
 export function fakeTrack(kind: "audio" | "video") {
-  return { kind, enabled: true, stop: vi.fn(), onended: null } as unknown as MediaStreamTrack;
+  return {
+    kind,
+    enabled: true,
+    stop: vi.fn(),
+    onended: null,
+    getSettings: () => ({ width: 640, height: 480, frameRate: 30 }),
+    getConstraints: () => ({}),
+    applyConstraints: vi.fn(async () => undefined),
+  } as unknown as MediaStreamTrack;
 }
 
 export function fakeStream(tracks: MediaStreamTrack[]): MediaStream {
@@ -134,6 +163,7 @@ export function fakeStream(tracks: MediaStreamTrack[]): MediaStream {
 export function directSession(overrides: Partial<JoinView> = {}): JoinView {
   return {
     occurrenceId: "o1",
+    classId: "c1",
     className: "Algebra",
     scheduledStart: "2026-10-05T08:00:00Z",
     scheduledEnd: "2026-10-05T09:00:00Z",

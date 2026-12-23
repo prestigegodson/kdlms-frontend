@@ -1,0 +1,61 @@
+/*
+ * LiveKit's video conference squeezed in beside the whiteboard: a strip along the bottom on a
+ * phone, a column on anything wider. LiveKit picks its layout by the window's width, not the
+ * column's, so what doesn't fit is put right here.
+ */
+.live-room-beside-board {
+  position: relative;
+  flex: none;
+  height: 12rem;
+}
+
+.live-room-beside-board .lk-control-bar {
+  gap: 0.25rem;
+  padding: 0.5rem 0.25rem;
+}
+
+/* Icons only: a button's words are bare text beside its icon. */
+.live-room-beside-board .lk-control-bar .lk-button,
+.live-room-beside-board .lk-control-bar .lk-chat-toggle,
+.live-room-beside-board .lk-control-bar .lk-disconnect-button {
+  gap: 0;
+  padding: 0.625rem;
+  font-size: 0;
+}
+
+/* The arrow that opens a list of devices is sized by its text. */
+.live-room-beside-board .lk-control-bar .lk-button-group-menu > .lk-button {
+  font-size: 1rem;
+}
+
+.live-room-beside-board .lk-control-bar .lk-chat-toggle::after {
+  font-size: 0.5rem;
+}
+
+@media (min-width: 768px) {
+  .live-room-beside-board {
+    width: 20rem;
+    height: auto;
+  }
+
+  /* Over the videos instead of beside them, clear of the controls. */
+  .live-room-beside-board .lk-chat {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: var(--lk-control-bar-height);
+    left: 0;
+    z-index: 1;
+    width: auto;
+  }
+}
+
+/* Between LiveKit's phone layout and ours, chat has only the strip: give it the screen. */
+@media (min-width: 601px) and (max-width: 767.98px) {
+  .live-room-beside-board .lk-chat {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: var(--lk-control-bar-height);
+  }
+}

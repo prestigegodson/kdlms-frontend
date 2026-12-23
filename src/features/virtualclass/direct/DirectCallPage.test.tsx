@@ -1,15 +1,36 @@
-import { render, renderHook, screen } from "@testing-library/react";
+import { act, render, renderHook, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { StrictMode } from "react";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { uploadMediaFile } from "@/api/files";
 import type { JoinView } from "@/api/liveSessions";
+import { createWhiteboard, type Whiteboard } from "@/api/whiteboards";
+import { split } from "../whiteboard/boardChunks";
+import { type TutorMessage, encodeMessage } from "../whiteboard/boardProtocol";
+import { exportPdf } from "../whiteboard/exportPdf";
+import { LOW_BITRATE } from "../whiteboard/lowVideo";
 import type { CallDeps } from "./callController";
 import { DirectCallPage } from "./DirectCallPage";
-import { directSession, FakePeerConnection, FakeSocket, fakeStream, fakeTrack } from "./testFakes";
+import {
+  directSession,
+  type FakeDataChannel,
+  FakePeerConnection,
+  FakeSocket,
+  fakeStream,
+  fakeTrack,
+} from "./testFakes";
 import { useDirectCall } from "./useDirectCall";
 
 vi.mock("webrtc-adapter", () => ({}));
+vi.mock("@/api/whiteboards", async () => ({
+  ...(await vi.importActual<typeof import("@/api/whiteboards")>("@/api/whiteboards")),
+  createWhiteboard: vi.fn(),
+  shareWhiteboard: vi.fn(),
+  listWhiteboards: vi.fn(),
+}));
+vi.mock("@/api/files");
+vi.mock("../whiteboard/exportPdf");
 
 function mediaError(name: string) {
   return Object.assign(new Error(name), { name });
@@ -183,6 +204,195 @@ describe("DirectCallPage", () => {
       expect(await screen.findByRole("button", { name: "Turn camera off" })).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: "Share your screen" })).not.toBeInTheDocument();
     });
+  });
+
+  describe("whiteboard", () => {
+    async function joinCall(
+      role: JoinView["role"],
+      pickScreen?: () => Promise<MediaStream>,
+      peerRole = role === "CREATOR" ? "LEARNER" : "CREATOR",
+    ) {
+      const devices = stubMediaDevices(async () =>
+        fakeStream([fakeTrack("audio"), fakeTrack("video")]),
+      );
+      if (pickScreen) Object.assign(devices, { getDisplayMedia: pickScreen });
+      vi.stubGlobal("WebSocket", FakeSocket);
+      vi.stubGlobal("RTCPeerConnection", FakePeerConnection);
+      renderPage(directSession({ role }));
+      await userEvent.click(
+        await screen.findByRole("button", { name: role === "GUARDIAN" ? /Watch/ : /Join call/ }),
+      );
+      await vi.waitFor(() => expect(FakeSocket.instances.length).toBeGreaterThan(0));
+      const socket = FakeSocket.latest();
+      act(() => {
+        socket.open();
+        socket.receive({ type: "welcome", role, peerPresent: true, peerRole, expiresAt: "x" });
+      });
+      const pc = FakePeerConnection.latest();
+      act(() => {
+        pc.ontrack?.({ streams: [fakeStream([fakeTrack("video")])] });
+        pc.channel.onopen?.();
+      });
+      return pc.channel;
+    }
+
+    /** The other side says `message`. */
+    const receive = (channel: FakeDataChannel, message: TutorMessage) =>
+      act(() => {
+        for (const piece of split(1, encodeMessage(message))) {
+          channel.onmessage?.({ data: piece.buffer });
+        }
+      });
+
+    const open = () => userEvent.click(screen.getByRole("button", { name: "Open whiteboard" }));
+    const tools = () => screen.queryByRole("toolbar", { name: "Whiteboard tools" });
+
+    beforeEach(() => {
+      vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+    });
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+      FakeSocket.instances = [];
+      FakePeerConnection.instances = [];
+    });
+
+    it("opens beside the videos without replacing the learner's, so the sound carries on", async () => {
+      await joinCall("CREATOR");
+      const video = screen.getByLabelText("Ada Lovelace's video");
+      await open();
+      expect(tools()).toBeInTheDocument();
+      expect(screen.getByLabelText("Ada Lovelace's video")).toBe(video);
+      expect(screen.getByTestId("peer-view")).not.toHaveClass("inset-0");
+      expect(screen.getByLabelText("Your video")).toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole("button", { name: "Close whiteboard" }));
+      expect(tools()).not.toBeInTheDocument();
+      expect(screen.getByLabelText("Ada Lovelace's video")).toBe(video);
+      expect(screen.getByTestId("peer-view")).toHaveClass("inset-0");
+    });
+
+    const cameraEncodings = () =>
+      FakePeerConnection.latest().senders.find((sender) => sender.track?.kind === "video")
+        ?.encodings;
+
+    it("sends the tutor's camera as a thumbnail while it's open", async () => {
+      await joinCall("CREATOR");
+      expect(cameraEncodings()).toEqual([{}]);
+      await open();
+      expect(cameraEncodings()).toEqual([{ maxBitrate: LOW_BITRATE }]);
+      await userEvent.click(screen.getByRole("button", { name: "Close whiteboard" }));
+      expect(cameraEncodings()).toEqual([{}]);
+    });
+
+    it("sends the learner's camera as a thumbnail when the tutor opens it", async () => {
+      const channel = await joinCall("LEARNER");
+      const page = { id: "p1", background: "blank", aspect: 0.75 } as const;
+      receive(channel, { type: "open", pages: [page], currentPageId: "p1" });
+      await vi.waitFor(() => expect(cameraEncodings()).toEqual([{ maxBitrate: LOW_BITRATE }]));
+      receive(channel, { type: "close" });
+      await vi.waitFor(() => expect(cameraEncodings()).toEqual([{}]));
+    });
+
+    it("takes turns with screen sharing", async () => {
+      await joinCall("CREATOR", async () => fakeStream([fakeTrack("video")]));
+      await open();
+      await userEvent.click(screen.getByRole("button", { name: "Share your screen" }));
+      expect(await screen.findByLabelText("Your shared screen")).toBeInTheDocument();
+      expect(tools()).not.toBeInTheDocument();
+
+      await open();
+      expect(tools()).toBeInTheDocument();
+      expect(screen.queryByLabelText("Your shared screen")).not.toBeInTheDocument();
+    });
+
+    it("stays open when the screen picker is cancelled", async () => {
+      await joinCall("CREATOR", async () => {
+        throw mediaError("NotAllowedError");
+      });
+      await open();
+      await userEvent.click(screen.getByRole("button", { name: "Share your screen" }));
+      expect(tools()).toBeInTheDocument();
+    });
+
+    describe("saving", () => {
+      const click = (name: string) => userEvent.click(screen.getByRole("button", { name }));
+
+      beforeEach(() => {
+        vi.mocked(exportPdf).mockResolvedValue(new Blob(["%PDF-"]));
+        vi.mocked(uploadMediaFile).mockResolvedValue({ fileId: "f1" } as never);
+        vi.mocked(createWhiteboard).mockReset();
+        vi.mocked(createWhiteboard).mockResolvedValue({ id: "w1" } as Whiteboard);
+      });
+
+      it("offers to save changes before ending, and stays in the lesson if that fails", async () => {
+        await joinCall("CREATOR");
+        await open();
+        await click("Add blank page");
+        await click("End lesson");
+        vi.mocked(createWhiteboard).mockRejectedValueOnce(new Error("offline"));
+        await click("Save and end");
+        expect(await screen.findByText(/couldn't be saved/)).toBeInTheDocument();
+        expect(screen.queryByText("Class details")).not.toBeInTheDocument();
+
+        await click("Save and end");
+        expect(await screen.findByText("Class details")).toBeInTheDocument();
+        expect(screen.queryByRole("region", { name: "Your whiteboard" })).not.toBeInTheDocument();
+        expect(vi.mocked(createWhiteboard).mock.lastCall?.[1].files.pageCount).toBe(2);
+      });
+
+      it("still offers to save once the lesson is over", async () => {
+        await joinCall("CREATOR");
+        await open();
+        await click("Add blank page");
+        await click("End lesson");
+        await click("End without saving");
+        expect(await screen.findByText("Class details")).toBeInTheDocument();
+        await click("Save");
+        expect(await screen.findByText(/Your whiteboard is saved/)).toBeInTheDocument();
+      });
+
+      it("ends without a question when there is nothing to save", async () => {
+        await joinCall("CREATOR");
+        await click("End lesson");
+        expect(screen.queryByRole("button", { name: "Save and end" })).not.toBeInTheDocument();
+      });
+    });
+
+    it("lets a learner draw once the tutor allows it", async () => {
+      const channel = await joinCall("LEARNER");
+      const page = { id: "p1", background: "blank", aspect: 0.75 } as const;
+      receive(channel, { type: "open", pages: [page], currentPageId: "p1" });
+      receive(channel, { type: "allow-draw", allowed: true });
+      expect(tools()).toBeInTheDocument();
+      receive(channel, { type: "allow-draw", allowed: false });
+      expect(tools()).not.toBeInTheDocument();
+    });
+
+    it.each([
+      ["LEARNER", 1],
+      ["GUARDIAN", 0],
+    ])("offers the tutor drawing for a %s who was there first: %i", async (peerRole, count) => {
+      await joinCall("CREATOR", undefined, peerRole);
+      await open();
+      await userEvent.click(screen.getByRole("button", { name: "Who can draw" }));
+      expect(screen.queryAllByRole("switch", { name: "Ada Lovelace" })).toHaveLength(count);
+    });
+
+    it.each(["LEARNER", "GUARDIAN"] as const)(
+      "shows a %s the tutor's board, to watch",
+      async (role) => {
+        const channel = await joinCall(role);
+        expect(screen.queryByRole("button", { name: "Open whiteboard" })).not.toBeInTheDocument();
+        const page = { id: "p1", background: "blank", aspect: 0.75 } as const;
+        receive(channel, { type: "open", pages: [page], currentPageId: "p1" });
+        expect(screen.getByRole("img", { name: "Whiteboard page" })).toBeInTheDocument();
+        expect(screen.getByText("Page 1 of 1")).toBeInTheDocument();
+        expect(tools()).not.toBeInTheDocument();
+        receive(channel, { type: "close" });
+        expect(screen.queryByRole("img", { name: "Whiteboard page" })).not.toBeInTheDocument();
+      },
+    );
   });
 });
 

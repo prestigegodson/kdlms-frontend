@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/api/client";
 import type { JoinView } from "@/api/liveSessions";
+import { LOW_BITRATE } from "../whiteboard/lowVideo";
 import {
   analyzeStats,
   type CallDeps,
@@ -15,6 +16,7 @@ function setup(
   stream: MediaStream | null = null,
   join?: CallDeps["join"],
   getDisplayMedia: CallDeps["getDisplayMedia"] = null,
+  getUserMedia: CallDeps["getUserMedia"] = vi.fn(),
 ) {
   const session = directSession(overrides);
   const joinFn = vi.fn(join ?? (async () => directSession({ ...overrides, ticket: "ticket-2" })));
@@ -24,7 +26,7 @@ function setup(
     WebSocket: FakeSocket as unknown as CallDeps["WebSocket"],
     MediaStream: class {} as unknown as typeof MediaStream,
     join: joinFn,
-    getUserMedia: vi.fn(),
+    getUserMedia,
     getDisplayMedia,
     location: { protocol: "https:", host: "app.test" },
     events: null,
@@ -133,6 +135,40 @@ describe("DirectCallController", () => {
       await flush();
       expect(FakePeerConnection.latest().createOffer).toHaveBeenCalledTimes(1);
       expect(socket.types()).toContain("offer");
+    });
+
+    it("opens the whiteboard's channel before offering, and again on each new connection", async () => {
+      const { controller } = setup({ role: "CREATOR" });
+      const handlers = {
+        onConnect: vi.fn(),
+        onDisconnect: vi.fn(),
+        onPeerJoin: vi.fn(),
+        onPeerLeave: vi.fn(),
+        onMessage: vi.fn(),
+      };
+      controller.boardTransport.listen(handlers);
+      const socket = await started(controller);
+      socket.receive({ type: "welcome", role: "CREATOR", peerPresent: true, expiresAt: "x" });
+      await flush();
+      const first = FakePeerConnection.latest();
+      expect(first.createDataChannel).toHaveBeenCalledWith("whiteboard", {
+        negotiated: true,
+        id: 0,
+      });
+      expect(first.createDataChannel.mock.invocationCallOrder[0]).toBeLessThan(
+        first.createOffer.mock.invocationCallOrder[0],
+      );
+      first.channel.onopen?.();
+      expect(handlers.onConnect).toHaveBeenCalledTimes(1);
+
+      socket.receive({ type: "peer-joined", role: "LEARNER", name: "Grace Hopper" });
+      await flush();
+      expect(handlers.onDisconnect).toHaveBeenCalledTimes(1);
+      expect(first.channel.onmessage).toBeNull();
+      const second = FakePeerConnection.latest();
+      expect(second).not.toBe(first);
+      second.channel.onopen?.();
+      expect(handlers.onConnect).toHaveBeenCalledTimes(2);
     });
 
     it("applies the answer, flushes queued candidates and shares its media state", async () => {
@@ -643,5 +679,89 @@ describe("DirectCallController screen share", () => {
     socket.receive({ type: "welcome", role: "LEARNER", peerPresent: true, expiresAt: "x" });
     socket.receive({ type: "media-state", audio: true, video: true, screen: true });
     expect(controller.getState().peerMedia).toEqual({ audio: true, video: true, screen: true });
+  });
+});
+
+describe("DirectCallController low video", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    FakeSocket.instances = [];
+    FakePeerConnection.instances = [];
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  const size = (width: number) => expect.objectContaining({ width: { ideal: width } });
+  const sending = (track: MediaStreamTrack) =>
+    FakePeerConnection.latest().senders.find((sender) => sender.track === track)!;
+
+  async function inCall() {
+    const audio = fakeTrack("audio");
+    const camera = fakeTrack("video");
+    const screen = fakeTrack("video");
+    const otherCamera = fakeTrack("video");
+    const { controller } = setup(
+      { role: "CREATOR" },
+      fakeStream([audio, camera]),
+      undefined,
+      async () => fakeStream([screen]),
+      async () => fakeStream([otherCamera]),
+    );
+    const socket = await started(controller);
+    socket.receive({ type: "welcome", role: "CREATOR", peerPresent: true, expiresAt: "x" });
+    await flush();
+    return { controller, socket, audio, camera, screen, otherCamera };
+  }
+
+  it("limits the camera but not the sound, and puts it back", async () => {
+    const { controller, audio, camera } = await inCall();
+    controller.setLowVideo(true);
+    await flush();
+    expect(camera.applyConstraints).toHaveBeenLastCalledWith(size(160));
+    expect(sending(camera).encodings).toEqual([{ maxBitrate: LOW_BITRATE }]);
+    expect(audio.applyConstraints).not.toHaveBeenCalled();
+    expect(sending(audio).encodings).toEqual([{}]);
+
+    controller.setLowVideo(false);
+    await flush();
+    expect(camera.applyConstraints).toHaveBeenLastCalledWith(size(640));
+    expect(sending(camera).encodings).toEqual([{}]);
+  });
+
+  it("limits each new connection", async () => {
+    const { controller, socket, camera } = await inCall();
+    controller.setLowVideo(true);
+    socket.receive({ type: "peer-joined", role: "LEARNER", name: "Grace" });
+    await flush();
+    expect(FakePeerConnection.instances).toHaveLength(2);
+    expect(sending(camera).encodings).toEqual([{}]);
+    FakePeerConnection.latest().setIce("connected");
+    await flush();
+    expect(sending(camera).encodings).toEqual([{ maxBitrate: LOW_BITRATE }]);
+  });
+
+  it("limits a camera that is switched to", async () => {
+    const { controller, otherCamera } = await inCall();
+    controller.setLowVideo(true);
+    await controller.switchCamera("other");
+    await flush();
+    expect(otherCamera.applyConstraints).toHaveBeenLastCalledWith(size(160));
+    expect(sending(otherCamera).encodings).toEqual([{ maxBitrate: LOW_BITRATE }]);
+  });
+
+  it("never limits a shared screen", async () => {
+    const { controller, camera, screen } = await inCall();
+    controller.setLowVideo(true);
+    await flush();
+    await controller.startScreenShare();
+    await flush();
+    expect(sending(screen).encodings).toEqual([{}]);
+    expect(screen.applyConstraints).not.toHaveBeenCalled();
+
+    await controller.stopScreenShare();
+    await flush();
+    expect(sending(camera).encodings).toEqual([{ maxBitrate: LOW_BITRATE }]);
   });
 });

@@ -5,6 +5,7 @@ import { setAccessTokenProvider, setRefreshHandler, setUnauthorizedHandler } fro
 import type { Role } from "@/api/types";
 import * as usersApi from "@/api/users";
 import * as wardsApi from "@/api/wards";
+import { clearDrafts } from "@/features/virtualclass/whiteboard/boardDrafts";
 import { useAcademicContextStore } from "@/stores/academicContextStore";
 import { useBranchStore } from "@/stores/branchStore";
 import { useClassMessagesUnreadStore } from "@/stores/classMessagesUnreadStore";
@@ -211,6 +212,7 @@ export const useAuthStore = create<AuthState>()(
         // school settings, gated feature flags, brand mark, unread-messages
         // count, pending-lesson-note count, selected branch, or level list.
         resetSessionScopedStores();
+        clearDrafts();
         if (token) {
           // Best-effort: the local session is already cleared either way.
           authApi.logout(token).catch(() => undefined);

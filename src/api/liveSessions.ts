@@ -24,6 +24,7 @@ export interface IceServer {
  */
 export interface JoinView {
   occurrenceId: string;
+  classId: string;
   className: string;
   scheduledStart: string;
   scheduledEnd: string;

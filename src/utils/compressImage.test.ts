@@ -15,6 +15,22 @@ function stubBitmap(width: number, height: number) {
   );
 }
 
+/** jsdom never loads images, so an `<img>` here loads at this size, or fails. */
+function stubImage(size: { width: number; height: number } | null) {
+  vi.stubGlobal(
+    "Image",
+    class {
+      width = size?.width;
+      height = size?.height;
+      onload = () => undefined;
+      onerror = () => undefined;
+      set src(_url: string) {
+        queueMicrotask(() => (size ? this.onload() : this.onerror()));
+      }
+    },
+  );
+}
+
 beforeEach(() => {
   blobSizes = [500 * 1024];
   qualities = [];
@@ -83,9 +99,32 @@ describe("compressImage", () => {
       "createImageBitmap",
       vi.fn(() => Promise.reject(new DOMException("unsupported"))),
     );
+    stubImage(null);
 
     const promise = compressImage(new File(["x"], "IMG_1.heic", { type: "image/heic" }));
     await expect(promise).rejects.toBeInstanceOf(CompressImageError);
     await expect(promise).rejects.toThrow(/"IMG_1.heic" couldn't be opened/);
+  });
+
+  it("takes other size limits, and can settle for the smallest it managed", async () => {
+    stubBitmap(3200, 1600);
+    blobSizes = [500 * 1024, 450 * 1024, 420 * 1024, 400 * 1024];
+    const result = await compressImage(new File(["x"], "board.jpg", { type: "image/jpeg" }), {
+      maxEdge: 1600,
+      targetBytes: 300 * 1024,
+      bestEffort: true,
+    });
+
+    expect(drawn).toEqual({ width: 1600, height: 800 });
+    expect(result.size).toBe(400 * 1024);
+  });
+
+  it("decodes through an <img> where createImageBitmap is missing (iOS 12)", async () => {
+    vi.stubGlobal("createImageBitmap", undefined);
+    stubImage({ width: 800, height: 600 });
+    const result = await compressImage(new File(["x"], "photo.jpg", { type: "image/jpeg" }));
+
+    expect(result.type).toBe("image/jpeg");
+    expect(drawn).toEqual({ width: 800, height: 600 });
   });
 });

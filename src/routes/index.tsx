@@ -217,6 +217,19 @@ export const routes: RouteObject[] = [
           </RequireRole>
         ),
       },
+      // The whiteboard without a call, for development. `npm run build` leaves it out.
+      ...(import.meta.env.MODE !== "production"
+        ? [
+            {
+              path: "dev/whiteboard",
+              lazy: async () => ({
+                Component: (
+                  await import("@/features/virtualclass/whiteboard/WhiteboardDevPage")
+                ).WhiteboardDevPage,
+              }),
+            },
+          ]
+        : []),
       {
         path: "admin",
         element: (

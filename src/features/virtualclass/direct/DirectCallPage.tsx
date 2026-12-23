@@ -7,6 +7,7 @@ import {
   Eye,
   Mic,
   MicOff,
+  PenLine,
   PhoneOff,
   ScreenShare,
   ScreenShareOff,
@@ -21,11 +22,15 @@ import { Avatar } from "@/components/ui/Avatar";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Select } from "@/components/ui/Select";
 import { Spinner } from "@/components/ui/Spinner";
 import { initialsOfFullName } from "@/utils/initials";
 import { type LessonEndedTone, LessonEndedView } from "../components/LessonEndedView";
+import { EndLessonDialog, SaveAfterCall } from "../whiteboard/BoardSaving";
+import { useBoardSaver } from "../whiteboard/boardSaver";
+import { useBoardOpen, useBoardSession } from "../whiteboard/boardSession";
+// Not loaded lazily: a failed load would refresh the page and end the call.
+import { Whiteboard } from "../whiteboard/Whiteboard";
 import { type CallState, screenShareSupported } from "./callController";
 import { useDirectCall } from "./useDirectCall";
 import { type LocalMedia, mediaSupported, useLocalMedia, useMicLevel } from "./useLocalMedia";
@@ -380,6 +385,8 @@ const REFUSAL_COPY: Record<string, EndCopy> = {
   },
 };
 
+const VIDEO_BOX = "absolute overflow-hidden rounded-card border border-slate-700 bg-slate-800";
+
 function CallView({
   session,
   stream,
@@ -393,9 +400,20 @@ function CallView({
   onFinished: () => void;
   onRejoin: () => void;
 }) {
-  const { state, toggleAudio, toggleVideo, startScreenShare, stopScreenShare, hangup } =
-    useDirectCall(session, stream);
+  const {
+    state,
+    boardTransport,
+    toggleAudio,
+    toggleVideo,
+    startScreenShare,
+    stopScreenShare,
+    setLowVideo,
+    hangup,
+  } = useDirectCall(session, stream);
   const creator = session.role === "CREATOR";
+  const board = useBoardSession(boardTransport, creator);
+  const boardOpen = useBoardOpen(board);
+  const saver = useBoardSaver(board, session);
   const guardian = session.role === "GUARDIAN";
   const [confirmingEnd, setConfirmingEnd] = useState(false);
   const over = state.phase === "ended" || state.phase === "refused";
@@ -405,6 +423,13 @@ function CallView({
   useEffect(() => {
     if (state.phase === "in-call" && connectedAt.current === null) connectedAt.current = Date.now();
   }, [state.phase]);
+
+  useEffect(() => setLowVideo(boardOpen), [boardOpen, setLowVideo]);
+
+  // Once the screen is really being shared: the tutor may still cancel the browser's picker.
+  useEffect(() => {
+    if (state.screenSharing) board.close();
+  }, [state.screenSharing, board]);
 
   useEffect(() => {
     if (!over) return;
@@ -434,7 +459,9 @@ function CallView({
         durationMs={durationMs}
         home={home}
         onRejoin={canRejoin ? onRejoin : undefined}
-      />
+      >
+        <SaveAfterCall saver={saver} />
+      </LessonEndedView>
     );
   }
 
@@ -448,6 +475,16 @@ function CallView({
   // Tutors only, and only where the browser can share a screen (not iOS or Android).
   const canShareScreen = creator && stream !== null && screenShareSupported();
   const sharing = state.screenSharing;
+  /** Something else has the main area, so the videos are in small boxes. */
+  const compact = sharing || boardOpen;
+  const toggleBoard = () => {
+    if (boardOpen) {
+      board.close();
+      return;
+    }
+    if (sharing) void stopScreenShare();
+    board.open();
+  };
   const cameraLabel = sharing
     ? "Camera is off while you share your screen"
     : state.localVideo
@@ -486,27 +523,35 @@ function CallView({
             className="h-full w-full object-contain"
           />
         )}
+        {boardOpen && (
+          // Beside the videos rather than under them, as its controls run along every edge.
+          <div className="absolute bottom-0 left-0 right-0 top-20 text-slate-900 sm:right-48 sm:top-0">
+            <Whiteboard session={board} saver={saver} />
+          </div>
+        )}
         {/* One container for the peer, full-size or picture-in-picture: the remote <video> keeps
             its place in the tree, so switching layout never remounts it or interrupts its audio. */}
         <div
           data-testid="peer-view"
           className={
-            sharing
-              ? "absolute bottom-3 right-3 z-10 aspect-video w-28 overflow-hidden rounded-card border border-slate-700 bg-slate-800 shadow-lg sm:w-44"
-              : "absolute inset-0"
+            boardOpen
+              ? `right-2 top-2 h-16 w-28 sm:h-[6.25rem] sm:w-44 ${VIDEO_BOX}`
+              : sharing
+                ? `bottom-3 right-3 z-10 aspect-video w-28 shadow-lg sm:w-44 ${VIDEO_BOX}`
+                : "absolute inset-0"
           }
         >
           {state.remoteStream && (
             <StreamVideo
               stream={state.remoteStream}
               label={`${peerLabel}'s video`}
-              className={`h-full w-full ${sharing ? "object-cover" : "object-contain"} ${
+              className={`h-full w-full ${compact ? "object-cover" : "object-contain"} ${
                 peerVideoShown ? "" : "invisible"
               }`}
             />
           )}
           {!peerVideoShown &&
-            (sharing ? (
+            (compact ? (
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 px-2 text-center">
                 <Avatar initials={initialsOfFullName(peerLabel)} url={null} size="md" />
                 <p className="truncate text-xs text-slate-300">
@@ -547,7 +592,13 @@ function CallView({
           (state.phase === "in-call" &&
             state.remoteStream &&
             (!state.peerMedia.audio || state.peerMedia.screen))) && (
-          <div className="absolute left-3 top-3 flex flex-col items-start gap-1">
+          <div
+            className={`absolute flex flex-col items-start gap-1 ${
+              boardOpen
+                ? "left-2 top-2 max-w-[calc(100%-16rem)] sm:bottom-2 sm:left-auto sm:right-2 sm:top-auto sm:w-44 sm:max-w-none"
+                : "left-3 top-3"
+            }`}
+          >
             {sharing && (
               <span className="inline-flex items-center gap-1 rounded-full bg-slate-800/80 px-2 py-1 text-xs">
                 <ScreenShare className="h-3.5 w-3.5" aria-hidden="true" /> You're sharing your
@@ -568,14 +619,20 @@ function CallView({
           </div>
         )}
         {!sharing && hasLocalVideo && (
-          <div className="absolute bottom-3 right-3 w-28 overflow-hidden rounded-card border border-slate-700 bg-slate-800 shadow-lg sm:w-44">
+          <div
+            className={`${
+              boardOpen
+                ? "right-32 top-2 h-16 w-28 sm:right-2 sm:top-28 sm:h-[6.25rem] sm:w-44"
+                : "bottom-3 right-3 aspect-video w-28 shadow-lg sm:w-44"
+            } ${VIDEO_BOX}`}
+          >
             <StreamVideo
               stream={stream}
               muted
               mirror
               version={state.localVersion}
               label="Your video"
-              className={`aspect-video w-full object-cover ${state.localVideo ? "" : "invisible"}`}
+              className={`h-full w-full object-cover ${state.localVideo ? "" : "invisible"}`}
             />
           </div>
         )}
@@ -615,6 +672,16 @@ function CallView({
             )}
           </>
         )}
+        {creator && (
+          <ControlButton
+            label={boardOpen ? "Close whiteboard" : "Open whiteboard"}
+            active={!boardOpen}
+            disabled={false}
+            onClick={toggleBoard}
+          >
+            <PenLine className="h-5 w-5" />
+          </ControlButton>
+        )}
         <Button
           type="button"
           variant="danger"
@@ -625,12 +692,12 @@ function CallView({
         </Button>
       </footer>
       {confirmingEnd && (
-        <ConfirmDialog
+        <EndLessonDialog
+          saver={saver}
           title="End the lesson for both of you?"
           message={`${peerLabel} will be disconnected, and the lesson can't be rejoined.`}
           confirmLabel="End lesson"
-          variant="danger"
-          onConfirm={async () => hangup()}
+          onEnd={async () => hangup()}
           onClose={() => setConfirmingEnd(false)}
         />
       )}

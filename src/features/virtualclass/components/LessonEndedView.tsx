@@ -45,6 +45,8 @@ export interface LessonEndedViewProps {
   durationMs: number | null;
   home: string;
   onRejoin?: () => void;
+  /** Something still to do, above the buttons. */
+  children?: ReactNode;
 }
 
 const TONE_STYLE: Record<LessonEndedTone, { icon: typeof CheckCircle2; ring: string; color: string }> = {
@@ -80,6 +82,7 @@ export function LessonEndedView({
   durationMs,
   home,
   onRejoin,
+  children,
 }: LessonEndedViewProps) {
   const navigate = useNavigate();
   const zone = viewerZone();
@@ -157,6 +160,8 @@ export function LessonEndedView({
               </DetailRow>
             </dl>
           </div>
+
+          {children}
 
           <div className="flex flex-col-reverse gap-2 border-t border-slate-200 bg-slate-50 px-6 py-4 sm:flex-row sm:justify-end">
             <Button

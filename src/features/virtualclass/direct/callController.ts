@@ -7,6 +7,8 @@ import {
   type ParticipantRole,
   reportCallConnection,
 } from "@/api/liveSessions";
+import { type BoardPeer, DataChannelTransport } from "../whiteboard/boardTransport";
+import { limitBitrate, limitCamera } from "../whiteboard/lowVideo";
 import {
   CLOSE_BAD_TICKET,
   closeKind,
@@ -191,6 +193,8 @@ function defaultDeps(): CallDeps {
 type Listener = () => void;
 
 export class DirectCallController {
+  /** The whiteboard's own line to the other side; the server never sees it. */
+  readonly boardTransport = new DataChannelTransport();
   private state: CallState;
   private readonly listeners = new Set<Listener>();
   private readonly deps: CallDeps;
@@ -219,6 +223,8 @@ export class DirectCallController {
   private cameraWasOn = false;
   /** A `getDisplayMedia` picker is open. */
   private screenPending = false;
+  /** The camera is only a thumbnail for now. */
+  private lowVideo = false;
 
   private startTimer: ReturnType<typeof setTimeout> | null = null;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
@@ -455,7 +461,7 @@ export class DirectCallController {
         this.reconnectAttempts = 0;
         this.freshTicketTried = false;
         this.peerPresent = message.peerPresent;
-        this.update({ reconnecting: false });
+        this.update({ reconnecting: false, peerRole: message.peerRole });
         if (this.isCreator) {
           if (message.peerPresent) this.restartWith(true);
         } else {
@@ -537,6 +543,7 @@ export class DirectCallController {
     this.pc = null;
     this.pendingCandidates = [];
     this.offerQueued = false;
+    this.boardTransport.detach();
     if (this.disconnectTimer !== null) clearTimeout(this.disconnectTimer);
     if (this.statsTimer !== null) clearInterval(this.statsTimer);
     if (this.failedReportTimer !== null) clearTimeout(this.failedReportTimer);
@@ -557,6 +564,11 @@ export class DirectCallController {
     const pc = new this.deps.RTCPeerConnection({
       iceServers: toRtcIceServers(this.session.iceServers),
     });
+    // Both sides open the same channel, in time for the first offer, so it needs no signalling.
+    this.boardTransport.attach(
+      pc.createDataChannel("whiteboard", { negotiated: true, id: 0 }),
+      this.boardPeer(),
+    );
     if (this.publishes && this.localStream) {
       const stream = this.localStream;
       const screen = this.screenTrack;
@@ -591,6 +603,12 @@ export class DirectCallController {
     return pc;
   }
 
+  /** Who the whiteboard is shared with. Only a tutor sits opposite a learner or guardian. */
+  private boardPeer(): BoardPeer {
+    const role = this.isCreator ? this.state.peerRole : "CREATOR";
+    return { id: role ?? "peer", name: this.state.peerName ?? "Your learner", role };
+  }
+
   private onIceState(pc: RTCPeerConnection): void {
     const ice = pc.iceConnectionState;
     if (ice === "connected" || ice === "completed") {
@@ -600,6 +618,7 @@ export class DirectCallController {
       const settled = this.state.connection !== "connecting" && this.state.connection !== "failed";
       this.update({ connection: settled ? this.state.connection : "direct" });
       this.startStats(pc);
+      this.applyVideoQuality();
     } else if (ice === "disconnected") {
       this.update({ connection: "poor" });
       if (this.disconnectTimer === null) {
@@ -793,6 +812,22 @@ export class DirectCallController {
     this.sendMediaState();
   }
 
+  /** Sends the camera as a thumbnail, while the whiteboard has the main area. */
+  readonly setLowVideo = (on: boolean): void => {
+    if (this.lowVideo === on) return;
+    this.lowVideo = on;
+    this.applyVideoQuality();
+  };
+
+  /** Called again whenever the camera or its sender may be a new one. */
+  private applyVideoQuality(): void {
+    const camera = this.tracks("video")[0];
+    if (camera) void limitCamera(camera, this.lowVideo);
+    const sender = this.pc?.getSenders().find((candidate) => candidate.track?.kind === "video");
+    // A shared screen goes out through the camera's sender, and has to stay readable.
+    if (sender) void limitBitrate(sender, this.lowVideo && !this.screenTrack);
+  }
+
   /** Swaps the camera (see `swapOutgoingVideo`). */
   async switchCamera(deviceId: string): Promise<void> {
     const stream = this.localStream;
@@ -815,6 +850,7 @@ export class DirectCallController {
     stream.removeTrack(old);
     stream.addTrack(fresh);
     old.stop();
+    this.applyVideoQuality();
     this.update({ localVersion: this.state.localVersion + 1 });
   }
 
@@ -898,6 +934,7 @@ export class DirectCallController {
     screen.onended = () => void this.stopScreenShare();
     this.update({ screenSharing: true, screenStream: display, localVideo: false });
     await this.swapOutgoingVideo(cameras[0] ?? null, screen);
+    this.applyVideoQuality();
     this.sendMediaState();
   }
 
@@ -912,6 +949,7 @@ export class DirectCallController {
     this.update({ screenSharing: false, screenStream: null, localVideo: cameraOn });
     if (!this.disposed && !this.isOver()) {
       await this.restoreOutgoingVideo(screen);
+      this.applyVideoQuality();
       this.sendMediaState();
     }
     screen.stop();

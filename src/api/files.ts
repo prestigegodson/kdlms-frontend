@@ -85,6 +85,8 @@ interface UploadedPart {
 export interface MediaUploadOptions {
   /** Called with the whole file's progress as a fraction from 0 to 1. */
   onProgress?: (fraction: number) => void;
+  /** Left out for learning audio/video. "WHITEBOARD" is a tutor's saved board: its PDF or board file. */
+  purpose?: "WHITEBOARD";
   /** Aborting cancels every in-flight part and discards the upload server-side. */
   signal?: AbortSignal;
 }
@@ -95,17 +97,17 @@ const PART_CONCURRENCY = 3;
 const PART_ATTEMPTS = 3;
 
 /**
- * Uploads learning audio/video in parts, straight to the bucket: the API hands out a presigned URL
+ * Uploads learning audio/video, or a saved whiteboard, in parts, straight to the bucket: the API hands out a presigned URL
  * per part, the browser PUTs each slice of the file to its URL (a few at a time, each retried with
  * backoff, with fresh URLs fetched if one expired), then the API assembles and checks the result.
  * Resolves to the same {@link StoredFileView} {@link uploadFile} would. On failure or cancellation
  * the upload is discarded server-side (best effort - the server also sweeps abandoned ones).
  */
 export async function uploadMediaFile(file: File, options: MediaUploadOptions = {}): Promise<StoredFileView> {
-  const { onProgress, signal } = options;
+  const { onProgress, signal, purpose } = options;
   const started = await apiFetch<StartedUpload>(MULTIPART_BASE, {
     method: "POST",
-    body: JSON.stringify({ fileName: file.name, contentType: file.type, sizeBytes: file.size }),
+    body: JSON.stringify({ fileName: file.name, contentType: file.type, sizeBytes: file.size, purpose }),
     signal,
   });
   // Cancels the remaining parts as soon as one fails for good, as well as on the caller's abort.

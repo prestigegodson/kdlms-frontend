@@ -23,6 +23,7 @@ vi.mock("@/features/virtualclass/direct/DirectCallPage", () => ({
 
 const external: JoinView = {
   occurrenceId: "o1",
+  classId: "c1",
   className: "Algebra",
   scheduledStart: "2026-10-05T08:00:00Z",
   scheduledEnd: "2026-10-05T09:00:00Z",

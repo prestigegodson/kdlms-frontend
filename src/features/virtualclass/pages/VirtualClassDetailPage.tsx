@@ -41,6 +41,7 @@ import { ClassRosterCard } from "../components/ClassRosterCard";
 import { ScheduleEditor } from "../components/ScheduleEditor";
 import { SessionList } from "../components/SessionList";
 import { SessionTimeModal } from "../components/SessionTimeModal";
+import { WhiteboardsCard } from "../components/WhiteboardsCard";
 import { useCreatorPlanStore } from "@/stores/creatorPlanStore";
 import {
   type SlotDraft,
@@ -377,6 +378,8 @@ export function VirtualClassDetailPage() {
       </Card>
 
       <ClassRosterCard classId={virtualClass.id} writable={writable} timezone={timezone} />
+
+      <WhiteboardsCard classId={virtualClass.id} writable={writable} />
 
       {editing && (
         <ClassFormModal

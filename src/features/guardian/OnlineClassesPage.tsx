@@ -1,6 +1,7 @@
 import { Presentation } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { getErrorMessage } from "@/api/client";
+import { getWardWhiteboardPdfUrl, listWardWhiteboards } from "@/api/whiteboards";
 import { type LearnerOnlineClasses, listWardOnlineClasses, setWardClassReminders } from "@/api/onlineClasses";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
@@ -61,6 +62,11 @@ export function OnlineClassesPage() {
                     joinLabel="Watch"
                     loadAttendance={() => getWardClassAttendance(learner.learnerId, onlineClass.id)}
                     loadTopics={() => getWardClassTopics(learner.learnerId, onlineClass.id)}
+                    whiteboards={{
+                      load: (page) => listWardWhiteboards(learner.learnerId, onlineClass.id, page),
+                      getPdfUrl: (whiteboardId) =>
+                        getWardWhiteboardPdfUrl(learner.learnerId, onlineClass.id, whiteboardId),
+                    }}
                     saveReminders={(enabled) => setWardClassReminders(onlineClass.id, enabled)}
                     lessonNotesHref={`/guardian/class-lesson-notes?classId=${onlineClass.id}&learnerId=${learner.learnerId}`}
                     quizzesHref={`/guardian/class-quizzes?classId=${onlineClass.id}&learnerId=${learner.learnerId}`}

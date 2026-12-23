@@ -1,6 +1,7 @@
 import { Presentation } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { getErrorMessage } from "@/api/client";
+import { getMyWhiteboardPdfUrl, listMyWhiteboards } from "@/api/whiteboards";
 import { listMyOnlineClasses, type OnlineClass, setMyClassReminders } from "@/api/onlineClasses";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
@@ -53,6 +54,10 @@ export function MyClassesPage() {
               onlineClass={onlineClass}
               loadAttendance={() => getMyClassAttendance(onlineClass.id)}
               loadTopics={() => getMyClassTopics(onlineClass.id)}
+              whiteboards={{
+                load: (page) => listMyWhiteboards(onlineClass.id, page),
+                getPdfUrl: (whiteboardId) => getMyWhiteboardPdfUrl(onlineClass.id, whiteboardId),
+              }}
               saveReminders={(enabled) => setMyClassReminders(onlineClass.id, enabled)}
               lessonNotesHref={`/learner/lesson-notes?classId=${onlineClass.id}`}
               quizzesHref={`/learner/quizzes?classId=${onlineClass.id}`}

@@ -16,6 +16,7 @@ describe("parseSignal", () => {
       type: "welcome",
       role: "CREATOR",
       peerPresent: true,
+      peerRole: null,
       expiresAt: "x",
     });
     expect(
@@ -78,15 +79,9 @@ describe("socketUrl", () => {
 
   it("follows a cross-origin API base, as production's app/api split needs", () => {
     const page = { protocol: "https:", host: "app.kdlms.com" };
-    expect(socketUrl("/ws/rtc", page, "https://api.kdlms.com")).toBe(
-      "wss://api.kdlms.com/ws/rtc",
-    );
-    expect(socketUrl("/ws/rtc", page, "https://api.kdlms.com/")).toBe(
-      "wss://api.kdlms.com/ws/rtc",
-    );
-    expect(socketUrl("ws/rtc", page, "http://localhost:8080")).toBe(
-      "ws://localhost:8080/ws/rtc",
-    );
+    expect(socketUrl("/ws/rtc", page, "https://api.kdlms.com")).toBe("wss://api.kdlms.com/ws/rtc");
+    expect(socketUrl("/ws/rtc", page, "https://api.kdlms.com/")).toBe("wss://api.kdlms.com/ws/rtc");
+    expect(socketUrl("ws/rtc", page, "http://localhost:8080")).toBe("ws://localhost:8080/ws/rtc");
   });
 
   it("leaves an already-absolute socket URL alone", () => {

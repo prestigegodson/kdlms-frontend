@@ -1,14 +1,19 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { JoinView } from "@/api/liveSessions";
+import type { BoardTransport } from "../whiteboard/boardTransport";
 import { type CallDeps, type CallState, DirectCallController } from "./callController";
 
 export interface DirectCall {
   state: CallState;
+  /** The same one for the whole call. */
+  boardTransport: BoardTransport;
   toggleAudio: () => void;
   toggleVideo: () => void;
   switchCamera: (deviceId: string) => Promise<void>;
   startScreenShare: () => Promise<void>;
   stopScreenShare: () => Promise<void>;
+  /** Never changes, so an effect can depend on it. */
+  setLowVideo: (on: boolean) => void;
   hangup: () => void;
 }
 
@@ -31,11 +36,13 @@ export function useDirectCall(
   const state = useSyncExternalStore(controller.subscribe, controller.getState);
   return {
     state,
+    boardTransport: controller.boardTransport,
     toggleAudio: () => controller.toggleAudio(),
     toggleVideo: () => controller.toggleVideo(),
     switchCamera: (deviceId) => controller.switchCamera(deviceId),
     startScreenShare: () => controller.startScreenShare(),
     stopScreenShare: () => controller.stopScreenShare(),
+    setLowVideo: controller.setLowVideo,
     hangup: () => controller.hangup(),
   };
 }
