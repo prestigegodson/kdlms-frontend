@@ -24,6 +24,7 @@ const PROFILE: PublicTutorProfile = {
   bio: "WAEC and JAMB prep.\nSmall groups.",
   logoVersion: "abc123",
   bannerVersion: null,
+  photoVersion: null,
   links: [
     { platform: "WHATSAPP", value: "+234 803 000 0000" },
     { platform: "INSTAGRAM", value: "https://instagram.com/ada" },
@@ -60,6 +61,39 @@ describe("PublicTutorPage", () => {
     expect(whatsapp).toHaveAttribute("href", "https://wa.me/2348030000000");
     expect(whatsapp).toHaveAttribute("rel", "nofollow noopener noreferrer");
     expect(screen.getByRole("link", { name: /Instagram/ })).toHaveAttribute("href", "https://instagram.com/ada");
+  });
+
+  it("shows the tutor's picture before About", async () => {
+    vi.mocked(publicTutorsApi.getPublicTutor).mockResolvedValue({ ...PROFILE, photoVersion: "p1" });
+    renderPage();
+
+    const photo = await screen.findByRole("img", { name: "Ada Lovelace" });
+    expect(photo).toHaveAttribute("src", expect.stringContaining("/api/v1/public/tutors/ada-maths/photo?v=p1"));
+    const about = screen.getByRole("heading", { name: "About" });
+    expect(photo.compareDocumentPosition(about) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("shows no picture when the tutor hasn't added one", async () => {
+    vi.mocked(publicTutorsApi.getPublicTutor).mockResolvedValue(PROFILE);
+    renderPage();
+
+    await screen.findByRole("heading", { name: "About" });
+    expect(screen.queryByRole("img", { name: "Ada Lovelace" })).not.toBeInTheDocument();
+  });
+
+  it("shows the picture without a bio", async () => {
+    vi.mocked(publicTutorsApi.getPublicTutor).mockResolvedValue({
+      ...PROFILE,
+      photoVersion: "p1",
+      bio: null,
+      links: [],
+      joinRequestsEnabled: false,
+    });
+    renderPage();
+
+    expect(await screen.findByRole("img", { name: "Ada Lovelace" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "About" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/hasn't added any details/)).not.toBeInTheDocument();
   });
 
   it("says the page isn't available for an unknown or unpublished handle", async () => {

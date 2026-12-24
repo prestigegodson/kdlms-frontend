@@ -158,6 +158,13 @@ export function PublicTutorPage() {
 
         <div className="mt-8 grid gap-8 md:grid-cols-[1fr_20rem]">
           <section className="space-y-6">
+            {profile.photoVersion && (
+              <img
+                src={publicTutorImageUrl(profile.handle, "photo", profile.photoVersion)}
+                alt={profile.tutorName}
+                className="h-32 w-32 rounded-full object-cover sm:h-40 sm:w-40"
+              />
+            )}
             {profile.bio && (
               <div>
                 <h2 className="font-display text-base font-medium text-slate-900">About</h2>
@@ -186,9 +193,12 @@ export function PublicTutorPage() {
                 </ul>
               </div>
             )}
-            {!profile.bio && profile.links.length === 0 && !profile.joinRequestsEnabled && (
-              <p className="text-sm text-slate-500">This tutor hasn't added any details yet.</p>
-            )}
+            {!profile.photoVersion &&
+              !profile.bio &&
+              profile.links.length === 0 &&
+              !profile.joinRequestsEnabled && (
+                <p className="text-sm text-slate-500">This tutor hasn't added any details yet.</p>
+              )}
           </section>
           {profile.joinRequestsEnabled && (
             <JoinRequestForm handle={profile.handle} businessName={profile.businessName} />

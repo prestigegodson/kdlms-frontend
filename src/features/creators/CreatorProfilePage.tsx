@@ -1,5 +1,5 @@
 import { type FormEvent, useEffect, useState } from "react";
-import { ApiError } from "@/api/client";
+import { ApiError, getErrorMessage } from "@/api/client";
 import {
   CREATOR_BIO_MAX_LENGTH,
   type CreatorBrandingInput,
@@ -8,6 +8,7 @@ import {
   getMyCreatorProfile,
   updateMyCreatorBio,
   updateMyCreatorBranding,
+  updateMyCreatorPhoto,
   updateMyCreatorProfile,
 } from "@/api/creators";
 import { Alert } from "@/components/ui/Alert";
@@ -55,6 +56,9 @@ export function CreatorProfilePage() {
   const [brandingSaving, setBrandingSaving] = useState(false);
   const [brandingError, setBrandingError] = useState<string | null>(null);
   const [brandingSaved, setBrandingSaved] = useState(false);
+  const [photoSaving, setPhotoSaving] = useState(false);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const [photoSaved, setPhotoSaved] = useState(false);
   const [bioSaving, setBioSaving] = useState(false);
   const [bioError, setBioError] = useState<string | null>(null);
   const [bioSaved, setBioSaved] = useState(false);
@@ -116,6 +120,22 @@ export function CreatorProfilePage() {
       setBrandingError(error instanceof ApiError ? error.message : "Failed to save branding");
     } finally {
       setBrandingSaving(false);
+    }
+  }
+
+  /** Saved straight away, like the branding; any unsaved bio text is left as typed. */
+  async function savePhoto(photoFileId: string | null) {
+    setPhotoSaving(true);
+    setPhotoError(null);
+    setPhotoSaved(false);
+    try {
+      const updated = await updateMyCreatorPhoto(photoFileId);
+      setState((current) => (current.kind === "loaded" ? { ...current, saved: updated } : current));
+      setPhotoSaved(true);
+    } catch (error) {
+      setPhotoError(getErrorMessage(error, "Failed to save profile picture"));
+    } finally {
+      setPhotoSaving(false);
     }
   }
 
@@ -181,8 +201,19 @@ export function CreatorProfilePage() {
             <div>
               <h2 className="font-display text-base font-medium text-slate-900">About you</h2>
               <p className="text-sm text-slate-500">
-                Shown to your learners and their guardians on your class cards, and on your public page.
+                Your bio shows to your learners and their guardians on your class cards, and on your public page. Your
+                picture shows on your public page only.
               </p>
+            </div>
+            <div className="space-y-4" aria-busy={photoSaving}>
+              {photoError && <Alert variant="error">{photoError}</Alert>}
+              {photoSaved && <Alert variant="success">Profile picture updated.</Alert>}
+              <ImageUploadField
+                label="Profile picture"
+                fileId={state.saved.photoFileId ?? undefined}
+                hint="a square photo of you works best"
+                onChange={(fileId) => savePhoto(fileId ?? null)}
+              />
             </div>
             {bioError && <Alert variant="error">{bioError}</Alert>}
             {bioSaved && <Alert variant="success">Bio updated.</Alert>}

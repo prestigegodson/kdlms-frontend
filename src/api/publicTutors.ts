@@ -10,6 +10,8 @@ export interface PublicTutorProfile {
   /** Changes whenever the logo does - the image URL's cache key; null when there's no logo. */
   logoVersion: string | null;
   bannerVersion: string | null;
+  /** The tutor's own picture; null when there is none. */
+  photoVersion: string | null;
   links: PublicContactLink[];
   joinRequestsEnabled: boolean;
 }
@@ -42,10 +44,10 @@ export async function getPublicTutor(handle: string): Promise<PublicTutorProfile
   }
 }
 
-/** An absolute `<img src>` for the page's logo or banner - public, so no blob fetch is needed. */
+/** An absolute `<img src>` for the page's logo, banner or tutor photo - public, so no blob fetch is needed. */
 export function publicTutorImageUrl(
   handle: string,
-  kind: "logo" | "banner",
+  kind: "logo" | "banner" | "photo",
   version: string,
 ): string {
   return apiUrl(`${BASE}/${encodeURIComponent(handle)}/${kind}?v=${encodeURIComponent(version)}`);

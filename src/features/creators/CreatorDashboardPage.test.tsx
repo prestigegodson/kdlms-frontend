@@ -35,6 +35,7 @@ describe("CreatorDashboardPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(creatorPlanApi.getMyCreatorPlan).mockReturnValue(new Promise(() => undefined));
+    vi.mocked(virtualClassesApi.listVirtualClasses).mockReturnValue(new Promise(() => undefined));
   });
 
   it("shows the tutor's upcoming sessions in their own timezone with a Start button", async () => {

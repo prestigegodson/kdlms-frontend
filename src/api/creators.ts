@@ -23,6 +23,8 @@ export interface CreatorProfile extends CreatorProfileInput {
   logoFileId: string | null;
   /** The business banner's file id; null when none is set. */
   bannerFileId: string | null;
+  /** The tutor's own picture's file id, shown on the public page; null when none is set. */
+  photoFileId: string | null;
   /** The tutor's free-text bio, shown to their learners and guardians; null when none is set. */
   bio: string | null;
   /** The public page's link name - `/tutors/{publicHandle}`; null until chosen. */
@@ -162,6 +164,14 @@ export function updateMyCreatorBranding(branding: CreatorBrandingInput): Promise
   return apiFetch<CreatorProfile>("/api/v1/creator/profile/branding", {
     method: "PUT",
     body: JSON.stringify(branding),
+  });
+}
+
+/** Sets the tutor's own picture - the id of a file already uploaded via `uploadFile`; null removes it. */
+export function updateMyCreatorPhoto(photoFileId: string | null): Promise<CreatorProfile> {
+  return apiFetch<CreatorProfile>("/api/v1/creator/profile/photo", {
+    method: "PUT",
+    body: JSON.stringify({ photoFileId }),
   });
 }
 

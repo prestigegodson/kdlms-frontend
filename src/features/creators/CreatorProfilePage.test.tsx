@@ -16,6 +16,7 @@ vi.mock("@/api/creators", async () => {
     ...actual,
     getMyCreatorProfile: vi.fn(),
     updateMyCreatorBranding: vi.fn(),
+    updateMyCreatorPhoto: vi.fn(),
     updateMyCreatorBio: vi.fn(),
     updateMyPublicProfile: vi.fn(),
     checkPublicHandle: vi.fn((handle: string) => Promise.resolve({ handle, available: true, reason: null })),
@@ -37,6 +38,7 @@ const PROFILE: CreatorProfile = {
   currency: "NGN",
   logoFileId: "logo-1",
   bannerFileId: "banner-1",
+  photoFileId: null,
   bio: null,
   publicHandle: null,
   publicProfileEnabled: false,
@@ -133,6 +135,57 @@ describe("CreatorProfilePage bio", () => {
     await userEvent.click(screen.getByRole("button", { name: "Save bio" }));
 
     expect(creatorsApi.updateMyCreatorBio).toHaveBeenCalledWith(null);
+  });
+});
+
+describe("CreatorProfilePage photo", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    resetSchoolBrandingStore();
+    vi.mocked(creatorsApi.getMyCreatorProfile).mockResolvedValue({ ...PROFILE, photoFileId: "photo-1" });
+    vi.mocked(filesApi.downloadFile).mockResolvedValue(new Blob(["img"], { type: "image/png" }));
+  });
+
+  it("saves an uploaded picture and keeps unsaved bio text", async () => {
+    vi.mocked(filesApi.uploadFile).mockResolvedValue({
+      fileId: "photo-2",
+      fileName: "me.png",
+      contentType: "image/png",
+      sizeBytes: 3,
+    });
+    vi.mocked(creatorsApi.updateMyCreatorPhoto).mockResolvedValue({ ...PROFILE, photoFileId: "photo-2" });
+    const { container } = render(<CreatorProfilePage />);
+
+    await userEvent.type(await screen.findByLabelText("Bio"), "Draft bio");
+    const inputs = container.querySelectorAll<HTMLInputElement>('input[type="file"]');
+    await userEvent.upload(inputs[2], new File(["img"], "me.png", { type: "image/png" }));
+
+    expect(creatorsApi.updateMyCreatorPhoto).toHaveBeenCalledWith("photo-2");
+    expect(await screen.findByText("Profile picture updated.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Bio")).toHaveValue("Draft bio");
+    expect(creatorsApi.updateMyCreatorBio).not.toHaveBeenCalled();
+  });
+
+  it("removes the picture", async () => {
+    vi.mocked(creatorsApi.updateMyCreatorPhoto).mockResolvedValue(PROFILE);
+    render(<CreatorProfilePage />);
+
+    await screen.findByText("Profile picture");
+    await userEvent.click(screen.getAllByRole("button", { name: /Remove/ })[2]);
+
+    expect(creatorsApi.updateMyCreatorPhoto).toHaveBeenCalledWith(null);
+    expect(await screen.findByText("Profile picture updated.")).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /Remove/ })).toHaveLength(2);
+  });
+
+  it("shows an error when saving the picture fails", async () => {
+    vi.mocked(creatorsApi.updateMyCreatorPhoto).mockRejectedValue({});
+    render(<CreatorProfilePage />);
+
+    await screen.findByText("Profile picture");
+    await userEvent.click(screen.getAllByRole("button", { name: /Remove/ })[2]);
+
+    expect(await screen.findByText("Failed to save profile picture")).toBeInTheDocument();
   });
 });
 
