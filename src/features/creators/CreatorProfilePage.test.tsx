@@ -22,6 +22,22 @@ vi.mock("@/api/creators", async () => {
     checkPublicHandle: vi.fn((handle: string) => Promise.resolve({ handle, available: true, reason: null })),
   };
 });
+vi.mock("@/api/teaching", async () => ({
+  ...(await vi.importActual<typeof import("@/api/teaching")>("@/api/teaching")),
+  getMyTeaching: vi.fn(() =>
+    Promise.resolve({
+      directoryListed: false,
+      inPerson: false,
+      country: null,
+      region: null,
+      city: null,
+      subjects: [],
+      exams: [],
+      availability: [],
+    }),
+  ),
+  getTutorFilters: vi.fn(() => Promise.resolve({ subjects: [], exams: [], countries: [] })),
+}));
 vi.mock("@/api/files", async () => {
   const actual = await vi.importActual<typeof import("@/api/files")>("@/api/files");
   return { ...actual, uploadFile: vi.fn(), downloadFile: vi.fn() };

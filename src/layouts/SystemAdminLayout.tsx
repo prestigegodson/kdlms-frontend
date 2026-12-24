@@ -1,4 +1,5 @@
 import {
+  BookOpen,
   Bot,
   Building2,
   CreditCard,
@@ -17,13 +18,14 @@ import { type NavItem, PortalShell } from "@/layouts/PortalShell";
 import { useContactEnquiriesUnreadStore } from "@/stores/contactEnquiriesUnreadStore";
 
 // Only the first four are tab-bar primary (MobileTabBar caps at 4), so
-// Creators, Enquiries, Newsletters, Payments, Coupons, Support Contact, AI and Storage live in the drawer behind "More" below `lg`.
+// Creators, Subjects & Exams, Enquiries, Newsletters, Payments, Coupons, Support Contact, AI and Storage live in the drawer behind "More" below `lg`.
 const NAV_ITEMS: NavItem[] = [
   { label: "Dashboard", href: "/admin", icon: LayoutDashboard, primary: ["SYSTEM_ADMIN"] },
   { label: "Schools", href: "/admin/schools", icon: Building2, primary: ["SYSTEM_ADMIN"] },
   { label: "Packages", href: "/admin/packages", icon: Package, primary: ["SYSTEM_ADMIN"] },
   { label: "Result Templates", href: "/admin/templates", icon: FileText, primary: ["SYSTEM_ADMIN"] },
   { label: "Tutors", href: "/admin/tutors", icon: GraduationCap },
+  { label: "Subjects & Exams", href: "/admin/teaching-catalog", icon: BookOpen },
   {
     label: "Enquiries",
     href: "/admin/enquiries",

@@ -21,6 +21,7 @@ import { Spinner } from "@/components/ui/Spinner";
 import { Textarea } from "@/components/ui/Textarea";
 import { CreatorProfileFields } from "@/features/creators/components/CreatorProfileFields";
 import { PublicProfileCard } from "@/features/creators/components/PublicProfileCard";
+import { TeachingCard } from "@/features/creators/components/TeachingCard";
 import { useSchoolBrandingStore } from "@/stores/schoolBrandingStore";
 
 type LoadState =
@@ -45,7 +46,7 @@ function toBranding(profile: CreatorProfile): CreatorBrandingInput {
 }
 
 const TITLE = "Profile";
-const DESCRIPTION = "Your business details, branding, bio, public page, timezone and preferred currency.";
+const DESCRIPTION = "Your business details, branding, bio, what you teach, public page, timezone and preferred currency.";
 
 /** The creator's own business profile - the SchoolProfilePage shape. */
 export function CreatorProfilePage() {
@@ -238,6 +239,7 @@ export function CreatorProfilePage() {
           </form>
         </Card>
       )}
+      {state.kind === "loaded" && <TeachingCard profile={state.saved} />}
       {state.kind === "loaded" && (
         <PublicProfileCard
           profile={state.saved}

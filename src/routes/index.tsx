@@ -27,6 +27,7 @@ import { MessagesPage } from "@/features/communication/MessagesPage";
 import { LandingPage } from "@/features/connectivity/LandingPage";
 import { CreatorDetailPage } from "@/features/creators/admin/CreatorDetailPage";
 import { CreatorsPage } from "@/features/creators/admin/CreatorsPage";
+import { TeachingCatalogPage } from "@/features/creators/admin/TeachingCatalogPage";
 import { CreatorDashboardPage } from "@/features/creators/CreatorDashboardPage";
 import { CreatorProfilePage } from "@/features/creators/CreatorProfilePage";
 import { JoinRequestsPage } from "@/features/creators/JoinRequestsPage";
@@ -243,6 +244,7 @@ export const routes: RouteObject[] = [
           { path: "schools/:schoolId", element: <SchoolDetailPage /> },
           { path: "tutors", element: <CreatorsPage /> },
           { path: "tutors/:schoolId", element: <CreatorDetailPage /> },
+          { path: "teaching-catalog", element: <TeachingCatalogPage /> },
           { path: "creators/*", element: <RedirectOldCreatorUrl /> },
           { path: "packages", element: <PackagesPage /> },
           { path: "templates", element: <ResultTemplatesPage /> },
