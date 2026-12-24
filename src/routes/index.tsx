@@ -32,6 +32,7 @@ import { CreatorDashboardPage } from "@/features/creators/CreatorDashboardPage";
 import { CreatorProfilePage } from "@/features/creators/CreatorProfilePage";
 import { JoinRequestsPage } from "@/features/creators/JoinRequestsPage";
 import { PublicTutorPage } from "@/features/creators/public/PublicTutorPage";
+import { TutorDirectoryPage } from "@/features/creators/public/TutorDirectoryPage";
 import { CreatorSignupPage } from "@/features/creators/CreatorSignupPage";
 import { CompleteProfilePage } from "@/features/creators/CompleteProfilePage";
 import { SessionsCalendarPage } from "@/features/virtualclass/pages/SessionsCalendarPage";
@@ -176,6 +177,7 @@ export const routes: RouteObject[] = [
       { path: "forgot-password", element: <ForgotPasswordPage /> },
       { path: "reset-password", element: <ResetPasswordPage /> },
       { path: "set-password", element: <SetInitialPasswordPage /> },
+      { path: "tutors", element: <TutorDirectoryPage /> },
       { path: "tutors/signup", element: <CreatorSignupPage /> },
       // A tutor's public profile page - after tutors/signup, which a static segment wins over anyway
       // (and "signup" is a reserved handle besides).

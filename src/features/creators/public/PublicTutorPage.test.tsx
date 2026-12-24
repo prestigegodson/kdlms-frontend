@@ -30,6 +30,16 @@ const PROFILE: PublicTutorProfile = {
     { platform: "INSTAGRAM", value: "https://instagram.com/ada" },
   ],
   joinRequestsEnabled: true,
+  timezone: "Africa/Lagos",
+  teaching: {
+    subjects: [],
+    exams: [],
+    availability: [],
+    inPerson: false,
+    country: null,
+    region: null,
+    city: null,
+  },
 };
 
 function renderPage(path = "/tutors/ada-maths") {
@@ -94,6 +104,42 @@ describe("PublicTutorPage", () => {
     expect(await screen.findByRole("img", { name: "Ada Lovelace" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "About" })).not.toBeInTheDocument();
     expect(screen.queryByText(/hasn't added any details/)).not.toBeInTheDocument();
+  });
+
+  it("shows what, when and where the tutor teaches", async () => {
+    vi.mocked(publicTutorsApi.getPublicTutor).mockResolvedValue({
+      ...PROFILE,
+      teaching: {
+        subjects: [{ name: "English", levels: ["PRIMARY", "ADULT"] }],
+        exams: [{ name: "JAMB", subjects: ["Physics"] }],
+        availability: [
+          { dayOfWeek: 1, startMinute: 540, endMinute: 720 },
+          { dayOfWeek: 1, startMinute: 960, endMinute: 1080 },
+        ],
+        inPerson: true,
+        country: "NG",
+        region: "Lagos",
+        city: "Ikeja",
+      },
+    });
+    renderPage();
+
+    expect(await screen.findByText("Primary, Adult")).toBeInTheDocument();
+    expect(screen.getByText("JAMB")).toBeInTheDocument();
+    expect(screen.getByText("Physics")).toBeInTheDocument();
+    expect(screen.getByText("09:00–12:00, 16:00–18:00")).toBeInTheDocument();
+    expect(screen.getByText(/tutor's timezone, Africa\/Lagos/)).toBeInTheDocument();
+    expect(screen.getByText("Ikeja, Lagos, Nigeria")).toBeInTheDocument();
+  });
+
+  it("leaves out teaching sections the tutor hasn't filled in, and links to the directory", async () => {
+    vi.mocked(publicTutorsApi.getPublicTutor).mockResolvedValue(PROFILE);
+    renderPage();
+
+    expect(await screen.findByRole("link", { name: "Find a tutor" })).toHaveAttribute("href", "/tutors");
+    for (const name of ["Subjects", "Exam preparation", "Usual one-on-one hours", "In-person teaching"]) {
+      expect(screen.queryByRole("heading", { name })).not.toBeInTheDocument();
+    }
   });
 
   it("says the page isn't available for an unknown or unpublished handle", async () => {

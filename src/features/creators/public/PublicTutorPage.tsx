@@ -4,6 +4,7 @@ import { Link, useParams } from "react-router";
 import { getErrorMessage } from "@/api/client";
 import { PUBLIC_CONTACT_PLATFORM_LABELS, type PublicContactLink } from "@/api/creators";
 import {
+  type PublicTeaching,
   type PublicTutorProfile,
   getPublicTutor,
   publicTutorImageUrl,
@@ -17,6 +18,12 @@ import { Spinner } from "@/components/ui/Spinner";
 import { Textarea } from "@/components/ui/Textarea";
 import { TurnstileWidget } from "@/features/auth/TurnstileWidget";
 import { contactHref } from "@/features/creators/publicProfile";
+import {
+  areaLine,
+  hoursByDay,
+  levelNames,
+  timezoneLabel,
+} from "@/features/creators/teachingDisplay";
 
 type LoadState =
   | { kind: "loading" }
@@ -111,7 +118,10 @@ export function PublicTutorPage() {
             ? "The link may be mistyped, or the tutor has taken their page down."
             : state.message}
         </p>
-        <Link to="/" className="mt-6 text-sm font-medium text-brand-500 hover:text-brand-600">
+        <Link to="/tutors" className="mt-6 text-sm font-medium text-brand-500 hover:text-brand-600">
+          Find a tutor
+        </Link>
+        <Link to="/" className="mt-3 text-sm font-medium text-brand-500 hover:text-brand-600">
           Go to KDLMS
         </Link>
       </main>
@@ -173,6 +183,7 @@ export function PublicTutorPage() {
                 </p>
               </div>
             )}
+            <TeachingSections teaching={profile.teaching} timezone={profile.timezone} />
             {profile.links.length > 0 && (
               <div>
                 <h2 className="font-display text-base font-medium text-slate-900">Get in touch</h2>
@@ -196,6 +207,7 @@ export function PublicTutorPage() {
             {!profile.photoVersion &&
               !profile.bio &&
               profile.links.length === 0 &&
+              !hasTeaching(profile.teaching) &&
               !profile.joinRequestsEnabled && (
                 <p className="text-sm text-slate-500">This tutor hasn't added any details yet.</p>
               )}
@@ -205,7 +217,12 @@ export function PublicTutorPage() {
           )}
         </div>
 
-        <p className="mt-12 text-center text-xs text-slate-400">
+        <p className="mt-12 text-center text-sm">
+          <Link to="/tutors" className="font-medium text-brand-500 hover:text-brand-600">
+            Find a tutor
+          </Link>
+        </p>
+        <p className="mt-3 text-center text-xs text-slate-400">
           Online classes powered by{" "}
           <Link to="/tutors/signup" className="font-medium text-slate-500 hover:text-brand-600">
             KDLMS
@@ -213,6 +230,72 @@ export function PublicTutorPage() {
         </p>
       </div>
     </main>
+  );
+}
+
+function hasTeaching(teaching: PublicTeaching): boolean {
+  return (
+    teaching.subjects.length > 0 ||
+    teaching.exams.length > 0 ||
+    teaching.availability.length > 0 ||
+    teaching.inPerson
+  );
+}
+
+/** What, when and where the tutor teaches - only the parts they filled in. */
+function TeachingSections({ teaching, timezone }: { teaching: PublicTeaching; timezone: string }) {
+  const heading = "font-display text-base font-medium text-slate-900";
+  return (
+    <>
+      {teaching.subjects.length > 0 && (
+        <div>
+          <h2 className={heading}>Subjects</h2>
+          <ul className="mt-2 space-y-1.5 text-sm">
+            {teaching.subjects.map((subject) => (
+              <li key={subject.name}>
+                <span className="font-medium text-slate-900">{subject.name}</span>{" "}
+                <span className="text-slate-500">{levelNames(subject.levels)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {teaching.exams.length > 0 && (
+        <div>
+          <h2 className={heading}>Exam preparation</h2>
+          <ul className="mt-2 space-y-1.5 text-sm">
+            {teaching.exams.map((exam) => (
+              <li key={exam.name}>
+                <span className="font-medium text-slate-900">{exam.name}</span>{" "}
+                <span className="text-slate-500">{exam.subjects.join(", ")}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {teaching.availability.length > 0 && (
+        <div>
+          <h2 className={heading}>Usual one-on-one hours</h2>
+          <p className="mt-1 text-xs text-slate-500">
+            Times are in the tutor's timezone, {timezoneLabel(timezone)}.
+          </p>
+          <dl className="mt-2 space-y-1.5 text-sm">
+            {hoursByDay(teaching.availability).map(({ day, hours }) => (
+              <div key={day} className="flex">
+                <dt className="w-28 shrink-0 font-medium text-slate-900">{day}</dt>
+                <dd className="text-slate-700">{hours}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      )}
+      {teaching.inPerson && (
+        <div>
+          <h2 className={heading}>In-person teaching</h2>
+          <p className="mt-2 text-sm text-slate-700">{areaLine(teaching)}</p>
+        </div>
+      )}
+    </>
   );
 }
 

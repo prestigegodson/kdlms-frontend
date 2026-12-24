@@ -247,4 +247,18 @@ describe("LoginPage", () => {
     expect(await screen.findByText("Invalid login or password.")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Sign in at the main site instead" })).not.toBeInTheDocument();
   });
+
+  it("links to the tutor directory on the platform host only", async () => {
+    const { unmount } = render(
+      <RouterProvider router={createMemoryRouter(routes, { initialEntries: ["/login"] })} />,
+    );
+    expect(await screen.findByRole("link", { name: "Find a tutor" })).toHaveAttribute("href", "/tutors");
+    unmount();
+
+    vi.stubEnv("VITE_DEV_SUBDOMAIN", "greenwood");
+    render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: ["/login"] })} />);
+    await screen.findByLabelText("Password");
+    expect(screen.queryByRole("link", { name: "Find a tutor" })).not.toBeInTheDocument();
+    vi.unstubAllEnvs();
+  });
 });

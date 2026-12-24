@@ -127,6 +127,11 @@ describe("router", () => {
     expect(router.state.matches.at(-1)?.route.path).toBe("tutors/signup");
   });
 
+  it("serves the tutor directory at /tutors without signing in", async () => {
+    renderAt("/tutors");
+    expect(await screen.findByRole("heading", { name: "Find a tutor" })).toBeInTheDocument();
+  });
+
   it("serves a tutor's public page at /tutors/:handle without signing in", async () => {
     renderAt("/tutors/ada-maths");
     expect(await screen.findByRole("heading", { name: "This page isn't available" })).toBeInTheDocument();
