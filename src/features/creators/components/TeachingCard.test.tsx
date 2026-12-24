@@ -84,7 +84,8 @@ describe("TeachingCard", () => {
   it("adds a listed subject with a level and a suggested one", async () => {
     render(<TeachingCard profile={PROFILE} />);
 
-    await userEvent.selectOptions(await screen.findByLabelText("Add a subject"), "French");
+    await userEvent.type(await screen.findByRole("combobox", { name: "Add a subject" }), "fre");
+    await userEvent.click(screen.getByRole("option", { name: "French" }));
     await userEvent.click(screen.getByRole("checkbox", { name: /Adult/ }));
     await userEvent.click(screen.getByRole("button", { name: "Suggest a subject" }));
     await userEvent.type(screen.getByLabelText("Suggest a subject"), "  Latin   Prose {Enter}");
@@ -104,6 +105,45 @@ describe("TeachingCard", () => {
         { subject: { name: "Latin Prose" }, levels: ["UNIVERSITY"] },
       ],
     });
+  });
+
+  it("filters subjects as you type and hides those already added", async () => {
+    render(<TeachingCard profile={PROFILE} />);
+
+    const search = await screen.findByRole("combobox", { name: "Add a subject" });
+    await userEvent.type(search, "PHY");
+    expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["Physics"]);
+    await userEvent.click(screen.getByRole("option", { name: "Physics" }));
+
+    expect(search).toHaveValue("");
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+    await userEvent.click(search);
+    expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["French"]);
+  });
+
+  it("adds a subject by keyboard without saving the form", async () => {
+    render(<TeachingCard profile={PROFILE} />);
+
+    const search = await screen.findByRole("combobox", { name: "Add a subject" });
+    await userEvent.type(search, "{Enter}");
+    await userEvent.type(search, "{ArrowDown}{ArrowDown}{Enter}");
+
+    expect(screen.getByRole("group", { name: "French" })).toBeInTheDocument();
+    // A save attempt would ask for French's level.
+    expect(screen.queryByText("Choose at least one level for French.")).not.toBeInTheDocument();
+    expect(teachingApi.updateMyTeaching).not.toHaveBeenCalled();
+  });
+
+  it("carries a search with no match into the suggestion", async () => {
+    render(<TeachingCard profile={PROFILE} />);
+
+    await userEvent.type(await screen.findByRole("combobox", { name: "Add a subject" }), "Latin");
+    expect(
+      screen.getByText("No matching subjects. You can suggest it instead."),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Suggest a subject" }));
+
+    expect(screen.getByLabelText("Suggest a subject")).toHaveValue("Latin");
   });
 
   it("uses the listed item when a suggestion is already on the list", async () => {
@@ -129,7 +169,8 @@ describe("TeachingCard", () => {
       ),
     ).toBeInTheDocument();
 
-    await userEvent.selectOptions(screen.getByLabelText("Add an exam"), "JAMB");
+    await userEvent.click(screen.getByRole("combobox", { name: "Add an exam" }));
+    await userEvent.click(screen.getByRole("option", { name: "JAMB" }));
     expect(screen.getByRole("switch", LIST_SWITCH)).toBeDisabled();
     rerender(<TeachingCard profile={PROFILE} />);
     expect(screen.getByRole("switch", LIST_SWITCH)).toBeEnabled();
