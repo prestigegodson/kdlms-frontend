@@ -4,6 +4,7 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Role } from "@/api/types";
 import { type LiveCase, LIVE_CASES } from "@/features/agent/agentLiveCases";
+import { withoutBold } from "@/features/agent/boldText";
 import { cancelCard } from "@/features/agent/runAgent";
 import { routes } from "@/routes";
 import { initAuth, useAuthStore } from "@/stores/authStore";
@@ -146,7 +147,7 @@ describe.skipIf(env.AGENT_LIVE !== "1")("the Agent on the real model", () => {
 function check(live: LiveCase): string[] {
   const { turns, error } = useAgentStore.getState();
   const last = turns[turns.length - 1];
-  const reply = last.messages[last.messages.length - 1].text;
+  const reply = withoutBold(last.messages[last.messages.length - 1].text);
   const called = turns.flatMap((turn) =>
     turn.messages.flatMap((message) => (message.toolCalls ?? []).map((call) => call.name)),
   );

@@ -422,7 +422,7 @@ export function PortalShell({
 
   return (
     // The Agent panel sits beside the page from `lg` up, so make room rather than cover its buttons.
-    <div className={`flex min-h-screen flex-col ${agentOpen ? "lg:pr-96" : ""}`}>
+    <div className={`flex min-h-screen flex-col ${agentOpen ? "lg:pr-agent" : ""}`}>
       <ImpersonationBanner />
       <div className="flex flex-1">
         {/* Desktop rail - sticky + viewport-height so its own nav scrolls

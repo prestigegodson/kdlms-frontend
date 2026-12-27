@@ -122,6 +122,11 @@ h4 {
 .quiz-option-pop {
   animation: quiz-option-pop 220ms ease-out;
 }
+/* The Agent panel's dark theme: a focus outline and scrollbars that show on dark grey. */
+.dark {
+  --color-brand-500: var(--color-brand-400);
+  color-scheme: dark;
+}
 /* A control the AI Agent is pointing at - see features/agent/highlight.ts. */
 .agent-highlight {
   outline: 3px solid var(--color-accent-500);

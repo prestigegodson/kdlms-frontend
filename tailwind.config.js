@@ -41,6 +41,18 @@ const accent = {
   800: "#623e04",
 };
 
+/*
+ * The AI Agent panel's dark theme, the only dark surface in the app. `raised` is what sits on the
+ * panel (message box, bubbles), `track`/`selected` are the Guide/Do switch.
+ */
+const agent = {
+  panel: "#212121",
+  raised: "#303030",
+  track: "#1b1b1b",
+  selected: "#4a4a4a",
+  border: "#454545",
+};
+
 /* controls (inputs/buttons) 6px, panels (alerts/menus) 8px, cards/modals 12px */
 const radius = { control: "6px", panel: "8px", card: "12px" };
 
@@ -54,11 +66,16 @@ const radius = { control: "6px", panel: "8px", card: "12px" };
 const spacing = {
   tabbar: "3.5rem",
   "tabbar-safe": "calc(3.5rem + env(safe-area-inset-bottom))",
+  // The Agent panel's width beside the page, and the room PortalShell makes for it.
+  agent: "26.25rem",
 };
 
 /** @type {import('tailwindcss').Config} */
 export default {
   content: ["./index.html", "./src/**/*.{js,ts,jsx,tsx}"],
+  // `dark:` works inside an element with the `dark` class - only the Agent panel. Not "class" or
+  // "selector": those emit :is()/:where(), which old tablets lack.
+  darkMode: ["variant", [".dark &", "&.dark"]],
   future: {
     // v4 behaviour: `hover:` only applies on devices that can hover, so a tap
     // on a tablet doesn't leave hover styles stuck on.
@@ -79,7 +96,7 @@ export default {
       mobile: { raw: "(max-width: 767.98px)" },
     },
     extend: {
-      colors: { brand, accent },
+      colors: { brand, accent, agent },
       fontFamily: {
         sans: ['"Inter Variable"', "ui-sans-serif", "system-ui", "sans-serif"],
         display: ['"Lexend Variable"', "ui-sans-serif", "system-ui", "sans-serif"],

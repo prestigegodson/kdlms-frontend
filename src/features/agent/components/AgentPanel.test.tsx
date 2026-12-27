@@ -1,7 +1,7 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { startTurn } from "@/api/agent";
 import { ApiError } from "@/api/client";
 import { AgentPanel } from "@/features/agent/components/AgentPanel";
@@ -25,7 +25,10 @@ describe("AgentPanel", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     useAgentStore.getState().reset();
+    window.localStorage.clear();
   });
+
+  afterEach(() => vi.restoreAllMocks());
 
   it("offers only examples for pages the user has, and sends one", async () => {
     start.mockResolvedValue({
@@ -142,6 +145,42 @@ describe("AgentPanel", () => {
     expect(sentTools(1)).toContain("adjust_student_fee");
     expect(sentTools(1)).toContain("open_screen");
     resetFeatureStore();
+  });
+
+  it("starts light, and remembers the dark theme", async () => {
+    const user = open();
+    expect(screen.getByRole("dialog")).not.toHaveClass("dark");
+    await user.click(screen.getByRole("button", { name: "Use dark theme" }));
+    expect(screen.getByRole("dialog")).toHaveClass("dark");
+    cleanup();
+    open();
+    expect(screen.getByRole("dialog")).toHaveClass("dark");
+    expect(screen.getByRole("button", { name: "Use light theme" })).toBeInTheDocument();
+  });
+
+  it("still switches theme when storage is blocked", async () => {
+    const blocked = () => {
+      throw new Error("blocked");
+    };
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(blocked);
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(blocked);
+    const user = open();
+    await user.click(screen.getByRole("button", { name: "Use dark theme" }));
+    expect(screen.getByRole("dialog")).toHaveClass("dark");
+  });
+
+  it("copies a reply without its bold markers", async () => {
+    start.mockResolvedValue({
+      turnId: "t",
+      text: "Tap **Add**.",
+      toolCalls: [],
+      messagesRemaining: 1,
+    });
+    const user = open();
+    await user.type(screen.getByLabelText("Message the Agent"), "Hello{Enter}");
+    await user.click(await screen.findByRole("button", { name: "Copy reply" }));
+    expect(await screen.findByRole("button", { name: "Copied" })).toBeInTheDocument();
+    expect(await navigator.clipboard.readText()).toBe("Tap Add.");
   });
 
   it("lets the user edit a message before sending it", async () => {
