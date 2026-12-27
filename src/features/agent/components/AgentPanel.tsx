@@ -28,6 +28,10 @@ const DO_EXAMPLES = [
   { tool: "message_parents", text: "Write to my class about sports day" },
   { tool: "my_classes", text: "Which classes do I teach?" },
   { tool: "assign_subject_teacher", text: "Assign a teacher to a subject" },
+  { tool: "add_session", text: "Add an extra session" },
+  { tool: "draft_quiz", text: "Draft a quiz for my class" },
+  { tool: "add_learner", text: "Add a learner" },
+  { tool: "upcoming_sessions", text: "What sessions do I have this week?" },
 ];
 
 /** Offered only when the page they're about is in the user's menu. The first three that apply show. */

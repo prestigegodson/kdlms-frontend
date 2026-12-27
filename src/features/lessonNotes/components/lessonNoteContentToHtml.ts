@@ -74,7 +74,7 @@ function pushPresentation(blocks: string[], steps: LessonNoteContentView["presen
 }
 
 /** A plain-text field's inline LaTeX (`\( ... \)`) becomes a math span; everything else is HTML-escaped. */
-function textToInlineHtml(text: string): string {
+export function textToInlineHtml(text: string): string {
   return splitMathSegments(text)
     .map((segment) =>
       segment.type === "math"

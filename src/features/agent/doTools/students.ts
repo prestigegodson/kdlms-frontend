@@ -1,5 +1,5 @@
 import { getClass } from "@/api/classes";
-import { createGuardian, getGuardian, linkGuardianToStudent } from "@/api/guardians";
+import { createGuardian, linkGuardianToStudent } from "@/api/guardians";
 import {
   getStudent,
   listStudentGuardians,
@@ -11,6 +11,7 @@ import {
 } from "@/api/students";
 import { can } from "@/auth/permissions";
 import { changedRows } from "@/features/agent/doTools/fees";
+import { findGuardians } from "@/features/agent/doTools/lookups";
 import {
   activeBranches,
   type DoContext,
@@ -50,7 +51,7 @@ export function studentTools({ role }: DoContext): AgentTool[] {
       {
         name: "register_student",
         description:
-          "Propose registering a new pupil. Use find_student first to check they are not already registered. Never guess the gender. Address and medical details are added later on the pupil's page.",
+          "Propose registering a new pupil. Use find_student first to check they are not already registered. Never guess the gender. Only the name, gender and classroom are needed, so do not ask for the rest. Address and medical details are added later on the pupil's page.",
         parameters: schema(
           {
             classroom_id: text("From list_classes_and_terms"),
@@ -129,10 +130,11 @@ export function studentTools({ role }: DoContext): AgentTool[] {
         parameters: schema(
           {
             guardian_id: text("From find_guardian"),
+            guardian_name: text("Their name, from find_guardian"),
             student_id: text("From find_student"),
             relationship: RELATIONSHIP,
           },
-          ["guardian_id", "student_id", "relationship"],
+          ["guardian_id", "guardian_name", "student_id", "relationship"],
         ),
         propose: proposeLink,
       },
@@ -326,11 +328,16 @@ async function proposeLink(args: Args): Promise<Proposal> {
     optionalChoice(args, "relationship", RELATIONSHIPS),
     "relationship",
   );
-  const [guardian, student, linked] = await Promise.all([
-    getGuardian(guardianId),
+  // Not getGuardian: it hides a guardian with no pupil in a branch admin's branch, whom they may link.
+  const [guardians, student, linked] = await Promise.all([
+    findGuardians(requiredText(args, "guardian_name")),
     getStudent(studentId),
     listStudentGuardians(studentId),
   ]);
+  const guardian = guardians.find(({ id }) => id === guardianId);
+  if (!guardian) {
+    throw new ToolError("No guardian has that id and name. Use find_guardian again.");
+  }
   if (linked.some((existing) => existing.guardianId === guardianId)) {
     throw new ToolError(`${guardian.fullName} is already linked to ${student.fullName}.`);
   }

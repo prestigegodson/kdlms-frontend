@@ -127,6 +127,8 @@ const ADMIN: DoContext = {
   scope: null,
   billing: true,
   communication: true,
+  plan: null,
+  openPath: async () => undefined,
 };
 
 function tool(name: string, context = ADMIN) {
@@ -160,7 +162,6 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(billing.getStudentBillAdjustments).mockResolvedValue(asSent(adjustments()));
   vi.mocked(students.getStudent).mockResolvedValue(ada);
-  vi.mocked(guardians.getGuardian).mockResolvedValue(mum);
   vi.mocked(students.listStudentGuardians).mockResolvedValue([]);
   vi.mocked(sessions.listSessions).mockResolvedValue(
     page({ id: SESSION, name: "2026/2027", current: true } as sessions.AcademicSessionView),
@@ -190,7 +191,10 @@ describe("who gets which tools", () => {
     expect(branchAdmin).not.toContain("create_fee_item");
     expect(branchAdmin).not.toContain("update_fee_item");
 
-    expect(names({ role: "CREATOR" })).toEqual([]);
+    const tutor = names({ role: "CREATOR" });
+    expect(tutor).toContain("add_session");
+    expect(tutor.filter((name) => /fee|bill|student|teacher/.test(name))).toEqual([]);
+    expect(names({ role: "SCHOOL_ADMIN" })).not.toContain("add_session");
   });
 
   it("gives a teacher only what their assignments allow", () => {
@@ -364,7 +368,8 @@ describe("set_fee_price", () => {
       { label: "Primary 1, term 2", before: "Not set", after: "₦200.00" },
     ]);
     expect(billing.getBillPublication).toHaveBeenCalledTimes(1);
-    expect(proposal.notes[0]).toContain("First Term");
+    expect(proposal.notes[0]).toContain("every pupil");
+    expect(proposal.notes[1]).toContain("First Term");
 
     const outcome = { feeId: TUITION, levelId: LEVEL, message: null };
     vi.mocked(billing.saveFeePrices).mockResolvedValue({
@@ -424,6 +429,19 @@ describe("pupils and guardians", () => {
     const result = await look("find_student", { search: "ada obi" });
     expect(result).toContain(ADA);
     expect(result).not.toContain("Bello");
+  });
+
+  it("marks the pupil with exactly the name given, among similar ones", async () => {
+    vi.mocked(students.listStudents).mockResolvedValue(
+      page(
+        { ...ada, id: id(40), fullName: "Adaeze Obi", admissionNumber: "SCH/2" },
+        { ...ada, fullName: "Ada Obi" },
+      ),
+    );
+    const lines = (await look("find_student", { search: "ada obi" })).split("\n");
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).not.toContain("exact_name");
+    expect(lines[1]).toContain("exact_name: true");
   });
 
   it("moves a pupil within the session, and places them in another", async () => {
@@ -541,6 +559,26 @@ describe("message_parents", () => {
       { ...room, isClassTeacher: false } as me.TeacherClassView,
     ]);
     await expect(propose("message_parents", args, TEACHER)).rejects.toThrow(/class teacher/);
+  });
+});
+
+describe("link_guardian", () => {
+  const link = { guardian_id: mum.id, student_id: ADA, relationship: "MOTHER" };
+
+  it("links a guardian a branch admin can find but not open", async () => {
+    vi.mocked(guardians.listGuardians).mockResolvedValue(page(mum));
+    vi.mocked(guardians.getGuardian).mockRejectedValue(new Error("Guardian not found"));
+    const proposal = await propose("link_guardian", { ...link, guardian_name: mum.fullName });
+    expect(proposal.rows[0].after).toContain(mum.fullName);
+    await proposal.save("");
+    expect(guardians.linkGuardianToStudent).toHaveBeenCalledWith(mum.id, ADA, "MOTHER");
+  });
+
+  it("refuses an id that doesn't belong to the name", async () => {
+    vi.mocked(guardians.listGuardians).mockResolvedValue(page(mum));
+    await expect(
+      propose("link_guardian", { ...link, guardian_id: TERM, guardian_name: mum.fullName }),
+    ).rejects.toThrow("Use find_guardian again");
   });
 });
 

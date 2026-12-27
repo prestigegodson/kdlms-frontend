@@ -1,5 +1,5 @@
 import { type BillView, getStudentBill, listFees } from "@/api/billing";
-import { listGuardians } from "@/api/guardians";
+import { type GuardianView, listGuardians } from "@/api/guardians";
 import { listLevels } from "@/api/levels";
 import { listClassRoster, listMyClasses } from "@/api/me";
 import { listStudents } from "@/api/students";
@@ -60,6 +60,14 @@ async function findPeople<T extends { id: string }>(
   return Array.from(found.values());
 }
 
+export function findGuardians(search: string): Promise<GuardianView[]> {
+  return findPeople(
+    search,
+    (word) => listGuardians(word, 0, PAGE_SIZE),
+    (guardian) => `${guardian.fullName} ${guardian.email}`,
+  );
+}
+
 function people(lines: string[], none: string): string {
   const hidden = lines.length - SEARCH_LIMIT;
   return list(
@@ -78,11 +86,12 @@ export function lookupTools({ role, scope, billing }: DoContext): AgentTool[] {
     tools.push({
       name: "find_student",
       description:
-        "Find pupils by name or admission number. Gives the student_id other tools need, up to 10 matches.",
+        "Find pupils by name or admission number. Gives the student_id other tools need, up to 10 matches. If only one has exact_name, that is the pupil meant: do not ask which.",
       parameters: schema({ search: text("Name or admission number") }, ["search"]),
       run: async (args) => {
+        const search = requiredText(args, "search");
         const students = await findPeople(
-          requiredText(args, "search"),
+          search,
           (word) => listStudents({ q: word }, 0, PAGE_SIZE),
           (student) => `${student.fullName} ${student.admissionNumber}`,
         );
@@ -91,6 +100,7 @@ export function lookupTools({ role, scope, billing }: DoContext): AgentTool[] {
             line({
               student_id: student.id,
               name: student.fullName,
+              exact_name: student.fullName.toLowerCase() === search.toLowerCase() || undefined,
               admission_number: student.admissionNumber,
               class: student.currentLevelName,
               classroom: student.currentClassName,
@@ -108,14 +118,10 @@ export function lookupTools({ role, scope, billing }: DoContext): AgentTool[] {
     tools.push({
       name: "find_guardian",
       description:
-        "Find guardians by name, without a title such as Mrs, or by email. Gives the guardian_id, up to 10 matches.",
+        "Find guardians (parents) and whether they have an account, by name, without a title such as Mrs, or by email. Gives the guardian_id, up to 10 matches.",
       parameters: schema({ search: text("Name or email") }, ["search"]),
       run: async (args) => {
-        const guardians = await findPeople(
-          requiredText(args, "search"),
-          (word) => listGuardians(word, 0, PAGE_SIZE),
-          (guardian) => `${guardian.fullName} ${guardian.email}`,
-        );
+        const guardians = await findGuardians(requiredText(args, "search"));
         return people(
           guardians.map((guardian) =>
             line({
@@ -163,6 +169,8 @@ export function lookupTools({ role, scope, billing }: DoContext): AgentTool[] {
                     term: term.name,
                     number: term.termNumber,
                     session: session.name,
+                    starts: term.startDate,
+                    ends: term.endDate,
                     current: term.current || undefined,
                   }),
                 ),
@@ -300,7 +308,7 @@ export function lookupTools({ role, scope, billing }: DoContext): AgentTool[] {
       {
         name: "find_in_my_classes",
         description:
-          "List the pupils in one of this teacher's classrooms, with their student_id. Search by name to narrow it.",
+          "List the pupils in one of this teacher's classrooms, with their student_id. Search by name to narrow it. To find a pupil, search every classroom from my_classes before saying there is no match.",
         parameters: schema(
           { classroom_id: text("From my_classes"), search: text("Name. Omit for everyone") },
           ["classroom_id"],

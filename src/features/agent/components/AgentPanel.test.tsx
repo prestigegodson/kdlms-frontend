@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -81,9 +81,41 @@ describe("AgentPanel", () => {
     expect(useAgentStore.getState().open).toBe(false);
   });
 
-  it("has no Do mode for a tutor", () => {
+  it("gives a tutor Do mode with their own examples", async () => {
+    const user = open();
+    await user.click(screen.getByRole("button", { name: "Do" }));
+    expect(screen.getByRole("button", { name: "Add an extra session" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /pupil/ })).not.toBeInTheDocument();
+  });
+
+  it("shows a child's login id and password at once, as no email carries them", () => {
+    useAgentStore.setState({
+      turns: [
+        {
+          text: "Add",
+          messages: [{ role: "USER", text: "Add" }],
+          cards: [
+            {
+              title: "Add learner",
+              rows: [],
+              notes: [],
+              status: "saved",
+              position: 1,
+              message: "Added.",
+              credentials: {
+                learnerName: "Tobi Ade",
+                loginId: "tobi42",
+                temporaryPassword: "pw-1",
+              },
+            },
+          ],
+          failed: false,
+        },
+      ],
+    });
     open();
-    expect(screen.queryByRole("button", { name: "Do" })).not.toBeInTheDocument();
+    expect(screen.getByText("tobi42")).toBeInTheDocument();
+    expect(screen.getByText("pw-1")).toBeInTheDocument();
   });
 
   it("opens in Guide, and offers changes only in Do", async () => {
@@ -142,5 +174,27 @@ describe("AgentPanel", () => {
     const region = within(screen.getByRole("region", { name: "Message guardians" }));
     expect(region.getByRole("button", { name: "Send" })).toBeDisabled();
     expect(region.getByRole("button", { name: "Cancel" })).toBeEnabled();
+  });
+
+  it("draws maths on a card, and leaves everything else as typed", async () => {
+    const card: AgentCard = {
+      title: "Draft quiz",
+      rows: [
+        { label: "1", after: "What is \\(\\frac{1}{2}\\)?" },
+        { label: "2", after: "It costs $5 or $6 <b>now</b>" },
+      ],
+      notes: [],
+      status: "info",
+      position: 1,
+    };
+    useAgentStore.setState({
+      turns: [
+        { text: "Quiz", messages: [{ role: "USER", text: "Quiz" }], cards: [card], failed: false },
+      ],
+    });
+    open();
+    const region = screen.getByRole("region", { name: "Draft quiz" });
+    await waitFor(() => expect(region.querySelector(".katex")).toBeInTheDocument());
+    expect(screen.getByText("It costs $5 or $6 <b>now</b>")).toBeInTheDocument();
   });
 });

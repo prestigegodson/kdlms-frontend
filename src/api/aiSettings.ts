@@ -33,6 +33,17 @@ export interface SchoolUsageView {
   outputTokens: number;
 }
 
+/** Mirrors backend agent.application.port.in.ViewAgentUsageUseCase.SchoolAgentUsageView. */
+export interface AgentUsageView {
+  schoolId: string;
+  schoolName: string;
+  messages: number;
+  /** Model calls. One message can take up to 8. */
+  steps: number;
+  inputTokens: number;
+  outputTokens: number;
+}
+
 const SETTINGS_BASE = "/api/v1/admin/ai-settings";
 const USAGE_BASE = "/api/v1/admin/ai-usage";
 
@@ -49,4 +60,9 @@ export function updateAiSettings(request: SaveAiSettingsRequest): Promise<AiSett
 /** SYSTEM_ADMIN read - GET /api/v1/admin/ai-usage. Current calendar month only. */
 export function getAiUsage(): Promise<SchoolUsageView[]> {
   return apiFetch<SchoolUsageView[]>(USAGE_BASE);
+}
+
+/** SYSTEM_ADMIN read - GET /api/v1/admin/agent-usage. Current calendar month only. */
+export function getAgentUsage(): Promise<AgentUsageView[]> {
+  return apiFetch<AgentUsageView[]>("/api/v1/admin/agent-usage");
 }

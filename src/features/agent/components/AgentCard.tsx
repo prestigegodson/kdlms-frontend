@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { Link } from "react-router";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
@@ -5,8 +6,16 @@ import { CredentialsReveal } from "@/components/ui/CredentialsReveal";
 import { Textarea } from "@/components/ui/Textarea";
 import { MAX_MESSAGE_LENGTH } from "@/features/agent/doTools/messages";
 import { cancelCard, confirmCard } from "@/features/agent/runAgent";
+import { LearnerCredentialsNotice } from "@/features/virtualclass/components/LearnerCredentialsNotice";
 import { BELOW_LG_QUERY, useMediaQuery } from "@/hooks/useMediaQuery";
 import { type AgentCard as Card, useAgentStore } from "@/stores/agentStore";
+
+// Brings in KaTeX, so it is only downloaded for a card that has maths on it.
+const MathText = lazy(() =>
+  import("@/features/lessonNotes/components/MathText").then((module) => ({
+    default: module.MathText,
+  })),
+);
 
 /** A change waiting for Confirm, what became of it, or something to look at. */
 export function AgentCard({ card }: { card: Card }) {
@@ -35,7 +44,15 @@ export function AgentCard({ card }: { card: Card }) {
                   <span className="sr-only"> to</span>{" "}
                 </>
               )}
-              <span className={row.before !== undefined ? "font-medium" : ""}>{row.after}</span>
+              <span className={row.before !== undefined ? "font-medium" : ""}>
+                {row.after.includes("\\(") ? (
+                  <Suspense fallback={row.after}>
+                    <MathText text={row.after} />
+                  </Suspense>
+                ) : (
+                  row.after
+                )}
+              </span>
             </dd>
           </div>
         ))}
@@ -73,7 +90,15 @@ export function AgentCard({ card }: { card: Card }) {
         <Alert variant={status === "failed" ? "error" : "warning"}>{message}</Alert>
       )}
       {status === "declined" && <p className="text-slate-500">Cancelled. Nothing was saved.</p>}
-      {card.credentials && <CredentialsReveal {...card.credentials} />}
+      {card.credentials &&
+        ("loginId" in card.credentials ? (
+          <LearnerCredentialsNotice
+            learnerName={card.credentials.learnerName}
+            credentials={card.credentials}
+          />
+        ) : (
+          <CredentialsReveal {...card.credentials} />
+        ))}
       {open && (
         <div className="flex justify-end gap-2">
           <Button

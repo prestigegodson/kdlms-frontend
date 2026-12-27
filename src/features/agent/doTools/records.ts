@@ -1,5 +1,6 @@
 import { type BranchView, listBranches } from "@/api/branches";
 import { listClasses, type SchoolClassView } from "@/api/classes";
+import type { CreatorPlanView } from "@/api/creatorPlan";
 import { type LevelView, listLevels } from "@/api/levels";
 import { type AcademicSessionView, listSessions, listTerms, type TermView } from "@/api/sessions";
 import type { StudentView } from "@/api/students";
@@ -7,6 +8,7 @@ import type { Role } from "@/api/types";
 import { listTeachers } from "@/api/users";
 import { can, type TeacherScope } from "@/auth/permissions";
 import { type Args, everyPage, optionalId, PAGE_SIZE, ToolError } from "@/features/agent/toolArgs";
+import type { OpenPath } from "@/features/agent/useOpenPath";
 
 /** Who is asking, for deciding which tools they get. */
 export interface DoContext {
@@ -14,6 +16,9 @@ export interface DoContext {
   scope: TeacherScope | null;
   billing: boolean;
   communication: boolean;
+  /** A tutor's plan. Null for school staff. */
+  plan: CreatorPlanView | null;
+  openPath: OpenPath;
 }
 
 const RECENT_SESSIONS = 3;

@@ -28,7 +28,9 @@ export interface AgentCard extends CardContent {
   text?: string;
   message?: string;
   /** Shown here only. Never sent to the model. */
-  credentials?: { email: string; temporaryPassword: string };
+  credentials?:
+    | { email: string; temporaryPassword: string }
+    | { learnerName: string; loginId: string; temporaryPassword: string };
 }
 
 /** One message from the user and everything the Agent did to answer it. */

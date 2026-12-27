@@ -12,6 +12,10 @@ export class ToolError extends Error {}
 
 export type Args = Record<string, unknown>;
 
+/** What a badly escaped backslash in the model's maths turns into. Tabs and new lines are fine. */
+// eslint-disable-next-line no-control-regex
+const BROKEN_ESCAPE = /[\u0000-\u0008\u000b\u000c\u000e-\u001f]|\\u[0-9a-f]{4}/i;
+
 export function optionalText(args: Args, key: string, maxLength = 200): string | undefined {
   const value = args[key];
   if (value === undefined || value === null || (typeof value === "string" && !value.trim())) {
@@ -19,6 +23,11 @@ export function optionalText(args: Args, key: string, maxLength = 200): string |
   }
   if (typeof value !== "string" || value.trim().length > maxLength) {
     throw new ToolError(`${key} must be text of at most ${maxLength} characters.`);
+  }
+  if (BROKEN_ESCAPE.test(value)) {
+    throw new ToolError(
+      `${key} has a broken character. Write each LaTeX backslash as \\\\ in JSON.`,
+    );
   }
   return value.trim();
 }
@@ -122,6 +131,42 @@ export function optionalDate(args: Args, key: string): string | undefined {
   return value;
 }
 
+export function requiredDate(args: Args, key: string): string {
+  return required(optionalDate(args, key), key);
+}
+
+/** "HH:mm". */
+export function optionalTime(args: Args, key: string): string | undefined {
+  const value = optionalText(args, key);
+  if (value !== undefined && !/^([01]\d|2[0-3]):[0-5]\d$/.test(value)) {
+    throw new ToolError(`${key} must be a 24-hour time, written HH:mm.`);
+  }
+  return value;
+}
+
+/** A list of texts, without the blank ones. */
+export function optionalTexts(args: Args, key: string, maxItems: number, maxLength: number) {
+  const value = args[key] ?? [];
+  if (!Array.isArray(value) || value.length > maxItems) {
+    throw new ToolError(`${key} must be a list of at most ${maxItems} texts.`);
+  }
+  return value
+    .map((item: unknown) => optionalText({ [key]: item }, key, maxLength))
+    .filter((item): item is string => item !== undefined);
+}
+
+export function optionalObjects(args: Args, key: string, maxItems: number): Args[] {
+  const value = args[key] ?? [];
+  if (
+    !Array.isArray(value) ||
+    value.length > maxItems ||
+    value.some((item) => typeof item !== "object" || item === null || Array.isArray(item))
+  ) {
+    throw new ToolError(`${key} must be a list of at most ${maxItems} objects.`);
+  }
+  return value as Args[];
+}
+
 export function optionalTerms(args: Args, key: string): number[] | undefined {
   const value = args[key];
   if (value === undefined || value === null) {
@@ -159,6 +204,16 @@ export const choice = (values: readonly string[], description: string) => ({
 export const ids = (description: string) => ({
   type: "array",
   items: { type: "string" },
+  description,
+});
+export const texts = (description: string) => ({
+  type: "array",
+  items: { type: "string" },
+  description,
+});
+export const objects = (item: Record<string, unknown>, description: string) => ({
+  type: "array",
+  items: item,
   description,
 });
 export const terms = (description: string) => ({

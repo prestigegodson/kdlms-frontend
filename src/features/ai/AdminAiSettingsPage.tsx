@@ -1,7 +1,9 @@
 import { type FormEvent, useEffect, useState } from "react";
-import { ApiError } from "@/api/client";
+import { ApiError, getErrorMessage } from "@/api/client";
 import {
+  type AgentUsageView,
   type AiSettingsView,
+  getAgentUsage,
   getAiSettings,
   getAiUsage,
   type SchoolUsageView,
@@ -31,6 +33,8 @@ export function AdminAiSettingsPage() {
   const [saved, setSaved] = useState(false);
   const [usage, setUsage] = useState<SchoolUsageView[] | null>(null);
   const [usageError, setUsageError] = useState<string | null>(null);
+  const [agentUsage, setAgentUsage] = useState<AgentUsageView[] | null>(null);
+  const [agentUsageError, setAgentUsageError] = useState<string | null>(null);
 
   useEffect(() => {
     getAiSettings()
@@ -45,6 +49,11 @@ export function AdminAiSettingsPage() {
       .then(setUsage)
       .catch((error: unknown) =>
         setUsageError(error instanceof ApiError ? error.message : "Failed to load AI usage"),
+      );
+    getAgentUsage()
+      .then(setAgentUsage)
+      .catch((error: unknown) =>
+        setAgentUsageError(getErrorMessage(error, "Failed to load Agent usage")),
       );
   }, []);
 
@@ -77,7 +86,7 @@ export function AdminAiSettingsPage() {
   if (state.kind === "loading") {
     return (
       <div className="max-w-2xl space-y-6">
-        <PageHeader title="AI settings" description="Which language-model provider powers AI lesson-note generation." />
+        <PageHeader title="AI settings" description="Which AI provider and model power the KDLMS Agent, lesson notes and remarks." />
         <div className="flex items-center gap-2 text-sm text-slate-500">
           <Spinner /> Loading AI settings…
         </div>
@@ -88,7 +97,7 @@ export function AdminAiSettingsPage() {
   if (state.kind === "error") {
     return (
       <div className="max-w-2xl space-y-6">
-        <PageHeader title="AI settings" description="Which language-model provider powers AI lesson-note generation." />
+        <PageHeader title="AI settings" description="Which AI provider and model power the KDLMS Agent, lesson notes and remarks." />
         <Alert variant="error">{state.message}</Alert>
       </div>
     );
@@ -98,7 +107,7 @@ export function AdminAiSettingsPage() {
 
   return (
     <div className="max-w-2xl space-y-6">
-      <PageHeader title="AI settings" description="Which language-model provider powers AI lesson-note generation." />
+      <PageHeader title="AI settings" description="Which AI provider and model power the KDLMS Agent, lesson notes and remarks." />
 
       <Card>
         <form className="space-y-4" onSubmit={handleSubmit}>
@@ -176,7 +185,7 @@ export function AdminAiSettingsPage() {
       </Card>
 
       <Card>
-        <h2 className="mb-4 text-sm font-semibold text-slate-900">This month's AI usage</h2>
+        <h2 className="mb-4 text-sm font-semibold text-slate-900">This month's lesson-note and remark usage</h2>
         {usageError && <Alert variant="error">{usageError}</Alert>}
         {!usageError && usage === null && (
           <div className="flex items-center gap-2 text-sm text-slate-500">
@@ -210,6 +219,51 @@ export function AdminAiSettingsPage() {
                   </TableCell>
                   <TableCell label="Failed" numeric>
                     {row.failed}
+                  </TableCell>
+                  <TableCell label="Input tokens" numeric>
+                    {row.inputTokens}
+                  </TableCell>
+                  <TableCell label="Output tokens" numeric>
+                    {row.outputTokens}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </Card>
+
+      <Card>
+        <h2 className="mb-4 text-sm font-semibold text-slate-900">This month's Agent usage</h2>
+        {agentUsageError && <Alert variant="error">{agentUsageError}</Alert>}
+        {!agentUsageError && agentUsage === null && (
+          <div className="flex items-center gap-2 text-sm text-slate-500">
+            <Spinner /> Loading usage…
+          </div>
+        )}
+        {agentUsage !== null && agentUsage.length === 0 && (
+          <EmptyState title="No Agent messages yet" description="Usage for the current calendar month will appear here." />
+        )}
+        {agentUsage !== null && agentUsage.length > 0 && (
+          <Table>
+            <TableHead>
+              <TableRow>
+                <TableHeaderCell>School</TableHeaderCell>
+                <TableHeaderCell numeric>Messages</TableHeaderCell>
+                <TableHeaderCell numeric>Model calls</TableHeaderCell>
+                <TableHeaderCell numeric>Input tokens</TableHeaderCell>
+                <TableHeaderCell numeric>Output tokens</TableHeaderCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {agentUsage.map((row) => (
+                <TableRow key={row.schoolId}>
+                  <TableCell label="School">{row.schoolName}</TableCell>
+                  <TableCell label="Messages" numeric>
+                    {row.messages}
+                  </TableCell>
+                  <TableCell label="Model calls" numeric>
+                    {row.steps}
                   </TableCell>
                   <TableCell label="Input tokens" numeric>
                     {row.inputTokens}

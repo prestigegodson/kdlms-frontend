@@ -111,7 +111,7 @@ export function feeTools({ role, billing }: DoContext): AgentTool[] {
     tools.push({
       name: "set_fee_price",
       description:
-        "Propose a fee item's price for one or more classes in a session. This is the standard price for every pupil, not a discount for one.",
+        "Propose a fee item's price for whole classes in a session. It changes what every pupil in them pays. Never use it when the user names a pupil: use adjust_student_fee.",
       parameters: schema(
         {
           fee_id: text("From list_fees"),
@@ -131,7 +131,7 @@ export function feeTools({ role, billing }: DoContext): AgentTool[] {
     tools.push({
       name: "adjust_student_fee",
       description:
-        "Propose a discount or a different amount for one fee on one pupil's bill. Give exactly one of percent_off, amount_off or new_amount. Reductions are taken from the standard price.",
+        "Propose what one named pupil is charged for a fee: a discount, or any other amount, higher or lower. Give exactly one of percent_off, amount_off or new_amount. Reductions are taken from the standard price.",
       parameters: schema(
         {
           student_id: text("From find_student"),
@@ -402,7 +402,10 @@ async function proposePrice(role: DoContext["role"], args: Args): Promise<Propos
       { label: "Branch", after: grid.branchName },
       ...rows,
     ],
-    notes: published.length > 0 ? [publishedNote(sentenceList(published))] : [],
+    notes: [
+      "This changes the price for every pupil charged this fee in these classes.",
+      ...(published.length > 0 ? [publishedNote(sentenceList(published))] : []),
+    ],
     confirmLabel: "Confirm",
     save: async () => {
       const { outcomes } = await saveFeePrices(session.id, prices, branch?.id);

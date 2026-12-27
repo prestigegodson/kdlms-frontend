@@ -6,7 +6,13 @@ import { AdminAiSettingsPage } from "@/features/ai/AdminAiSettingsPage";
 
 vi.mock("@/api/aiSettings", async () => {
   const actual = await vi.importActual<typeof import("@/api/aiSettings")>("@/api/aiSettings");
-  return { ...actual, getAiSettings: vi.fn(), updateAiSettings: vi.fn(), getAiUsage: vi.fn() };
+  return {
+    ...actual,
+    getAiSettings: vi.fn(),
+    updateAiSettings: vi.fn(),
+    getAiUsage: vi.fn(),
+    getAgentUsage: vi.fn(),
+  };
 });
 
 const BASE_SETTINGS = {
@@ -24,6 +30,7 @@ const BASE_SETTINGS = {
 describe("AdminAiSettingsPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(aiSettingsApi.getAgentUsage).mockResolvedValue([]);
   });
 
   it("loads the current settings, only offers available providers, saves, and shows a success alert", async () => {
@@ -78,6 +85,30 @@ describe("AdminAiSettingsPage", () => {
     render(<AdminAiSettingsPage />);
 
     expect(await screen.findByText("Bright Star Academy")).toBeInTheDocument();
+  });
+
+  it("shows the Agent's usage, or its own error without hiding the rest", async () => {
+    vi.mocked(aiSettingsApi.getAiSettings).mockResolvedValue(BASE_SETTINGS);
+    vi.mocked(aiSettingsApi.getAiUsage).mockResolvedValue([]);
+    vi.mocked(aiSettingsApi.getAgentUsage).mockResolvedValueOnce([
+      {
+        schoolId: "school-1",
+        schoolName: "Bright Star Academy",
+        messages: 12,
+        steps: 31,
+        inputTokens: 1000,
+        outputTokens: 200,
+      },
+    ]);
+    const { unmount } = render(<AdminAiSettingsPage />);
+    const row = (await screen.findByText("Bright Star Academy")).closest("tr");
+    expect(row).toHaveTextContent("31");
+    unmount();
+
+    vi.mocked(aiSettingsApi.getAgentUsage).mockRejectedValueOnce(new Error("boom"));
+    render(<AdminAiSettingsPage />);
+    expect(await screen.findByText("Failed to load Agent usage")).toBeInTheDocument();
+    expect(screen.getByText("No AI generations yet")).toBeInTheDocument();
   });
 
   it("shows an error alert when loading fails", async () => {
