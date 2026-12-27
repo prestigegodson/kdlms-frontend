@@ -1,7 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { type AgentReply, continueTurn, startTurn } from "@/api/agent";
 import { ApiError } from "@/api/client";
-import { type AgentTool, sendMessage } from "@/features/agent/runAgent";
+import {
+  type AgentTool,
+  cancelCard,
+  type ChangeTool,
+  confirmCard,
+  type RunTool,
+  type SaveResult,
+  sendMessage,
+} from "@/features/agent/runAgent";
+import { ToolError } from "@/features/agent/toolArgs";
 import { useAgentStore } from "@/stores/agentStore";
 
 vi.mock("@/api/agent", () => ({ startTurn: vi.fn(), continueTurn: vi.fn() }));
@@ -22,7 +31,7 @@ function reply(text: string, calls: [name: string, args: string][] = []): AgentR
   };
 }
 
-const echo: AgentTool = {
+const echo: RunTool = {
   name: "echo",
   description: "Echo",
   parameters: { type: "object" },
@@ -170,5 +179,171 @@ describe("sendMessage", () => {
     start.mockResolvedValue(reply(" "));
     await sendMessage("Hi", []);
     expect(chat().turns[0].messages[1].text).toContain("couldn't answer");
+  });
+});
+
+describe("changes", () => {
+  let price: string;
+  const save = vi.fn<(text: string) => Promise<SaveResult>>();
+  const change: ChangeTool = {
+    name: "change",
+    description: "Change",
+    parameters: { type: "object" },
+    propose: async () => ({
+      title: "Change price",
+      rows: [{ label: "Price", before: price, after: "90" }],
+      notes: [],
+      confirmLabel: "Confirm",
+      save,
+    }),
+  };
+  const card = () => chat().turns[0].cards[0];
+  const results = (call = 0) =>
+    next.mock.calls[call][1].messages.filter((m) => m.role === "TOOL").map((m) => m.text);
+
+  /** Sends a message whose reply asks for these changes, and waits for the first card. */
+  async function open(calls = 1) {
+    const run = { done: Promise.resolve() };
+    start.mockResolvedValueOnce(
+      reply(
+        "",
+        Array.from({ length: calls }, (): [string, string] => ["change", "{}"]),
+      ),
+    );
+    run.done = sendMessage("Change it", [change]);
+    await vi.waitFor(() => expect(chat().status).toBe("confirming"));
+    return run;
+  }
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    chat().reset();
+    price = "100";
+    save.mockResolvedValue({ message: "Price set.", forModel: "fee_id: 1" });
+    next.mockResolvedValue(reply("Done"));
+  });
+
+  it("writes nothing until Confirm, and saves once however often it is tapped", async () => {
+    const run = await open();
+    expect(save).not.toHaveBeenCalled();
+    expect(next).not.toHaveBeenCalled();
+
+    void confirmCard();
+    void confirmCard();
+    await run.done;
+
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(card()).toMatchObject({ status: "saved", message: "Price set." });
+    expect(results()).toEqual(["Saved. Price set. fee_id: 1"]);
+    expect(chat().status).toBe("idle");
+  });
+
+  it("saves nothing on Cancel and tells the model", async () => {
+    const run = await open();
+    cancelCard();
+    await run.done;
+    expect(save).not.toHaveBeenCalled();
+    expect(card().status).toBe("declined");
+    expect(results()[0]).toContain("declined");
+  });
+
+  it("treats a new message as declined, and leaves a chat the backend accepts", async () => {
+    const run = await open(2);
+    start.mockResolvedValueOnce(reply("Hello"));
+    await sendMessage("Never mind", [change]);
+
+    expect(save).not.toHaveBeenCalled();
+    expect(card().status).toBe("declined");
+    const { messages } = start.mock.calls[1][0];
+    expect(messages.map((message) => message.role)).toEqual([
+      "USER",
+      "ASSISTANT",
+      "TOOL",
+      "TOOL",
+      "USER",
+    ]);
+    await confirmCard();
+    expect(save).not.toHaveBeenCalled();
+    void run;
+  });
+
+  it("shows a new card instead of saving when the record has changed", async () => {
+    const run = await open();
+    price = "120";
+    await confirmCard();
+    expect(save).not.toHaveBeenCalled();
+    expect(card()).toMatchObject({ status: "pending", rows: [{ before: "120" }] });
+    expect(card().message).toContain("changed since you asked");
+
+    await confirmCard();
+    await run.done;
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows one card at a time", async () => {
+    const run = await open(2);
+    expect(chat().turns[0].cards).toHaveLength(1);
+    await confirmCard();
+    await vi.waitFor(() => expect(chat().turns[0].cards).toHaveLength(2));
+    cancelCard();
+    await run.done;
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    [new ApiError(422, "Not allowed."), "failed", "Error: not saved. Not allowed."],
+    [new ToolError("No room."), "failed", "Error: not saved. No room."],
+    [new ApiError(502, "Bad gateway"), "unknown", "may or may not have been saved"],
+    [new TypeError("Failed to fetch"), "unknown", "may or may not have been saved"],
+  ])("tells a refusal from an unknown outcome: %s", async (error, status, told) => {
+    save.mockRejectedValue(error);
+    const run = await open();
+    await confirmCard();
+    await run.done;
+    expect(card().status).toBe(status);
+    expect(results()[0]).toContain(told);
+  });
+
+  it("keeps a saved change and doesn't offer the text again when the next reply fails", async () => {
+    next.mockReset();
+    next.mockRejectedValue(new ApiError(404, "Turn not found."));
+    const run = await open(1);
+    await confirmCard();
+    await run.done;
+
+    expect(chat()).toMatchObject({ status: "idle", draft: "", error: "Turn not found." });
+    expect(chat().turns[0].failed).toBe(false);
+    start.mockResolvedValueOnce(reply("Hi"));
+    await sendMessage("Next", [change]);
+    expect(JSON.stringify(start.mock.calls[1][0].messages)).toContain("Saved. Price set.");
+  });
+
+  it("keeps a temporary password out of the chat, and can't be cleared mid-save", async () => {
+    let finish: (value: SaveResult) => void = () => undefined;
+    save.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    const run = await open();
+    const confirming = confirmCard();
+    await vi.waitFor(() => expect(save).toHaveBeenCalled());
+    chat().newChat();
+    await sendMessage("Hurry", [change]);
+    expect(chat().turns).toHaveLength(1);
+
+    finish({ message: "Added.", credentials: { email: "a@b.c", temporaryPassword: "s3cret" } });
+    await confirming;
+    await run.done;
+    expect(card().credentials?.temporaryPassword).toBe("s3cret");
+    expect(JSON.stringify(next.mock.calls)).not.toContain("s3cret");
+  });
+
+  it("drops the result when the user signs out mid-save", async () => {
+    let finish: (value: SaveResult) => void = () => undefined;
+    save.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    await open();
+    const confirming = confirmCard();
+    await vi.waitFor(() => expect(save).toHaveBeenCalled());
+    chat().reset();
+    finish({ message: "Added.", credentials: { email: "a@b.c", temporaryPassword: "s3cret" } });
+    await confirming;
+    expect(chat()).toMatchObject({ status: "idle", turns: [], mode: "guide" });
   });
 });

@@ -1,4 +1,4 @@
-import type { AgentTool } from "@/features/agent/runAgent";
+import type { RunTool } from "@/features/agent/runAgent";
 import { type AgentGuide, type AgentScreen, unique } from "@/features/agent/guides";
 import type { TourDefinition } from "@/features/onboarding/types";
 
@@ -29,13 +29,13 @@ const TARGET_NOTES: Record<string, string> = {
  * The Agent's Guide tools. Every choice is a list built for this caller, and what the model picks is
  * checked against it, so the model can never supply a URL or reach a screen they can't open.
  */
-export function guideTools(input: GuideToolsInput): AgentTool[] {
+export function guideTools(input: GuideToolsInput): RunTool[] {
   const { screens, guides, tours, openPath, highlight, startTour } = input;
   const targets = unique(guides.flatMap((guide) => guide.targets));
   const screenName = (path: string | undefined) =>
     screens.find((screen) => screen.path === path)?.name;
 
-  const tools: AgentTool[] = [];
+  const tools: RunTool[] = [];
   if (guides.length > 0) {
     tools.push({
       name: "read_guide",

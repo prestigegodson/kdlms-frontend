@@ -161,7 +161,7 @@ describe("authStore", () => {
       controller,
       draft: "private",
       remaining: 3,
-      turns: [{ text: "private", messages: [], failed: false }],
+      turns: [{ text: "private", messages: [], cards: [], failed: false }],
     });
 
     await action();

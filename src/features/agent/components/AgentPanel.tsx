@@ -1,17 +1,34 @@
 import { Send, Square, X } from "lucide-react";
-import { type KeyboardEvent, useEffect, useRef } from "react";
+import { Fragment, type KeyboardEvent, useEffect, useRef } from "react";
 import type { Role } from "@/api/types";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { Spinner } from "@/components/ui/Spinner";
 import { Textarea } from "@/components/ui/Textarea";
+import { AgentCard } from "@/features/agent/components/AgentCard";
 import { sendMessage } from "@/features/agent/runAgent";
+import { useDoTools } from "@/features/agent/useDoTools";
 import { useGuideTools } from "@/features/agent/useGuideTools";
 import { BELOW_LG_QUERY, useMediaQuery } from "@/hooks/useMediaQuery";
 import type { NavItem } from "@/layouts/PortalShell";
-import { type AgentTurn, useAgentStore } from "@/stores/agentStore";
+import { type AgentMode, type AgentTurn, useAgentStore } from "@/stores/agentStore";
 
 const MAX_MESSAGE_LENGTH = 4_000;
+
+const MODES: { value: AgentMode; label: string }[] = [
+  { value: "guide", label: "Guide" },
+  { value: "do", label: "Do" },
+];
+
+/** Offered only when the user has the tool. The first three that apply show. */
+const DO_EXAMPLES = [
+  { tool: "adjust_student_fee", text: "Give a pupil 10% off tuition this term" },
+  { tool: "register_student", text: "Register a new pupil" },
+  { tool: "draft_invoice", text: "Preview a bill for a new child" },
+  { tool: "message_parents", text: "Write to my class about sports day" },
+  { tool: "my_classes", text: "Which classes do I teach?" },
+  { tool: "assign_subject_teacher", text: "Assign a teacher to a subject" },
+];
 
 /** Offered only when the page they're about is in the user's menu. The first three that apply show. */
 const EXAMPLES = [
@@ -36,14 +53,19 @@ interface AgentPanelProps {
  * agentStore, so closing the panel neither loses it nor stops a reply.
  */
 export function AgentPanel({ navItems, role }: AgentPanelProps) {
-  const { turns, status, error, draft, remaining, setOpen, setDraft, stop, newChat } =
+  const { turns, status, error, draft, remaining, setOpen, setDraft, setMode, stop, newChat } =
     useAgentStore();
-  const tools = useGuideTools(navItems, role);
+  const guideTools = useGuideTools(navItems, role);
+  const doTools = useDoTools(role);
+  const canDo = doTools.length > 0;
+  const doing = useAgentStore((state) => state.mode === "do") && canDo;
+  const tools = doing ? [...guideTools, ...doTools] : guideTools;
   const belowLg = useMediaQuery(BELOW_LG_QUERY);
   const panelRef = useRef<HTMLElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const running = status === "running";
+  const saving = status === "saving";
 
   useEffect(() => {
     const opener = document.activeElement;
@@ -80,7 +102,11 @@ export function AgentPanel({ navItems, role }: AgentPanelProps) {
   }
 
   const visible = new Set(navItems.map((item) => item.href));
-  const examples = EXAMPLES.filter((example) => visible.has(example.href)).slice(0, 3);
+  const examples = (
+    doing
+      ? DO_EXAMPLES.filter((example) => doTools.some((tool) => tool.name === example.tool))
+      : EXAMPLES.filter((example) => visible.has(example.href))
+  ).slice(0, 3);
 
   return (
     <section
@@ -94,7 +120,7 @@ export function AgentPanel({ navItems, role }: AgentPanelProps) {
       <header className="flex h-16 shrink-0 items-center gap-2 border-b border-slate-200 px-4">
         <h2 className="flex-1 font-display text-lg font-medium text-slate-900">KDLMS Agent</h2>
         {turns.length > 0 && (
-          <Button variant="ghost" size="sm" onClick={newChat}>
+          <Button variant="ghost" size="sm" onClick={newChat} disabled={saving}>
             New chat
           </Button>
         )}
@@ -108,12 +134,39 @@ export function AgentPanel({ navItems, role }: AgentPanelProps) {
         </button>
       </header>
 
+      {canDo && (
+        <div
+          role="group"
+          aria-label="Agent mode"
+          className="flex shrink-0 gap-1 border-b border-slate-200 px-4 py-2"
+        >
+          {MODES.map(({ value, label }) => {
+            const active = (value === "do") === doing;
+            return (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={active}
+                disabled={status !== "idle"}
+                onClick={() => setMode(value)}
+                className={`flex-1 rounded-control px-3 py-1.5 text-sm font-medium disabled:opacity-50 mobile:min-h-11 ${
+                  active ? "bg-brand-50 text-brand-800" : "text-slate-600 hover:bg-slate-100"
+                }`}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       <div className="flex-1 space-y-4 overflow-y-auto overscroll-contain p-4">
         {turns.length === 0 && (
           <div className="space-y-3">
             <p className="text-sm text-slate-600">
-              Ask how to do something in KDLMS. I can explain the steps and take you to the right
-              screen.
+              {doing
+                ? "Ask me to look something up or prepare a change. Nothing is saved until you confirm it."
+                : "Ask how to do something in KDLMS. I can explain the steps and take you to the right screen."}
             </p>
             {examples.map(({ text }) => (
               <button
@@ -164,7 +217,7 @@ export function AgentPanel({ navItems, role }: AgentPanelProps) {
               <Square className="h-4 w-4" aria-hidden="true" />
             </Button>
           ) : (
-            <Button type="submit" aria-label="Send" disabled={!draft.trim()}>
+            <Button type="submit" aria-label="Send" disabled={saving || !draft.trim()}>
               <Send className="h-4 w-4" aria-hidden="true" />
             </Button>
           )}
@@ -181,22 +234,31 @@ export function AgentPanel({ navItems, role }: AgentPanelProps) {
   );
 }
 
-/** Replies are shown as plain text: the model's output is never trusted as HTML. */
+/**
+ * Replies are shown as plain text: the model's output is never trusted as HTML. Each card sits where
+ * it came up in the chat.
+ */
 function Turn({ turn }: { turn: AgentTurn }) {
-  const replies = turn.messages.filter(
-    (message) => message.role === "ASSISTANT" && message.text.trim(),
-  );
+  const cardsAt = (position: number) =>
+    turn.cards
+      .filter((card) => card.position === position)
+      .map((card, index) => <AgentCard key={index} card={card} />);
   return (
     <div className="space-y-2 text-sm">
       <p className="ml-8 whitespace-pre-line break-words rounded-panel bg-brand-50 px-3 py-2 text-slate-900">
         <span className="sr-only">You: </span>
         {turn.text}
       </p>
-      {replies.map((message, index) => (
-        <p key={index} className="mr-4 whitespace-pre-line break-words text-slate-700">
-          <span className="sr-only">Agent: </span>
-          {message.text}
-        </p>
+      {turn.messages.map((message, index) => (
+        <Fragment key={index}>
+          {message.role === "ASSISTANT" && message.text.trim() && (
+            <p className="mr-4 whitespace-pre-line break-words text-slate-700">
+              <span className="sr-only">Agent: </span>
+              {message.text}
+            </p>
+          )}
+          {cardsAt(index + 1)}
+        </Fragment>
       ))}
       {turn.failed && <p className="text-xs text-slate-500">Not finished</p>}
     </div>

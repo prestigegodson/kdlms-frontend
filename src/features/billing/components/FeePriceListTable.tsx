@@ -34,7 +34,9 @@ function amountSummary(fee: FeePriceRow, currency: string | null): string {
  * "Every term" / "Term 2" / "Terms 1, 3" / "Admission term" - real term numbers rather than the
  * old blanket "Every session". Exported so `FeePricesModal` reads the same label for one fee.
  */
-export function applicabilityLabel(fee: FeePriceRow): string {
+export function applicabilityLabel(
+  fee: Pick<FeePriceRow, "applicability" | "termNumbers">,
+): string {
   if (fee.applicability !== "TERMLY") return "Admission term";
   if (!fee.termNumbers || fee.termNumbers.length === 3) return "Every term";
   if (fee.termNumbers.length === 1) return `Term ${fee.termNumbers[0]}`;
