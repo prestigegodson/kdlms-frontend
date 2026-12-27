@@ -307,6 +307,7 @@ export function BillsTab() {
                           {canEditStudentBills && (
                             <TableCell label="Edit bill">
                               <Button
+                                data-tour="billing-edit-bill"
                                 type="button"
                                 variant="secondary"
                                 size="sm"

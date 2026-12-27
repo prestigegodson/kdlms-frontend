@@ -3,12 +3,16 @@ import userEvent from "@testing-library/user-event";
 import { type ReactNode, useState } from "react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { CreatorPlanView } from "@/api/creatorPlan";
 import { PageHeader } from "@/components/ui/PageHeader";
 import type { NavItem } from "@/layouts/PortalShell";
 import { PortalShell } from "@/layouts/PortalShell";
+import { useAgentStore } from "@/stores/agentStore";
 import { resetAppBarStore } from "@/stores/appBarStore";
 import { resetAuthStore, useAuthStore } from "@/stores/authStore";
 import type { AuthenticatedUser } from "@/stores/authStore";
+import { resetCreatorPlanStore, useCreatorPlanStore } from "@/stores/creatorPlanStore";
+import { resetFeatureStore, useFeatureStore } from "@/stores/featureStore";
 import { resetInstallPromptStore, useInstallPromptStore } from "@/stores/installPromptStore";
 import { resetNavGroupsStore, useNavGroupsStore } from "@/stores/navGroupsStore";
 import { resetSchoolBrandingStore, useSchoolBrandingStore } from "@/stores/schoolBrandingStore";
@@ -476,5 +480,45 @@ describe("PortalShell drawer install entry", () => {
 
     expect(screen.queryByRole("dialog", { name: "School navigation" })).not.toBeInTheDocument();
     expect(event.prompt).toHaveBeenCalledOnce();
+  });
+});
+
+describe("PortalShell Agent", () => {
+  beforeEach(() => {
+    resetAuthStore();
+    resetFeatureStore();
+    resetCreatorPlanStore();
+    useAgentStore.getState().reset();
+  });
+  afterEach(() => useAgentStore.getState().reset());
+
+  function signIn(role: AuthenticatedUser["role"]) {
+    useAuthStore.setState({ user: { ...USER, role }, accessToken: "t", refreshToken: "r" });
+  }
+
+  it("hides the Agent, even one left open, from a school without it", () => {
+    signIn("SCHOOL_ADMIN");
+    useAgentStore.setState({ open: true });
+    renderShellAt("/school");
+    expect(screen.queryByRole("button", { name: "KDLMS Agent" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "KDLMS Agent" })).not.toBeInTheDocument();
+  });
+
+  it("hides it from a role that can't use it", () => {
+    signIn("INVENTORY_MANAGER");
+    useFeatureStore.setState({ aiAgent: true });
+    renderShellAt("/school");
+    expect(screen.queryByRole("button", { name: "KDLMS Agent" })).not.toBeInTheDocument();
+  });
+
+  it("opens beside the page for an entitled tutor, and closes again", async () => {
+    signIn("CREATOR");
+    useCreatorPlanStore.setState({ plan: { aiAgent: true } as CreatorPlanView });
+    renderShell({ pathname: "/tutor", items: [{ label: "Classes", href: "/tutor/classes" }] });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "KDLMS Agent" }));
+    expect(await screen.findByRole("dialog", { name: "KDLMS Agent" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Close Agent" }));
+    expect(screen.queryByRole("dialog", { name: "KDLMS Agent" })).not.toBeInTheDocument();
   });
 });

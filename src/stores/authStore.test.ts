@@ -5,6 +5,7 @@ import * as usersApi from "@/api/users";
 import * as wardsApi from "@/api/wards";
 import { initAuth, resetAuthStore, useAuthStore } from "@/stores/authStore";
 import { resetLevelStore, useLevelStore } from "@/stores/levelStore";
+import { useAgentStore } from "@/stores/agentStore";
 import { useStudentStore } from "@/stores/studentStore";
 
 vi.mock("@/api/auth");
@@ -138,6 +139,41 @@ describe("authStore", () => {
     expect(useAuthStore.getState().user).toBeNull();
     expect(useStudentStore.getState().me).toBeNull();
     expect(useStudentStore.getState().status).toBe("idle");
+  });
+
+  it.each([
+    ["logout", () => useAuthStore.getState().logout()],
+    ["starting impersonation", () => useAuthStore.getState().startImpersonation("school-1", "admin-1", "Ticket")],
+    ["stopping impersonation", () => useAuthStore.getState().stopImpersonation({ expired: true })],
+  ])("%s clears the Agent chat and cancels its running request", async (_, action) => {
+    vi.mocked(authApi.logout).mockResolvedValue(undefined);
+    vi.mocked(usersApi.impersonate).mockResolvedValue({
+      accessToken: "impersonation-access",
+      sessionId: "session-1",
+      expiresAt: "2026-01-01T01:00:00Z",
+      schoolName: "School A",
+      user: USER,
+    });
+    const controller = new AbortController();
+    useAgentStore.setState({
+      open: true,
+      status: "running",
+      controller,
+      draft: "private",
+      remaining: 3,
+      turns: [{ text: "private", messages: [], failed: false }],
+    });
+
+    await action();
+
+    expect(controller.signal.aborted).toBe(true);
+    expect(useAgentStore.getState()).toMatchObject({
+      open: false,
+      status: "idle",
+      draft: "",
+      remaining: null,
+      turns: [],
+    });
   });
 
   it("logout resets the level store, so another school's account never sees the previous school's levels", () => {

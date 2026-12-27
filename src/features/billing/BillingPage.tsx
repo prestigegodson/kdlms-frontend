@@ -1,7 +1,7 @@
-import { useState } from "react";
-import { can } from "@/auth/permissions";
+import { useSearchParams } from "react-router";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Tabs } from "@/components/ui/Tabs";
+import { billingTabs } from "@/features/billing/billingTabs";
 import { BillingHelpMenu } from "@/features/billing/components/BillingHelpModal";
 import { AdvanceBillsTab } from "@/features/billing/pages/AdvanceBillsTab";
 import { BillsTab } from "@/features/billing/pages/BillsTab";
@@ -26,8 +26,7 @@ import { usePendingFeePaymentsStore } from "@/stores/pendingFeePaymentsStore";
 // roster of its own. Transport (Phase 22) sits after Prices since it is itself a pricing screen,
 // just for the school-bus fee's own axis. Payments (Phase 45I) sits right after Bills - reviewing
 // what guardians paid against those bills is the other everyday half of the same job.
-type Tab =
-  "bills" | "payments" | "advance" | "prospective" | "fees" | "prices" | "transport" | "settings";
+// The list itself is in billingTabs.ts, shared with the AI Agent.
 
 /**
  * The school's fee catalogue and billing configuration - one page, tabbed,
@@ -38,19 +37,14 @@ type Tab =
  * Prices read-write (own branch), and Settings not at all. Bills itself is
  * available to anyone who can see this page at all - `can.viewBilling` is
  * already the page's own entry gate, so there is no narrower predicate for
- * this tab.
+ * this tab. `?tab=` opens a given tab; one the caller can't open falls back to Bills.
  */
 export function BillingPage() {
   const role = useAuthStore((state) => state.user?.role);
   const entitled = useFeatureStore((state) => state.billing);
-  const [tab, setTab] = useState<Tab>("bills");
-
-  const canManageAdvanceBills = can.manageAdvanceBills(role, entitled);
-  const canGenerateProspectiveBills = can.generateProspectiveBills(role, entitled);
-  const canManagePrices = can.manageFeePrices(role, entitled);
-  const canManageTransport = can.manageTransport(role, entitled);
-  const canManageSettings = can.manageBillingSettings(role, entitled);
-  const canManagePayments = can.manageFeePayments(role, entitled);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tabs = billingTabs(role, entitled);
+  const tab = tabs.find(({ value }) => value === searchParams.get("tab"))?.value ?? "bills";
   const pendingPayments = usePendingFeePaymentsStore((state) => state.count);
 
   return (
@@ -64,31 +58,20 @@ export function BillingPage() {
       <Tabs
         ariaLabel="Billing views"
         value={tab}
-        onChange={setTab}
-        items={[
-          { value: "bills", label: "Bills" },
-          ...(canManagePayments
-            ? [{ value: "payments" as const, label: "Payments", badge: pendingPayments }]
-            : []),
-          ...(canManageAdvanceBills ? [{ value: "advance" as const, label: "Advance bills" }] : []),
-          ...(canGenerateProspectiveBills
-            ? [{ value: "prospective" as const, label: "Prospective bill" }]
-            : []),
-          { value: "fees", label: "Fees" },
-          ...(canManagePrices ? [{ value: "prices" as const, label: "Prices" }] : []),
-          ...(canManageTransport ? [{ value: "transport" as const, label: "Transport" }] : []),
-          ...(canManageSettings ? [{ value: "settings" as const, label: "Settings" }] : []),
-        ]}
+        onChange={(next) => setSearchParams({ tab: next }, { replace: true })}
+        items={tabs.map((item) =>
+          item.value === "payments" ? { ...item, badge: pendingPayments } : item,
+        )}
       />
 
       {tab === "bills" && <BillsTab />}
-      {tab === "payments" && canManagePayments && <PaymentsTab />}
-      {tab === "advance" && canManageAdvanceBills && <AdvanceBillsTab />}
-      {tab === "prospective" && canGenerateProspectiveBills && <ProspectiveBillTab />}
+      {tab === "payments" && <PaymentsTab />}
+      {tab === "advance" && <AdvanceBillsTab />}
+      {tab === "prospective" && <ProspectiveBillTab />}
       {tab === "fees" && <FeesTab />}
-      {tab === "prices" && canManagePrices && <PricesTab />}
-      {tab === "transport" && canManageTransport && <TransportTab />}
-      {tab === "settings" && canManageSettings && <SettingsTab />}
+      {tab === "prices" && <PricesTab />}
+      {tab === "transport" && <TransportTab />}
+      {tab === "settings" && <SettingsTab />}
     </div>
   );
 }

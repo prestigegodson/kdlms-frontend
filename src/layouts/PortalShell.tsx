@@ -1,9 +1,11 @@
 import type { LucideIcon } from "lucide-react";
 import { ChevronDown, ChevronLeft, Download, X } from "lucide-react";
-import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { type KeyboardEvent, lazy, type ReactNode, Suspense, useEffect, useRef, useState } from "react";
 import { Link, Outlet, useLocation } from "react-router";
 import type { Role } from "@/api/types";
 import { Alert } from "@/components/ui/Alert";
+import { AgentButton } from "@/features/agent/components/AgentButton";
+import { useAgentAccess } from "@/features/agent/useAgentAccess";
 import { HelpButton } from "@/features/onboarding/components/HelpButton";
 import { TourRunner } from "@/features/onboarding/components/TourRunner";
 import { WelcomeModal } from "@/features/onboarding/components/WelcomeModal";
@@ -15,11 +17,17 @@ import { InstallInstructionsModal } from "@/layouts/InstallInstructionsModal";
 import { MobileTabBar } from "@/layouts/MobileTabBar";
 import { UpdateBanner } from "@/layouts/UpdateBanner";
 import { UserMenu } from "@/layouts/UserMenu";
+import { useAgentStore } from "@/stores/agentStore";
 import { useAppBarStore } from "@/stores/appBarStore";
 import { useAuthStore } from "@/stores/authStore";
 import { useNavGroupsStore } from "@/stores/navGroupsStore";
 import { useOnboardingStore } from "@/stores/onboardingStore";
 import { useSchoolBrandingStore } from "@/stores/schoolBrandingStore";
+
+// Only downloaded by someone who opens the Agent.
+const AgentPanel = lazy(() =>
+  import("@/features/agent/components/AgentPanel").then((module) => ({ default: module.AgentPanel })),
+);
 
 export interface NavItem {
   label: string;
@@ -212,6 +220,8 @@ export function PortalShell({
   const drawerRef = useRef<HTMLDivElement>(null);
   const moreRef = useRef<HTMLButtonElement>(null);
   const portal = portalForPath(location.pathname);
+  const canUseAgent = useAgentAccess();
+  const agentOpen = useAgentStore((state) => state.open) && canUseAgent;
   const fetchOnboarding = useOnboardingStore((state) => state.fetchIfNeeded);
   const setVisibleNavHrefs = useOnboardingStore((state) => state.setVisibleNavHrefs);
 
@@ -411,7 +421,8 @@ export function PortalShell({
   }
 
   return (
-    <div className="flex min-h-screen flex-col">
+    // The Agent panel sits beside the page from `lg` up, so make room rather than cover its buttons.
+    <div className={`flex min-h-screen flex-col ${agentOpen ? "lg:pr-96" : ""}`}>
       <ImpersonationBanner />
       <div className="flex flex-1">
         {/* Desktop rail - sticky + viewport-height so its own nav scrolls
@@ -508,6 +519,7 @@ export function PortalShell({
               )}
               {user ? (
                 <div className="flex items-center gap-1 sm:gap-2">
+                  {canUseAgent && <AgentButton />}
                   {portal && <HelpButton portal={portal} />}
                   <UserMenu user={user} />
                 </div>
@@ -554,6 +566,11 @@ export function PortalShell({
           rendered here rather than nested inside the (conditionally
           unmounted) drawer markup. */}
       <InstallInstructionsModal open={instructionsOpen} onClose={closeInstructions} platform={platform} />
+      {user && agentOpen && (
+        <Suspense fallback={null}>
+          <AgentPanel navItems={visibleNavItems} role={user.role} />
+        </Suspense>
+      )}
       {user && portal && (
         <>
           <WelcomeModal portal={portal} role={user.role} />

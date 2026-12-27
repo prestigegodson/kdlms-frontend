@@ -95,7 +95,10 @@ export function LevelTermPicker({
   useFilterChip("term", terms.find((term) => term.id === termId)?.name);
 
   return (
-    <div className="grid min-w-0 flex-1 gap-2 lg:grid-flow-col lg:auto-cols-fr lg:gap-4">
+    <div
+      data-tour="billing-filters"
+      className="grid min-w-0 flex-1 gap-2 lg:grid-flow-col lg:auto-cols-fr lg:gap-4"
+    >
       <FormField label="Class" htmlFor={`${idPrefix}-level`}>
         <Select id={`${idPrefix}-level`} value={levelId} onChange={(event) => onLevelChange(event.target.value)}>
           <option value="">{levelPlaceholder}</option>

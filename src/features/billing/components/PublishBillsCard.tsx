@@ -194,7 +194,12 @@ export function PublishBillsCard({ branchId, termId, currency = "NGN" }: Publish
 
           <div className="flex flex-wrap gap-2">
             {!publication?.published && (
-              <Button variant="accent" onClick={openPublishModal} loading={publishing}>
+              <Button
+                data-tour="billing-publish"
+                variant="accent"
+                onClick={openPublishModal}
+                loading={publishing}
+              >
                 Publish bills
               </Button>
             )}

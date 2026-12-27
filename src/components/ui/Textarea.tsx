@@ -1,6 +1,6 @@
-import type { TextareaHTMLAttributes } from "react";
+import type { ComponentPropsWithRef } from "react";
 
-export function Textarea({ className = "", ...props }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
+export function Textarea({ className = "", ...props }: ComponentPropsWithRef<"textarea">) {
   return (
     <textarea
       className={`block w-full rounded-control border border-slate-300 px-3 py-2 text-sm text-slate-900

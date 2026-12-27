@@ -113,7 +113,12 @@ export function PricesTab() {
 
       {sessionId && (
         <div className="flex justify-end">
-          <Button type="button" variant="secondary" onClick={() => setCopyOpen(true)}>
+          <Button
+            data-tour="billing-copy-prices"
+            type="button"
+            variant="secondary"
+            onClick={() => setCopyOpen(true)}
+          >
             Copy from another session
           </Button>
         </div>

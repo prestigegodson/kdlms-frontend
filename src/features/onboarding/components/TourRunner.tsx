@@ -13,6 +13,7 @@ import {
 import { findTour, shellTourFor, TOURS } from "@/features/onboarding/tours/registry";
 import type { Portal, TourDefinition } from "@/features/onboarding/types";
 import { BELOW_LG_QUERY, useMediaQuery } from "@/hooks/useMediaQuery";
+import { useAgentStore } from "@/stores/agentStore";
 import { useAuthStore } from "@/stores/authStore";
 import { useOnboardingStore } from "@/stores/onboardingStore";
 
@@ -54,6 +55,9 @@ export function TourRunner({ portal, role }: TourRunnerProps) {
   const stop = useOnboardingStore((state) => state.stop);
   const record = useOnboardingStore((state) => state.record);
 
+  // A guide popping up would cover the control the Agent just highlighted.
+  const agentBusy = useAgentStore((state) => state.open || state.status === "running");
+
   const tour = active ? findTour(active.key) : undefined;
   const steps = useMemo(() => (tour ? stepsFor(tour, role, belowLg) : []), [tour, role, belowLg]);
   const onTourPage = !!tour && (tour.kind === "shell" || tour.route === pathname);
@@ -94,7 +98,7 @@ export function TourRunner({ portal, role }: TourRunnerProps) {
   // Auto-start: resume the shell guide if it's part-way or updated (never when brand new - that's
   // WelcomeModal's job), else the current page's guide once the shell guide is resolved.
   useEffect(() => {
-    if (status !== "loaded" || active || impersonating || !autoStart) {
+    if (status !== "loaded" || active || impersonating || !autoStart || agentBusy) {
       return;
     }
     const context = { portal, role, visibleNavHrefs };
@@ -123,7 +127,7 @@ export function TourRunner({ portal, role }: TourRunnerProps) {
       });
     }, PAGE_TOUR_DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, [status, active, impersonating, autoStart, portal, role, visibleNavHrefs, progress, pathname, start]);
+  }, [status, active, impersonating, autoStart, agentBusy, portal, role, visibleNavHrefs, progress, pathname, start]);
 
   const joyrideSteps: Step[] = useMemo(
     () =>

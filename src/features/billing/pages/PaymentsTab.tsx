@@ -247,6 +247,7 @@ export function PaymentsTab() {
           <Download className="h-4 w-4" aria-hidden="true" /> Export CSV
         </Button>
         <Button
+          data-tour="billing-record-payment"
           onClick={() =>
             summaryMatchesTerm &&
             setRecordTarget({

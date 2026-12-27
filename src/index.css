@@ -122,6 +122,11 @@ h4 {
 .quiz-option-pop {
   animation: quiz-option-pop 220ms ease-out;
 }
+/* A control the AI Agent is pointing at - see features/agent/highlight.ts. */
+.agent-highlight {
+  outline: 3px solid var(--color-accent-500);
+  outline-offset: 4px;
+}
 .drawer-panel {
   animation: drawer-slide-in 240ms cubic-bezier(0.32, 0.72, 0, 1);
 }

@@ -103,7 +103,11 @@ export function FeesTab() {
     <div className="space-y-4">
       {canManage && (
         <div className="flex justify-end">
-          <Button variant="accent" onClick={() => setEditingFee("new")}>
+          <Button
+            data-tour="billing-add-fee"
+            variant="accent"
+            onClick={() => setEditingFee("new")}
+          >
             <Plus className="h-4 w-4" aria-hidden="true" />
             Add fee
           </Button>

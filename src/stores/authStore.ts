@@ -6,6 +6,7 @@ import type { Role } from "@/api/types";
 import * as usersApi from "@/api/users";
 import * as wardsApi from "@/api/wards";
 import { clearDrafts } from "@/features/virtualclass/whiteboard/boardDrafts";
+import { useAgentStore } from "@/stores/agentStore";
 import { useAcademicContextStore } from "@/stores/academicContextStore";
 import { useBranchStore } from "@/stores/branchStore";
 import { useClassMessagesUnreadStore } from "@/stores/classMessagesUnreadStore";
@@ -157,6 +158,7 @@ function resetSessionScopedStores(): void {
   useBranchStore.getState().reset();
   useLevelStore.getState().reset();
   useOnboardingStore.getState().reset();
+  useAgentStore.getState().reset();
 }
 
 export const useAuthStore = create<AuthState>()(

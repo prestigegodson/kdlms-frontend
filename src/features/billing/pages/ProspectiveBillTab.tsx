@@ -515,7 +515,13 @@ export function ProspectiveBillTab() {
                   </div>
 
                   <div className="flex flex-wrap justify-end gap-2 border-t border-slate-200 pt-3">
-                    <Button type="button" variant="secondary" onClick={handlePreview} loading={previewing}>
+                    <Button
+                      data-tour="billing-preview-quote"
+                      type="button"
+                      variant="secondary"
+                      onClick={handlePreview}
+                      loading={previewing}
+                    >
                       Preview
                     </Button>
                     <Button type="button" variant="secondary" onClick={handleDownload} loading={downloadingPdf}>

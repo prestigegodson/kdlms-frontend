@@ -154,7 +154,12 @@ export function TransportTab() {
       <Card>
         <div className="mb-4 flex items-center justify-between">
           <h2 className="font-display text-lg font-semibold text-slate-900">Routes</h2>
-          <Button type="button" variant="secondary" onClick={() => setEditingRoute("new")}>
+          <Button
+            data-tour="billing-add-route"
+            type="button"
+            variant="secondary"
+            onClick={() => setEditingRoute("new")}
+          >
             <Plus className="h-4 w-4" aria-hidden="true" />
             Add route
           </Button>
@@ -205,7 +210,12 @@ export function TransportTab() {
         <div className="mb-4 flex items-center justify-between">
           <h2 className="font-display text-lg font-semibold text-slate-900">Fares</h2>
           {sessionId && (
-            <Button type="button" variant="secondary" onClick={() => setCopyFaresOpen(true)}>
+            <Button
+              data-tour="billing-copy-fares"
+              type="button"
+              variant="secondary"
+              onClick={() => setCopyFaresOpen(true)}
+            >
               Copy from another session
             </Button>
           )}

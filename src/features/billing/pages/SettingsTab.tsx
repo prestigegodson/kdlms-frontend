@@ -111,7 +111,7 @@ export function SettingsTab() {
         </FormField>
 
         <div className="flex items-center gap-3">
-          <Button type="submit" variant="primary" disabled={submitting}>
+          <Button data-tour="billing-save-settings" type="submit" variant="primary" disabled={submitting}>
             {submitting ? "Saving…" : "Save settings"}
           </Button>
         </div>
