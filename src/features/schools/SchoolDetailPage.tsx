@@ -940,6 +940,7 @@ const GRANTABLE_FEATURES: GrantableFeatureOption[] = [
   { feature: "STAFF_ATTENDANCE", label: "Staff clock-in", packageFlag: "staffAttendance", audiences: ["SCHOOL"] },
   { feature: "STUDENT_INSIGHTS", label: "Student insights", packageFlag: "studentInsights", audiences: ["SCHOOL"] },
   { feature: "AI_REMARKS", label: "AI remarks", packageFlag: "aiRemarks", audiences: ["SCHOOL"] },
+  { feature: "AI_AGENT", label: "AI Agent", packageFlag: "aiAgent", audiences: ["SCHOOL", "CREATOR"] },
   { feature: "GUARDIAN_ACCESS", label: "Guardian access", packageFlag: "guardianAccess", audiences: ["CREATOR"] },
   {
     feature: "PLATFORM_VIDEO",
@@ -949,8 +950,15 @@ const GRANTABLE_FEATURES: GrantableFeatureOption[] = [
   },
 ];
 
-/** The grants that carry their own monthly limit - both draw on the one AI generations pool. */
-const AI_FEATURES: GrantableFeature[] = ["AI_LESSON_NOTES", "AI_REMARKS"];
+/**
+ * The grants that carry their own monthly limit. AI lesson notes and AI remarks draw on the one AI
+ * generations pool; the AI Agent has its own message allowance.
+ */
+const AI_FEATURES: GrantableFeature[] = ["AI_LESSON_NOTES", "AI_REMARKS", "AI_AGENT"];
+
+function limitLabel(feature: GrantableFeature): string {
+  return feature === "AI_AGENT" ? "Monthly messages" : "Monthly AI generations";
+}
 
 type FeatureGrantsLoadState =
   | { kind: "loading" }
@@ -1019,8 +1027,9 @@ export function FeatureGrantsCard({ schoolId, audience = "SCHOOL" }: { schoolId:
     if (AI_FEATURES.includes(feature)) {
       const limit = Number(aiLimits[feature] ?? "");
       if (!Number.isInteger(limit) || limit < 1) {
-        const label = feature === "AI_REMARKS" ? "AI remarks" : "AI lesson notes";
-        setActionError(`Enter the monthly AI generations (at least 1) before turning on ${label}.`);
+        const label = GRANTABLE_FEATURES.find((option) => option.feature === feature)?.label;
+        const unit = feature === "AI_AGENT" ? "monthly messages" : "monthly AI generations";
+        setActionError(`Enter the ${unit} (at least 1) before turning on ${label}.`);
         return;
       }
       void run(feature, () => saveFeatureGrant(schoolId, feature, limit));
@@ -1076,11 +1085,11 @@ export function FeatureGrantsCard({ schoolId, audience = "SCHOOL" }: { schoolId:
                   {AI_FEATURES.includes(option.feature) && !inPackage && (
                     <>
                       <label htmlFor={`${id}-limit`} className="text-xs text-slate-500">
-                        Monthly AI generations
+                        {limitLabel(option.feature)}
                       </label>
                       <Input
                         id={`${id}-limit`}
-                        aria-label={`Monthly AI generations for ${option.label}`}
+                        aria-label={`${limitLabel(option.feature)} for ${option.label}`}
                         type="number"
                         min={1}
                         className="w-24"
@@ -1097,7 +1106,7 @@ export function FeatureGrantsCard({ schoolId, audience = "SCHOOL" }: { schoolId:
                           onClick={() => {
                             const limit = Number(aiLimits[option.feature] ?? "");
                             if (!Number.isInteger(limit) || limit < 1) {
-                              setActionError("Monthly AI generations must be at least 1.");
+                              setActionError(`${limitLabel(option.feature)} must be at least 1.`);
                               return;
                             }
                             void run(option.feature, () => saveFeatureGrant(schoolId, option.feature, limit));

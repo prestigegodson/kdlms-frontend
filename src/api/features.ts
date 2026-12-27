@@ -32,6 +32,8 @@ export interface MyFeaturesView {
   studentInsights: boolean;
   /** V172 (insights Phase I5) - the caller's own school can AI-draft class-teacher remarks. */
   aiRemarks: boolean;
+  /** V188 - the caller's own school has the AI Agent. Tutors read it from `api/creatorPlan.ts` instead. */
+  aiAgent: boolean;
 }
 
 export function getMyFeatures(): Promise<MyFeaturesView> {

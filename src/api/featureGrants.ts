@@ -17,12 +17,14 @@ export type GrantableFeature =
   | "PLATFORM_VIDEO"
   | "STAFF_ATTENDANCE"
   | "STUDENT_INSIGHTS"
-  | "AI_REMARKS";
+  | "AI_REMARKS"
+  | "AI_AGENT";
 
 /**
  * Mirrors backend subscription.application.port.in.FeatureGrantView - one feature a system admin
  * turned on for a single tenant on top of its package. Only counts while the tenant has an
- * active subscription. `aiGenerationLimit` is set on AI_LESSON_NOTES and AI_REMARKS only.
+ * active subscription. `aiGenerationLimit` is set on AI_LESSON_NOTES, AI_REMARKS and
+ * AI_AGENT (monthly messages) only.
  */
 export interface FeatureGrantView {
   feature: GrantableFeature;
@@ -38,7 +40,7 @@ export function listFeatureGrants(schoolId: string): Promise<FeatureGrantView[]>
   return apiFetch<FeatureGrantView[]>(adminBase(schoolId));
 }
 
-/** Grants the feature, or updates an existing AI_LESSON_NOTES/AI_REMARKS grant's limit. */
+/** Grants the feature, or updates an existing AI grant's monthly limit. */
 export function saveFeatureGrant(
   schoolId: string,
   feature: GrantableFeature,

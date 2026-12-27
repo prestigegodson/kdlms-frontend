@@ -19,6 +19,7 @@ interface FeatureState {
   staffAttendance: boolean;
   studentInsights: boolean;
   aiRemarks: boolean;
+  aiAgent: boolean;
   status: FetchStatus;
   /** When the flags were last fetched successfully - null until the first success. */
   loadedAt: number | null;
@@ -48,6 +49,7 @@ const UNFETCHED_FLAGS = {
   staffAttendance: false,
   studentInsights: false,
   aiRemarks: false,
+  aiAgent: false,
 } as const;
 
 /**
@@ -92,6 +94,7 @@ export const useFeatureStore = create<FeatureState>((set, get) => {
         staffAttendance: features.staffAttendance ?? false,
         studentInsights: features.studentInsights ?? false,
         aiRemarks: features.aiRemarks ?? false,
+        aiAgent: features.aiAgent ?? false,
         status: "loaded",
         loadedAt: Date.now(),
       });

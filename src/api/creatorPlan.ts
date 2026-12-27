@@ -42,6 +42,8 @@ export interface CreatorPlanView {
    * entitlement, but read with the plan so the meeting pickers can hide it.
    */
   directVideo: boolean;
+  /** Whether the tutor has the AI Agent, from the plan or an individual grant. */
+  aiAgent: boolean;
 }
 
 export function getMyCreatorPlan(): Promise<CreatorPlanView> {

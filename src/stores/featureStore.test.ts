@@ -21,6 +21,7 @@ const FEATURES: MyFeaturesView = {
   staffAttendance: false,
   studentInsights: false,
   aiRemarks: false,
+  aiAgent: true,
 };
 
 const MAX_AGE = 5 * 60_000;
@@ -42,7 +43,7 @@ describe("featureStore", () => {
     await useFeatureStore.getState().fetchIfNeeded();
 
     expect(featuresApi.getMyFeatures).toHaveBeenCalledTimes(1);
-    expect(useFeatureStore.getState()).toMatchObject({ status: "loaded", communication: true, timetable: true });
+    expect(useFeatureStore.getState()).toMatchObject({ status: "loaded", communication: true, aiAgent: true });
   });
 
   it("leaves every flag off when the first fetch fails", async () => {
@@ -106,6 +107,6 @@ describe("featureStore", () => {
     resolve(FEATURES);
     await pending;
 
-    expect(useFeatureStore.getState()).toMatchObject({ status: "idle", communication: false });
+    expect(useFeatureStore.getState()).toMatchObject({ status: "idle", communication: false, aiAgent: false });
   });
 });

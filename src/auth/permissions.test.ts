@@ -831,6 +831,7 @@ describe("can - a STUDENT is denied every staff/guardian capability", () => {
     recomputeInsights: () => can.recomputeInsights("STUDENT", true),
     manageInsightSettings: () => can.manageInsightSettings("STUDENT", true),
     draftRemarksWithAi: () => can.draftRemarksWithAi("STUDENT", true),
+    useAgent: () => can.useAgent("STUDENT", true),
   };
 
   it.each(Object.entries(staffAndGuardianChecks))("%s is false for STUDENT", (_name, check) => {
@@ -1045,6 +1046,20 @@ describe("can.manageInsightSettings", () => {
     expect(can.manageInsightSettings("BRANCH_ADMIN", true)).toBe(false);
     expect(can.manageInsightSettings("TEACHER", true)).toBe(false);
   });
+});
+
+describe("can.useAgent", () => {
+  it.each(["SCHOOL_ADMIN", "BRANCH_ADMIN", "TEACHER", "CREATOR"] as const)("allows an entitled %s only", (role) => {
+    expect(can.useAgent(role, true)).toBe(true);
+    expect(can.useAgent(role, false)).toBe(false);
+  });
+
+  it.each(["SYSTEM_ADMIN", "INVENTORY_MANAGER", "GUARDIAN", "STUDENT", "LEARNER", undefined] as const)(
+    "refuses %s",
+    (role) => {
+      expect(can.useAgent(role, true)).toBe(false);
+    },
+  );
 });
 
 describe("can.draftRemarksWithAi", () => {

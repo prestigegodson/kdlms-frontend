@@ -133,9 +133,13 @@ export function PackageFormModal({ title, audience, initial, onClose, onSubmit, 
   const [staffAttendance, setStaffAttendance] = useState(initial?.staffAttendance ?? false);
   const [studentInsights, setStudentInsights] = useState(initial?.studentInsights ?? false);
   const [aiRemarks, setAiRemarks] = useState(initial?.aiRemarks ?? false);
+  const [aiAgent, setAiAgent] = useState(initial?.aiAgent ?? false);
+  const [aiAgentMessageLimit, setAiAgentMessageLimit] = useState(
+    initial?.aiAgentMessageLimit ? String(initial.aiAgentMessageLimit) : "",
+  );
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // Both AI add-ons draw on the one monthly generation pool.
+  // AI lesson notes and AI remarks draw on the one monthly generation pool.
   const hasAiFeature = aiLessonNotes || (!isCreator && aiRemarks);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -190,6 +194,8 @@ export function PackageFormModal({ title, audience, initial, onClose, onSubmit, 
         staffAttendance: !isCreator && staffAttendance,
         studentInsights: !isCreator && studentInsights,
         aiRemarks: !isCreator && aiRemarks,
+        aiAgent,
+        aiAgentMessageLimit: aiAgent ? Number(aiAgentMessageLimit) : 0,
       });
       onSaved();
     } catch (err) {
@@ -446,6 +452,31 @@ export function PackageFormModal({ title, audience, initial, onClose, onSubmit, 
             disabled={!hasAiFeature}
             value={hasAiFeature ? aiGenerationLimit : "0"}
             onChange={(event) => setAiGenerationLimit(event.target.value)}
+          />
+        </FormField>
+        <Flag
+          checked={aiAgent}
+          onChange={setAiAgent}
+          label="AI Agent"
+          help={
+            isCreator
+              ? "A chat assistant that shows the tutor how to use KDLMS and prepares tasks for them to confirm."
+              : "A chat assistant that shows admins and teachers how to use KDLMS and prepares tasks for them to confirm."
+          }
+        />
+        <FormField
+          label="AI Agent messages per month"
+          htmlFor="package-ai-agent-message-limit"
+          description="Separate from the AI generations above."
+        >
+          <Input
+            id="package-ai-agent-message-limit"
+            type="number"
+            min={aiAgent ? "1" : "0"}
+            required
+            disabled={!aiAgent}
+            value={aiAgent ? aiAgentMessageLimit : "0"}
+            onChange={(event) => setAiAgentMessageLimit(event.target.value)}
           />
         </FormField>
         {isCreator ? (

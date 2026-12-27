@@ -206,6 +206,7 @@ export function PackagesPage() {
                       {pkg.staffAttendance && <Badge variant="brand">Staff clock-in</Badge>}
                       {pkg.studentInsights && <Badge variant="brand">Student insights</Badge>}
                       {pkg.aiRemarks && <Badge variant="brand">AI remarks</Badge>}
+                      {pkg.aiAgent && <Badge variant="brand">AI Agent</Badge>}
                     </div>
                   </TableCell>
                   <TableCell label="Status">

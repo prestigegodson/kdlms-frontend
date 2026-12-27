@@ -107,6 +107,18 @@ describe("FeatureGrantsCard", () => {
     expect(featureGrantsApi.saveFeatureGrant).toHaveBeenCalledWith("school-1", "AI_REMARKS", 25);
   });
 
+  it.each(["SCHOOL", "CREATOR"] as const)("grants the AI Agent to a %s with its own message limit", async (audience) => {
+    render(<FeatureGrantsCard schoolId="school-1" audience={audience} />);
+
+    await userEvent.click(await screen.findByLabelText("AI Agent"));
+    expect(featureGrantsApi.saveFeatureGrant).not.toHaveBeenCalled();
+    expect(screen.getByText("Enter the monthly messages (at least 1) before turning on AI Agent.")).toBeInTheDocument();
+
+    await userEvent.type(screen.getByLabelText("Monthly messages for AI Agent"), "200");
+    await userEvent.click(screen.getByLabelText("AI Agent"));
+    expect(featureGrantsApi.saveFeatureGrant).toHaveBeenCalledWith("school-1", "AI_AGENT", 200);
+  });
+
   it("still lists features when the school has no subscription", async () => {
     vi.mocked(subscriptionsApi.getCurrentSubscription).mockRejectedValue(new ApiError(404, "Not found"));
     render(<FeatureGrantsCard schoolId="school-1" />);

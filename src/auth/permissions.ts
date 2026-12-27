@@ -724,6 +724,17 @@ export const can = {
   },
 
   /**
+   * Using the AI Agent. `entitled` is `aiAgent` from featureStore for a school's staff, or from the
+   * creator plan for a tutor. The monthly message allowance is enforced by the backend.
+   */
+  useAgent(role: Role | undefined, entitled: boolean): boolean {
+    return (
+      entitled &&
+      (role === "SCHOOL_ADMIN" || role === "BRANCH_ADMIN" || role === "TEACHER" || role === "CREATOR")
+    );
+  },
+
+  /**
    * A guardian's read of their own ward's approved lesson notes - a **separate** check from
    * `viewLessonNotes`, not GUARDIAN added to it, the same reasoning `viewWards` gives for not
    * reusing staff `viewResults`/`viewReports`: the guardian path

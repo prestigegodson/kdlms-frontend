@@ -91,6 +91,10 @@ export interface PackageView extends CreatorPlanLimitFields {
    * but both draw on the one aiGenerationLimit pool.
    */
   aiRemarks: boolean;
+  /** V188: the AI Agent, on either audience. */
+  aiAgent: boolean;
+  /** AI Agent messages allowed per calendar month - separate from aiGenerationLimit. 0 when aiAgent is off. */
+  aiAgentMessageLimit: number;
   status: PackageStatus;
 }
 
@@ -121,6 +125,8 @@ export interface SavePackageRequest extends CreatorPlanLimitFields {
   staffAttendance: boolean;
   studentInsights: boolean;
   aiRemarks: boolean;
+  aiAgent: boolean;
+  aiAgentMessageLimit: number;
 }
 
 const BASE = "/api/v1/admin/packages";

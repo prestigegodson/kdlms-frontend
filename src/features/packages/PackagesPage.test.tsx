@@ -52,6 +52,8 @@ const STARTER_PACKAGE: PackageView = {
   staffAttendance: false,
   studentInsights: false,
   aiRemarks: false,
+  aiAgent: false,
+  aiAgentMessageLimit: 0,
   status: "ACTIVE",
 };
 
@@ -204,6 +206,36 @@ describe("PackagesPage", () => {
     await user.click(screen.getByRole("button", { name: "Add tutor plan" }));
     const tutorDialog = await screen.findByRole("dialog");
     expect(within(tutorDialog).queryByLabelText("AI remarks")).not.toBeInTheDocument();
+  });
+
+  it("offers the AI Agent on both audiences, with its own message limit", async () => {
+    mockList([]);
+    vi.mocked(packagesApi.createPackage).mockResolvedValue(STARTER_PACKAGE);
+    const user = userEvent.setup();
+
+    render(<PackagesPage />);
+    await screen.findByText(/No packages yet/);
+
+    await user.click(screen.getByRole("button", { name: "Add package" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.type(within(dialog).getByLabelText("Name"), "Agent");
+    await user.type(within(dialog).getByLabelText("NGN"), "500");
+    await user.type(within(dialog).getByLabelText("Active student limit"), "50");
+    const limit = within(dialog).getByLabelText("AI Agent messages per month");
+    expect(limit).toBeDisabled();
+    await user.click(within(dialog).getByLabelText("AI Agent"));
+    await user.type(limit, "200");
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+
+    expect(packagesApi.createPackage).toHaveBeenCalledWith(
+      expect.objectContaining({ aiAgent: true, aiAgentMessageLimit: 200, aiGenerationLimit: 0 }),
+    );
+
+    await user.click(screen.getByRole("tab", { name: "Tutor" }));
+    await screen.findByText(/No tutor plans yet/);
+    await user.click(screen.getByRole("button", { name: "Add tutor plan" }));
+    const tutorDialog = await screen.findByRole("dialog");
+    expect(within(tutorDialog).getByLabelText("AI Agent")).toBeInTheDocument();
   });
 
   it("refuses to save a paid package with no price", async () => {

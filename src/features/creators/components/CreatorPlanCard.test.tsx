@@ -36,6 +36,7 @@ const FREE_PLAN: CreatorPlanView = {
   graceUntil: null,
   platformVideo: true,
   directVideo: true,
+  aiAgent: false,
 };
 
 function renderCard() {

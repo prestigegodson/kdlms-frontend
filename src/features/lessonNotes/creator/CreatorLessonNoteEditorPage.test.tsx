@@ -41,6 +41,7 @@ const PLAN = {
   graceUntil: null,
   platformVideo: true,
   directVideo: true,
+  aiAgent: false,
 } satisfies CreatorPlanView;
 
 const DRAFT: ClassLessonNoteView = {

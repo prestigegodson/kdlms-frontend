@@ -40,6 +40,7 @@ const PLAN = {
   graceUntil: null,
   platformVideo: true,
   directVideo: true,
+  aiAgent: false,
 } satisfies CreatorPlanView;
 
 function resource(overrides: Partial<LearningResourceSummaryView>): LearningResourceSummaryView {
