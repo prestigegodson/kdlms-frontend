@@ -41,7 +41,9 @@ export function QuizInterstitial({ data, starting, onStart }: QuizInterstitialPr
         <p className="mt-1 text-sm text-slate-500">
           {data.subjectName} · {data.className}
         </p>
-        {data.teacherName && <p className="mt-0.5 text-sm text-slate-500">Set by {data.teacherName}</p>}
+        {data.teacherName && (
+          <p className="mt-0.5 text-sm text-slate-500">Set by {data.teacherName}</p>
+        )}
 
         <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
           <div>
@@ -58,9 +60,7 @@ export function QuizInterstitial({ data, starting, onStart }: QuizInterstitialPr
           </div>
           <div>
             <dt className="text-slate-500">Time limit</dt>
-            <dd className="font-medium text-slate-900">
-              {timeLimitLabel(data)}
-            </dd>
+            <dd className="font-medium text-slate-900">{timeLimitLabel(data)}</dd>
           </div>
         </dl>
 
@@ -77,7 +77,13 @@ export function QuizInterstitial({ data, starting, onStart }: QuizInterstitialPr
           </Alert>
         )}
 
-        <Button className="mt-6 w-full" size="lg" onClick={onStart} loading={starting} disabled={!canStart}>
+        <Button
+          className="mt-6 w-full"
+          size="lg"
+          onClick={onStart}
+          loading={starting}
+          disabled={!canStart}
+        >
           {resuming ? "Resume quiz" : "Start quiz"}
         </Button>
       </Card>

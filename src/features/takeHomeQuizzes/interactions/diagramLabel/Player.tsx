@@ -30,14 +30,24 @@ const IN_LIST = "slot:";
  * target, so a tiny zone on a phone is still easy to hit, and that list is what the keyboard and
  * screen readers use. Without `reuseLabels` a placed label leaves the bank, and placing it again moves it.
  */
-export function DiagramLabelPlayer({ config, value, onChange, disabled, renderImage }: DiagramLabelPlayerProps) {
+export function DiagramLabelPlayer({
+  config,
+  value,
+  onChange,
+  disabled,
+  renderImage,
+}: DiagramLabelPlayerProps) {
   const labelById = new Map(config.labels.map((label) => [label.id, label]));
   const zoneIds = new Set(config.zones.map((zone) => zone.id));
   const placements = Object.fromEntries(
-    Object.entries(value?.placements ?? {}).filter(([zone, label]) => zoneIds.has(zone) && labelById.has(label)),
+    Object.entries(value?.placements ?? {}).filter(
+      ([zone, label]) => zoneIds.has(zone) && labelById.has(label),
+    ),
   );
   const placed = new Set(Object.values(placements));
-  const bank = config.reuseLabels ? config.labels : config.labels.filter((label) => !placed.has(label.id));
+  const bank = config.reuseLabels
+    ? config.labels
+    : config.labels.filter((label) => !placed.has(label.id));
 
   const describe = useCallback(
     (id: string) => {
@@ -108,7 +118,11 @@ export function DiagramLabelPlayer({ config, value, onChange, disabled, renderIm
                 {bank.map((label) => (
                   <li key={label.id}>
                     <Draggable id={label.id}>
-                      <RichContent html={label.html} renderImage={renderImage} className="break-words" />
+                      <RichContent
+                        html={label.html}
+                        renderImage={renderImage}
+                        className="break-words"
+                      />
                     </Draggable>
                   </li>
                 ))}
@@ -122,7 +136,11 @@ export function DiagramLabelPlayer({ config, value, onChange, disabled, renderIm
               const number = index + 1;
               return (
                 <li key={zone.id}>
-                  <Droppable id={`${IN_LIST}${zone.id}`} label={`Zone ${number}`} className="flex items-center gap-2">
+                  <Droppable
+                    id={`${IN_LIST}${zone.id}`}
+                    label={`Zone ${number}`}
+                    className="flex items-center gap-2"
+                  >
                     <span className="flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-slate-900 px-1 text-xs font-semibold text-white ring-1 ring-inset ring-slate-900">
                       {number}
                     </span>
@@ -135,10 +153,18 @@ export function DiagramLabelPlayer({ config, value, onChange, disabled, renderIm
                         onKeyDown={(event) => event.stopPropagation()}
                       >
                         {config.reuseLabels ? (
-                          <RichContent html={label.html} renderImage={renderImage} className="min-w-0 flex-1 break-words" />
+                          <RichContent
+                            html={label.html}
+                            renderImage={renderImage}
+                            className="min-w-0 flex-1 break-words"
+                          />
                         ) : (
                           <Draggable id={label.id} className="min-w-0 flex-1">
-                            <RichContent html={label.html} renderImage={renderImage} className="break-words" />
+                            <RichContent
+                              html={label.html}
+                              renderImage={renderImage}
+                              className="break-words"
+                            />
                           </Draggable>
                         )}
                         {!disabled && (
@@ -175,7 +201,17 @@ const CHIP_BELOW_UNDER_Y = 0.08;
  * The region itself is only outlined, never filled, and its number and placed label sit in a chip
  * just outside it, so the part of the picture being labelled stays fully visible.
  */
-function ZoneOnImage({ id, shape, number, text }: { id: string; shape: RectShape; number: number; text: string | null }) {
+function ZoneOnImage({
+  id,
+  shape,
+  number,
+  text,
+}: {
+  id: string;
+  shape: RectShape;
+  number: number;
+  text: string | null;
+}) {
   const { tap, disabled } = useDragLayer();
   const { setNodeRef, isOver } = useDroppable({ id, disabled });
   const awaiting = tap.selected !== null;
@@ -194,7 +230,12 @@ function ZoneOnImage({ id, shape, number, text }: { id: string; shape: RectShape
             ? "border-dashed border-brand-500 bg-transparent"
             : "border-dashed border-slate-800 bg-transparent"
       }`}
-      style={{ left: percent(shape.x), top: percent(shape.y), width: percent(shape.w), height: percent(shape.h) }}
+      style={{
+        left: percent(shape.x),
+        top: percent(shape.y),
+        width: percent(shape.w),
+        height: percent(shape.h),
+      }}
     >
       <span
         className={`pointer-events-none absolute left-0 flex max-w-[10rem] items-center gap-1 whitespace-nowrap rounded-full bg-white p-0.5 text-xs shadow ${text ? "pr-1.5" : ""} ${

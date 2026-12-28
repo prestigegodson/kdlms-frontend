@@ -168,7 +168,9 @@ describe("BroadsheetTable", () => {
     const specialNeedsRow = screen.getByText("Chidi Okafor").closest("tr") as HTMLElement;
     expect(within(specialNeedsRow).getByText("SN")).toBeInTheDocument();
     expect(within(specialNeedsRow).getAllByRole("cell").at(-1)).toHaveTextContent("—");
-    expect(within(screen.getByText("Ada Obi").closest("tr") as HTMLElement).queryByText("SN")).not.toBeInTheDocument();
+    expect(
+      within(screen.getByText("Ada Obi").closest("tr") as HTMLElement).queryByText("SN"),
+    ).not.toBeInTheDocument();
     expect(screen.getByText(/SN = special needs/)).toBeInTheDocument();
   });
 

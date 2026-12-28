@@ -1,7 +1,11 @@
 import type { BroadsheetView } from "@/api/assessments";
 import type { ResultScope } from "@/api/types";
 import { broadsheetLayout } from "@/features/assessments/broadsheet";
-import { classAverageCellText, scoreCellText, scoreHeader } from "@/features/assessments/finalScore";
+import {
+  classAverageCellText,
+  scoreCellText,
+  scoreHeader,
+} from "@/features/assessments/finalScore";
 import { Badge } from "@/components/ui/Badge";
 
 interface BroadsheetTableProps {
@@ -22,11 +26,16 @@ interface BroadsheetTableProps {
  * scroll wrapper and sticky column are flattened by index.css's print rules.
  */
 export function BroadsheetTable({ broadsheet, scope = "TERM" }: BroadsheetTableProps) {
-  const { isNumeric, showsAggregates, showClassAverage, rows, scoreMaxFor } = broadsheetLayout(broadsheet, scope);
+  const { isNumeric, showsAggregates, showClassAverage, rows, scoreMaxFor } = broadsheetLayout(
+    broadsheet,
+    scope,
+  );
 
   return (
     <div className="space-y-2">
-      <p className="text-xs text-slate-500 lg:hidden print:hidden">Scroll sideways to see every subject &rarr;</p>
+      <p className="text-xs text-slate-500 lg:hidden print:hidden">
+        Scroll sideways to see every subject &rarr;
+      </p>
       <div className="overflow-x-auto overscroll-x-contain rounded-card border border-slate-200">
         <table className="min-w-full border-collapse text-sm">
           <thead className="border-b border-slate-200 bg-slate-50">
@@ -75,26 +84,40 @@ export function BroadsheetTable({ broadsheet, scope = "TERM" }: BroadsheetTableP
           </thead>
           <tbody className="divide-y divide-slate-100 bg-white">
             {rows.map((row) => {
-              const resultBySubject = new Map(row.subjectResults.map((result) => [result.subjectId, result]));
+              const resultBySubject = new Map(
+                row.subjectResults.map((result) => [result.subjectId, result]),
+              );
               return (
                 <tr key={row.enrollmentId} className="hover:bg-slate-50">
                   <td className="sticky left-0 z-10 bg-white px-4 py-3 font-medium text-slate-900 sticky-edge">
                     {row.studentName}
                     {row.specialNeeds && (
-                      <abbr title="Special needs - only scored subjects shown, not ranked" className="no-underline">
+                      <abbr
+                        title="Special needs - only scored subjects shown, not ranked"
+                        className="no-underline"
+                      >
                         <Badge variant="info" className="ml-2">
                           SN
                         </Badge>
                       </abbr>
                     )}
-                    <span className="block text-xs font-normal text-slate-500">{row.admissionNumber}</span>
+                    <span className="block text-xs font-normal text-slate-500">
+                      {row.admissionNumber}
+                    </span>
                   </td>
                   {broadsheet.subjects.map((subject) => {
                     const result = resultBySubject.get(subject.subjectId);
                     return (
-                      <td key={subject.subjectId} className="whitespace-nowrap px-3 py-3 text-center tabular-nums text-slate-700">
-                        {isNumeric ? scoreCellText(result, scoreMaxFor(subject.subjectId)) : (result?.ratingLabel ?? "—")}
-                        {isNumeric && result?.grade && <span className="ml-1 text-xs text-slate-500">({result.grade})</span>}
+                      <td
+                        key={subject.subjectId}
+                        className="whitespace-nowrap px-3 py-3 text-center tabular-nums text-slate-700"
+                      >
+                        {isNumeric
+                          ? scoreCellText(result, scoreMaxFor(subject.subjectId))
+                          : (result?.ratingLabel ?? "—")}
+                        {isNumeric && result?.grade && (
+                          <span className="ml-1 text-xs text-slate-500">({result.grade})</span>
+                        )}
                       </td>
                     );
                   })}
@@ -129,7 +152,11 @@ export function BroadsheetTable({ broadsheet, scope = "TERM" }: BroadsheetTableP
                     key={subject.subjectId}
                     className="whitespace-nowrap px-3 py-3 text-center tabular-nums font-medium text-slate-700"
                   >
-                    {classAverageCellText(subject.classAverage, scoreMaxFor(subject.subjectId), scoreMaxFor(subject.subjectId))}
+                    {classAverageCellText(
+                      subject.classAverage,
+                      scoreMaxFor(subject.subjectId),
+                      scoreMaxFor(subject.subjectId),
+                    )}
                   </td>
                 ))}
                 {showsAggregates && <td colSpan={3} />}
@@ -140,8 +167,8 @@ export function BroadsheetTable({ broadsheet, scope = "TERM" }: BroadsheetTableP
       </div>
       {rows.some((row) => row.specialNeeds) && (
         <p className="text-xs text-slate-500">
-          SN = special needs: only the subjects they were scored in are shown, they are not ranked, and their
-          scores are left out of the class average.
+          SN = special needs: only the subjects they were scored in are shown, they are not ranked,
+          and their scores are left out of the class average.
         </p>
       )}
     </div>

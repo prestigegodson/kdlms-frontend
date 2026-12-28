@@ -70,7 +70,9 @@ function DevicesSection({ branchId }: { branchId?: string }) {
     let cancelled = false;
     listDevices(branchId)
       .then((list) => !cancelled && setDevices(list))
-      .catch((err: unknown) => !cancelled && setError(getErrorMessage(err, "Failed to load terminals")));
+      .catch(
+        (err: unknown) => !cancelled && setError(getErrorMessage(err, "Failed to load terminals")),
+      );
     return () => {
       cancelled = true;
     };
@@ -85,7 +87,9 @@ function DevicesSection({ branchId }: { branchId?: string }) {
     try {
       if (action === "sync") {
         const { queued } = await syncDevice(device.id);
-        setNotice(`${queued} staff queued for ${device.name}. The terminal picks them up within a minute.`);
+        setNotice(
+          `${queued} staff queued for ${device.name}. The terminal picks them up within a minute.`,
+        );
       } else {
         await updateDevice(device.id, {
           name: device.name,
@@ -107,7 +111,8 @@ function DevicesSection({ branchId }: { branchId?: string }) {
         <div>
           <h2 className="text-lg font-semibold text-slate-900">Fingerprint terminals</h2>
           <p className="text-sm text-slate-500">
-            ZKTeco-compatible terminals with ADMS (&ldquo;cloud server&rdquo;) push. Fingerprints stay on the terminal.
+            ZKTeco-compatible terminals with ADMS (&ldquo;cloud server&rdquo;) push. Fingerprints
+            stay on the terminal.
           </p>
         </div>
         <Button onClick={() => setAdding(true)}>Add terminal</Button>
@@ -160,7 +165,12 @@ function DevicesSection({ branchId }: { branchId?: string }) {
                 <Button size="sm" variant="ghost" onClick={() => setShowingCommands(device)}>
                   Activity
                 </Button>
-                <Button size="sm" variant="ghost" onClick={() => act(device, "toggle")} disabled={busy === device.id}>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => act(device, "toggle")}
+                  disabled={busy === device.id}
+                >
                   {device.status === "ACTIVE" ? "Turn off" : "Turn on"}
                 </Button>
               </div>
@@ -178,7 +188,9 @@ function DevicesSection({ branchId }: { branchId?: string }) {
           }}
         />
       )}
-      {showingCommands && <CommandsModal device={showingCommands} onClose={() => setShowingCommands(null)} />}
+      {showingCommands && (
+        <CommandsModal device={showingCommands} onClose={() => setShowingCommands(null)} />
+      )}
     </section>
   );
 }
@@ -232,14 +244,32 @@ function AddDeviceModal({
           htmlFor="device-serial"
           description="On the terminal: Menu → System Info → Device Info (often labelled SN)."
         >
-          <Input id="device-serial" required maxLength={64} value={serialNumber} onChange={(e) => setSerialNumber(e.target.value)} />
+          <Input
+            id="device-serial"
+            required
+            maxLength={64}
+            value={serialNumber}
+            onChange={(e) => setSerialNumber(e.target.value)}
+          />
         </FormField>
         <FormField label="Name" htmlFor="device-name">
-          <Input id="device-name" required maxLength={100} placeholder="Main gate" value={name} onChange={(e) => setName(e.target.value)} />
+          <Input
+            id="device-name"
+            required
+            maxLength={100}
+            placeholder="Main gate"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
         </FormField>
         {selectsBranch && (
           <FormField label="Branch" htmlFor="device-branch">
-            <Select id="device-branch" required value={branchId} onChange={(e) => setBranchId(e.target.value)}>
+            <Select
+              id="device-branch"
+              required
+              value={branchId}
+              onChange={(e) => setBranchId(e.target.value)}
+            >
               <option value="" disabled>
                 Choose a branch
               </option>
@@ -256,18 +286,24 @@ function AddDeviceModal({
           htmlFor="device-cidr"
           description="Only accept this terminal from your school's internet address, e.g. 102.89.10.0/24."
         >
-          <Input id="device-cidr" maxLength={64} value={allowedCidr} onChange={(e) => setAllowedCidr(e.target.value)} />
+          <Input
+            id="device-cidr"
+            maxLength={64}
+            value={allowedCidr}
+            onChange={(e) => setAllowedCidr(e.target.value)}
+          />
         </FormField>
         <Alert variant="info" title="Then, on the terminal">
           <ol className="list-decimal space-y-1 pl-5">
+            <li>Open Menu → Comm. → Cloud Server Setting (ADMS).</li>
             <li>
-              Open Menu → Comm. → Cloud Server Setting (ADMS).
+              Set Server Address to <strong>{server}</strong> and Server Port to <strong>80</strong>{" "}
+              (or 443 with HTTPS on).
             </li>
             <li>
-              Set Server Address to <strong>{server}</strong> and Server Port to <strong>80</strong> (or 443 with
-              HTTPS on).
+              Save and restart. It shows as Online here within a minute and receives your staff
+              list.
             </li>
-            <li>Save and restart. It shows as Online here within a minute and receives your staff list.</li>
           </ol>
         </Alert>
         <div className="flex justify-end gap-2">
@@ -318,7 +354,9 @@ function CommandsModal({ device, onClose }: { device: DeviceView; onClose: () =>
     <Modal open onClose={onClose} title={`${device.name} - recent activity`} size="lg">
       {error && <Alert variant="error">{error}</Alert>}
       {commands === null && !error && <Skeleton className="h-24 w-full" />}
-      {commands?.length === 0 && <p className="text-sm text-slate-500">Nothing sent to this terminal yet.</p>}
+      {commands?.length === 0 && (
+        <p className="text-sm text-slate-500">Nothing sent to this terminal yet.</p>
+      )}
       {commands && commands.length > 0 && (
         <ul className="divide-y divide-slate-100">
           {commands.map((command) => (
@@ -326,7 +364,9 @@ function CommandsModal({ device, onClose }: { device: DeviceView; onClose: () =>
               <span className="text-slate-700">{describeCommand(command.command)}</span>
               <span className="flex shrink-0 items-center gap-2 text-slate-400">
                 {formatSeen(command.completedAt ?? command.createdAt)}
-                <Badge variant={COMMAND_STATUS_VARIANT[command.status]}>{command.status.toLowerCase()}</Badge>
+                <Badge variant={COMMAND_STATUS_VARIANT[command.status]}>
+                  {command.status.toLowerCase()}
+                </Badge>
               </span>
             </li>
           ))}
@@ -355,7 +395,9 @@ function StationsSection({ branchId }: { branchId?: string }) {
     let cancelled = false;
     listStations(branchId)
       .then((list) => !cancelled && setStations(list))
-      .catch((err: unknown) => !cancelled && setError(getErrorMessage(err, "Failed to load gates")));
+      .catch(
+        (err: unknown) => !cancelled && setError(getErrorMessage(err, "Failed to load gates")),
+      );
     return () => {
       cancelled = true;
     };
@@ -395,18 +437,30 @@ function StationsSection({ branchId }: { branchId?: string }) {
       <div>
         <h2 className="text-lg font-semibold text-slate-900">Gate screens (phone clock-in)</h2>
         <p className="text-sm text-slate-500">
-          A tablet, TV or PC at the entrance shows a QR code that changes every few seconds. Staff scan it and
-          confirm with the fingerprint or face unlock on their own phone.
+          A tablet, TV or PC at the entrance shows a QR code that changes every few seconds. Staff
+          scan it and confirm with the fingerprint or face unlock on their own phone.
         </p>
       </div>
       {error && <Alert variant="error">{error}</Alert>}
       <form onSubmit={handleCreate} className="flex flex-wrap items-end gap-3">
         <FormField label="New gate name" htmlFor="station-name" className="w-full sm:w-64">
-          <Input id="station-name" required maxLength={100} placeholder="Staff entrance" value={name} onChange={(e) => setName(e.target.value)} />
+          <Input
+            id="station-name"
+            required
+            maxLength={100}
+            placeholder="Staff entrance"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
         </FormField>
         {selectsBranch && (
           <FormField label="Branch" htmlFor="station-branch" className="w-full sm:w-48">
-            <Select id="station-branch" required value={newBranchId} onChange={(e) => setNewBranchId(e.target.value)}>
+            <Select
+              id="station-branch"
+              required
+              value={newBranchId}
+              onChange={(e) => setNewBranchId(e.target.value)}
+            >
               <option value="" disabled>
                 Choose a branch
               </option>
@@ -424,7 +478,11 @@ function StationsSection({ branchId }: { branchId?: string }) {
       </form>
       {stations === null && !error && <Skeleton className="h-20 w-full" />}
       {stations?.length === 0 && (
-        <EmptyState icon={MonitorSmartphone} title="No gate screens yet" description="Add one, then open it on the device at your entrance." />
+        <EmptyState
+          icon={MonitorSmartphone}
+          title="No gate screens yet"
+          description="Add one, then open it on the device at your entrance."
+        />
       )}
       {stations && stations.length > 0 && (
         <div className="grid gap-3 md:grid-cols-2">
@@ -456,11 +514,16 @@ function StationsSection({ branchId }: { branchId?: string }) {
         </div>
       )}
       {pairing && (
-        <Modal open onClose={() => setPairing(null)} title={`Open “${pairing.station.name}”`} size="md">
+        <Modal
+          open
+          onClose={() => setPairing(null)}
+          title={`Open “${pairing.station.name}”`}
+          size="md"
+        >
           <div className="space-y-4">
             <p className="text-sm text-slate-600">
-              On the screen at your entrance, scan this code or open the link below. Any screen previously showing
-              this gate stops working.
+              On the screen at your entrance, scan this code or open the link below. Any screen
+              previously showing this gate stops working.
             </p>
             <div className="flex justify-center">
               {/* A scanner needs the white margin, in dark mode too. */}
@@ -468,8 +531,15 @@ function StationsSection({ branchId }: { branchId?: string }) {
                 <QrCode value={pairing.link} size={220} label="Gate pairing link" />
               </div>
             </div>
-            <Input readOnly value={pairing.link} onFocus={(e) => e.target.select()} aria-label="Gate pairing link" />
-            <Alert variant="warning">Treat this link like a key - anyone with it can show your gate code.</Alert>
+            <Input
+              readOnly
+              value={pairing.link}
+              onFocus={(e) => e.target.select()}
+              aria-label="Gate pairing link"
+            />
+            <Alert variant="warning">
+              Treat this link like a key - anyone with it can show your gate code.
+            </Alert>
             <div className="flex flex-wrap justify-end gap-2">
               <Button
                 variant="secondary"
@@ -477,7 +547,9 @@ function StationsSection({ branchId }: { branchId?: string }) {
               >
                 Copy link
               </Button>
-              <Button onClick={() => window.open(pairing.link, "_blank", "noopener")}>Open on this device</Button>
+              <Button onClick={() => window.open(pairing.link, "_blank", "noopener")}>
+                Open on this device
+              </Button>
             </div>
           </div>
         </Modal>
@@ -485,7 +557,11 @@ function StationsSection({ branchId }: { branchId?: string }) {
       {removing && (
         <ConfirmDialog
           title="Remove this gate?"
-          message={<>The screen showing <strong>{removing.name}</strong> stops working at once.</>}
+          message={
+            <>
+              The screen showing <strong>{removing.name}</strong> stops working at once.
+            </>
+          }
           confirmLabel="Remove"
           variant="danger"
           onConfirm={async () => {

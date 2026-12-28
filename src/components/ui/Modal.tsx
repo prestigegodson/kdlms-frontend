@@ -54,7 +54,14 @@ const FOCUSABLE_SELECTOR =
  * call-site churn" split `.responsive-table` already uses - none of this
  * component's ~28 call sites need to change.
  */
-export function Modal({ open, onClose, title, size = "lg", fullScreenOnMobile = false, children }: ModalProps) {
+export function Modal({
+  open,
+  onClose,
+  title,
+  size = "lg",
+  fullScreenOnMobile = false,
+  children,
+}: ModalProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const triggerRef = useRef<Element | null>(null);
@@ -106,7 +113,11 @@ export function Modal({ open, onClose, title, size = "lg", fullScreenOnMobile = 
 
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 mobile:items-end mobile:justify-center mobile:p-0">
-      <div className="overlay-fade fixed inset-0 bg-slate-900/50" onClick={onClose} aria-hidden="true" />
+      <div
+        className="overlay-fade fixed inset-0 bg-slate-900/50"
+        onClick={onClose}
+        aria-hidden="true"
+      />
       <div
         ref={dialogRef}
         role="dialog"

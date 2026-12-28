@@ -1,6 +1,14 @@
 import type { LucideIcon } from "lucide-react";
 import { ChevronDown, ChevronLeft, Download, X } from "lucide-react";
-import { type KeyboardEvent, lazy, type ReactNode, Suspense, useEffect, useRef, useState } from "react";
+import {
+  type KeyboardEvent,
+  lazy,
+  type ReactNode,
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { Link, Outlet, useLocation } from "react-router";
 import type { Role } from "@/api/types";
 import { Alert } from "@/components/ui/Alert";
@@ -26,7 +34,9 @@ import { useSchoolBrandingStore } from "@/stores/schoolBrandingStore";
 
 // Only downloaded by someone who opens the Agent.
 const AgentPanel = lazy(() =>
-  import("@/features/agent/components/AgentPanel").then((module) => ({ default: module.AgentPanel })),
+  import("@/features/agent/components/AgentPanel").then((module) => ({
+    default: module.AgentPanel,
+  })),
 );
 
 export interface NavItem {
@@ -119,7 +129,9 @@ function BrandMark({ compact }: { compact?: boolean }) {
 
   if (!logoDataUri) {
     return (
-      <span className={`font-display font-medium text-brand-800 ${compact ? "text-base" : "text-lg"}`}>
+      <span
+        className={`font-display font-medium text-brand-800 ${compact ? "text-base" : "text-lg"}`}
+      >
         KDLMS
       </span>
     );
@@ -227,7 +239,8 @@ export function PortalShell({
 
   const visibleNavItems = navItems.filter(
     (item) =>
-      (!item.roles || (user && item.roles.includes(user.role))) && (!item.visible || item.visible()),
+      (!item.roles || (user && item.roles.includes(user.role))) &&
+      (!item.visible || item.visible()),
   );
 
   // Onboarding guides (features/onboarding) are offered only for pages whose nav item is visible
@@ -273,7 +286,8 @@ export function PortalShell({
       return item.href.split("/").length > 2 && pathname.startsWith(`${item.href}/`);
     })
     .reduce<string | null>(
-      (longest, item) => (longest === null || item.href.length > longest.length ? item.href : longest),
+      (longest, item) =>
+        longest === null || item.href.length > longest.length ? item.href : longest,
       null,
     );
 
@@ -399,7 +413,9 @@ export function PortalShell({
                               : "text-slate-700 hover:bg-slate-100"
                           }`}
                         >
-                          {item.icon && <item.icon className="h-4 w-4 shrink-0" aria-hidden="true" />}
+                          {item.icon && (
+                            <item.icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                          )}
                           <span className="flex-1">{item.label}</span>
                           {!!badgeCount && (
                             <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-500 px-1.5 text-xs font-medium text-white">
@@ -433,7 +449,8 @@ export function PortalShell({
             above stretched the aside to page height, not viewport height). */}
         <aside
           data-tour="sidebar"
-          className="hidden lg:sticky lg:top-0 lg:flex lg:h-dvh lg:w-64 lg:shrink-0 lg:flex-col lg:border-r lg:border-slate-200 lg:bg-white">
+          className="hidden lg:sticky lg:top-0 lg:flex lg:h-dvh lg:w-64 lg:shrink-0 lg:flex-col lg:border-r lg:border-slate-200 lg:bg-white"
+        >
           <div className="flex h-16 min-w-0 shrink-0 items-center border-b border-slate-200 px-6">
             <BrandMark />
           </div>
@@ -442,7 +459,7 @@ export function PortalShell({
           </p>
           {renderNav(`${portalName} navigation`, "rail")}
         </aside>
-  
+
         {/* Mobile drawer */}
         {drawerOpen && (
           <div className="fixed inset-0 z-40 lg:hidden">
@@ -472,7 +489,9 @@ export function PortalShell({
                 </button>
               </div>
               <div className="flex items-center justify-between gap-2 px-6 pt-4">
-                <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">{portalName}</p>
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+                  {portalName}
+                </p>
                 {contextLabel && (
                   <span className="rounded-full bg-brand-50 px-2.5 py-1 text-xs font-medium text-brand-800">
                     {contextLabel}
@@ -502,7 +521,7 @@ export function PortalShell({
             </div>
           </div>
         )}
-  
+
         <div className="flex min-w-0 flex-1 flex-col">
           <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center gap-3 border-b border-slate-200 bg-white px-4 sm:px-6 lg:px-8">
             <MobileAppBar />
@@ -565,7 +584,11 @@ export function PortalShell({
           own copy for its own CTA, but the drawer's fallback needs one too,
           rendered here rather than nested inside the (conditionally
           unmounted) drawer markup. */}
-      <InstallInstructionsModal open={instructionsOpen} onClose={closeInstructions} platform={platform} />
+      <InstallInstructionsModal
+        open={instructionsOpen}
+        onClose={closeInstructions}
+        platform={platform}
+      />
       {user && agentOpen && (
         <Suspense fallback={null}>
           <AgentPanel navItems={visibleNavItems} role={user.role} />

@@ -25,7 +25,7 @@ interface Fixture {
 type Scorer = (config: never, response: never, points: number, mode: ScoringMode) => ScoreResult;
 
 const FIXTURES = import.meta.glob<Fixture>(
-  "../../../../../backend/src/test/resources/interaction-fixtures/*/*.json",
+  "../../../../../kdlms-backend/src/test/resources/interaction-fixtures/*/*.json",
   { eager: true, import: "default" },
 );
 

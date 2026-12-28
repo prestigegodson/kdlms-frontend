@@ -22,18 +22,18 @@ describe("TurnstileWidget", () => {
 
   afterEach(() => {
     delete window.turnstile;
-    useThemeStore.setState({ resolved: "light" });
+    useThemeStore.setState({ theme: "light" });
   });
 
   it("matches the app's theme, and replaces the widget when it changes", async () => {
-    useThemeStore.setState({ resolved: "dark" });
+    useThemeStore.setState({ theme: "dark" });
 
     render(<TurnstileWidget onToken={vi.fn()} onAvailable={vi.fn()} />);
 
     await waitFor(() => expect(renderWidget).toHaveBeenCalledTimes(1));
     expect(renderWidget.mock.calls[0][1]).toMatchObject({ sitekey: "site-key", theme: "dark" });
 
-    act(() => useThemeStore.setState({ resolved: "light" }));
+    act(() => useThemeStore.setState({ theme: "light" }));
     await waitFor(() => expect(renderWidget).toHaveBeenCalledTimes(2));
     expect(remove).toHaveBeenCalledWith("first");
     expect(renderWidget.mock.calls[1][1]).toMatchObject({ theme: "light" });

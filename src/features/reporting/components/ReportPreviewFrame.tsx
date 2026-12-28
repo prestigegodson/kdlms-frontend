@@ -14,7 +14,12 @@ export function ReportPreviewFrame({ html }: { html: string }) {
         className="theme-light w-full max-w-[794px] shrink-0 bg-white shadow-lg"
         style={{ aspectRatio: "210 / 297" }}
       >
-        <iframe title="Result report preview" srcDoc={html} className="h-full w-full border-0" sandbox="" />
+        <iframe
+          title="Result report preview"
+          srcDoc={html}
+          className="h-full w-full border-0"
+          sandbox=""
+        />
       </div>
     </div>
   );

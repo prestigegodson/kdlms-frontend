@@ -1,4 +1,12 @@
-import { BookOpen, ClipboardCheck, ClipboardList, ListChecks, NotebookPen, PenLine, Video } from "lucide-react";
+import {
+  BookOpen,
+  ClipboardCheck,
+  ClipboardList,
+  ListChecks,
+  NotebookPen,
+  PenLine,
+  Video,
+} from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router";
 import type { MyClassTopics } from "@/api/classTopics";
@@ -111,7 +119,9 @@ export function OnlineClassCard({
             />
           )}
           <div className="min-w-0">
-            <h3 className="font-display text-base font-medium text-slate-900">{onlineClass.name}</h3>
+            <h3 className="font-display text-base font-medium text-slate-900">
+              {onlineClass.name}
+            </h3>
             <p className="text-sm text-slate-500">
               {onlineClass.creatorName ?? "Your tutor"}
               {onlineClass.subjectLabel ? ` · ${onlineClass.subjectLabel}` : ""}
@@ -120,7 +130,12 @@ export function OnlineClassCard({
         </div>
         <div className="flex flex-wrap gap-1">
           {lessonNotesHref && (
-            <Button type="button" variant="ghost" size="sm" onClick={() => navigate(lessonNotesHref)}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => navigate(lessonNotesHref)}
+            >
               <NotebookPen className="h-4 w-4" aria-hidden="true" />
               Lesson notes
             </Button>
@@ -144,7 +159,12 @@ export function OnlineClassCard({
             </Button>
           )}
           {whiteboards && (
-            <Button type="button" variant="ghost" size="sm" onClick={() => setShowWhiteboards(true)}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setShowWhiteboards(true)}
+            >
               <PenLine className="h-4 w-4" aria-hidden="true" />
               Whiteboards
             </Button>
@@ -163,16 +183,22 @@ export function OnlineClassCard({
           <p className="mt-1 whitespace-pre-line text-slate-700">{onlineClass.creatorBio}</p>
         </details>
       )}
-      {onlineClass.description && <p className="mt-3 text-sm text-slate-700">{onlineClass.description}</p>}
+      {onlineClass.description && (
+        <p className="mt-3 text-sm text-slate-700">{onlineClass.description}</p>
+      )}
       {onlineClass.slots.length > 0 && (
         <p className="mt-3 text-sm text-slate-700">
           <span className="font-medium">Weekly: </span>
           {scheduleSummary(onlineClass.slots)}
-          {onlineClass.timezone && <span className="text-slate-500"> ({onlineClass.timezone} time)</span>}
+          {onlineClass.timezone && (
+            <span className="text-slate-500"> ({onlineClass.timezone} time)</span>
+          )}
         </p>
       )}
       <div className="mt-4">
-        <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Upcoming sessions</h4>
+        <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+          Upcoming sessions
+        </h4>
         {upcoming.length === 0 ? (
           <p className="mt-2 text-sm text-slate-500">No sessions in the next two weeks.</p>
         ) : (
@@ -183,7 +209,9 @@ export function OnlineClassCard({
           </ul>
         )}
       </div>
-      {saveReminders && <ReminderToggle initial={onlineClass.remindersEnabled} save={saveReminders} />}
+      {saveReminders && (
+        <ReminderToggle initial={onlineClass.remindersEnabled} save={saveReminders} />
+      )}
       {showAttendance && (
         <AttendanceHistoryModal
           title={`Attendance · ${onlineClass.name}`}
@@ -210,19 +238,31 @@ export function OnlineClassCard({
   );
 }
 
-function SessionRow({ session, zone, joinLabel }: { session: OnlineSession; zone: string; joinLabel: string }) {
+function SessionRow({
+  session,
+  zone,
+  joinLabel,
+}: {
+  session: OnlineSession;
+  zone: string;
+  joinLabel: string;
+}) {
   const navigate = useNavigate();
   const cancelled = session.status === "CANCELLED";
   return (
     <li className="flex items-center justify-between gap-3 py-2">
       <div className="min-w-0">
         <p className={`text-sm ${cancelled ? "text-slate-400 line-through" : "text-slate-900"}`}>
-          {longDate(dateInZone(session.scheduledStart, zone))}, {timeInZone(session.scheduledStart, zone)}–
-          {timeInZone(session.scheduledEnd, zone)}
+          {longDate(dateInZone(session.scheduledStart, zone))},{" "}
+          {timeInZone(session.scheduledStart, zone)}–{timeInZone(session.scheduledEnd, zone)}
         </p>
-        {cancelled && session.cancelReason && <p className="text-xs text-slate-500">{session.cancelReason}</p>}
+        {cancelled && session.cancelReason && (
+          <p className="text-xs text-slate-500">{session.cancelReason}</p>
+        )}
         {!cancelled && (
-          <MeetingNote meeting={meetingNote(session.meetingMode, session.meetingProvider, session.linkMissing)} />
+          <MeetingNote
+            meeting={meetingNote(session.meetingMode, session.meetingProvider, session.linkMissing)}
+          />
         )}
       </div>
       {cancelled && <Badge variant="danger">Cancelled</Badge>}
@@ -265,7 +305,11 @@ function ReminderToggle({
   return (
     <div className="mt-4 border-t border-slate-100 pt-3">
       <label className="flex items-center gap-2 text-sm text-slate-700">
-        <Checkbox checked={enabled} disabled={saving} onChange={(event) => toggle(event.target.checked)} />
+        <Checkbox
+          checked={enabled}
+          disabled={saving}
+          onChange={(event) => toggle(event.target.checked)}
+        />
         Email me a reminder 30 minutes before each session
       </label>
       {error && (

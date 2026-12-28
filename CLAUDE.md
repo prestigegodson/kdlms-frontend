@@ -10,6 +10,8 @@ React 19, TypeScript, Vite, React Router 8, Zustand, Tailwind 3.4, Vitest. Share
 - `npm test`: all tests
 - `npx vitest run src/api/client.test.ts`: one file
 
+On Node 26, run tests with `NODE_OPTIONS=--no-experimental-webstorage`.
+
 CI only builds before deploying, so run lint and tests yourself. Format only the files you changed: `npx prettier --write <files>`.
 
 ## Structure
@@ -50,6 +52,9 @@ Import with `@/`, not long relative paths.
 ## Styling
 
 - Use the Tailwind tokens in `tailwind.config.js`: `brand`, `accent`, and `control`, `panel` and `card` radii. No one-off hex colors.
+- Colors change with the light or dark theme by themselves; their values are in `tailwind.palette.js`. Never use `dark:`. Check pages in both themes.
+- Put `theme-light` on areas that must keep fixed colors: report cards, documents, email previews, themed quizzes, whiteboards, and video or call screens.
+- Use `logo-plate` behind school logos, `image-plate` behind content images, and `sticky-edge` on a table's sticky first column. All are in `src/index.css`.
 - Use `accent` only for the main action on a page.
 - Stay on Tailwind 3.4. Schools use old tablets (Chrome 64, iOS 12), and v4 breaks on them.
 - Every page must work on a phone.

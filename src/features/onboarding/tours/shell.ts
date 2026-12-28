@@ -9,7 +9,7 @@ const ACCOUNT_STEPS = [
   {
     target: "account-menu",
     title: "Your account",
-    body: "Change your password, open the how-to guides, or sign out from your account menu.",
+    body: "Switch between light and dark, change your password, open the how-to guides, or sign out from your account menu.",
   },
 ];
 
@@ -20,7 +20,8 @@ export const SHELL_TOURS: TourDefinition[] = [
     portal: "school",
     kind: "shell",
     title: "Welcome tour",
-    description: "Find your way around the school portal: navigation, the current term, help and your account.",
+    description:
+      "Find your way around the school portal: navigation, the current term, help and your account.",
     area: "Getting started",
     roles: ["SCHOOL_ADMIN", "BRANCH_ADMIN", "TEACHER", "INVENTORY_MANAGER"],
     steps: [

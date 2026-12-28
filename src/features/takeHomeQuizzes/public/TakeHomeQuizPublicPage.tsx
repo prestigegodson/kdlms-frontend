@@ -54,7 +54,9 @@ export function TakeHomeQuizPublicPage() {
   const [searchParams] = useSearchParams();
   const token = searchParams.get("token") ?? "";
 
-  const [status, setStatus] = useState<Status>(() => (token ? { kind: "loading" } : { kind: "invalid" }));
+  const [status, setStatus] = useState<Status>(() =>
+    token ? { kind: "loading" } : { kind: "invalid" },
+  );
   const [starting, setStarting] = useState(false);
   // Resolved once with the interstitial and kept for the runner/submitted screens that follow it.
   const [theme, setTheme] = useState<QuizThemeStyle | null>(null);
@@ -120,7 +122,12 @@ export function TakeHomeQuizPublicPage() {
   const loadReview = useCallback(() => getTakeHomeQuizReview(token), [token]);
   const renderReviewImage = useCallback(
     (fileId: string, alt: string) => (
-      <img src={publicQuestionImageUrl(token, fileId)} alt={alt} loading="lazy" className="image-plate" />
+      <img
+        src={publicQuestionImageUrl(token, fileId)}
+        alt={alt}
+        loading="lazy"
+        className="image-plate"
+      />
     ),
     [token],
   );
@@ -177,7 +184,9 @@ export function TakeHomeQuizPublicPage() {
           <QuizRunner
             initialAttempt={status.attempt}
             transport={transport}
-            onSubmitted={(confirmation) => setStatus({ kind: "submitted", revealResults: confirmation.revealResults })}
+            onSubmitted={(confirmation) =>
+              setStatus({ kind: "submitted", revealResults: confirmation.revealResults })
+            }
             onError={(error) => setStatus(errorStatus(error))}
           />
         </div>

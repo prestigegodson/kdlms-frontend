@@ -101,8 +101,13 @@ export function GatePage() {
   // Keep the screen awake where the browser allows it.
   useEffect(() => {
     let lock: WakeLockSentinelLike | null = null;
-    const nav = navigator as Navigator & { wakeLock?: { request: (type: "screen") => Promise<WakeLockSentinelLike> } };
-    nav.wakeLock?.request("screen").then((sentinel) => (lock = sentinel)).catch(() => undefined);
+    const nav = navigator as Navigator & {
+      wakeLock?: { request: (type: "screen") => Promise<WakeLockSentinelLike> };
+    };
+    nav.wakeLock
+      ?.request("screen")
+      .then((sentinel) => (lock = sentinel))
+      .catch(() => undefined);
     return () => {
       void lock?.release();
     };
@@ -114,20 +119,24 @@ export function GatePage() {
         <div className="max-w-md space-y-3">
           <h1 className="text-2xl font-semibold">This screen isn&apos;t set up</h1>
           <p className="text-slate-300">
-            In KDLMS, open Staff &amp; clock-in → Terminals &amp; gates, choose a gate and “Open on a screen”, then
-            scan or open its link on this device.
+            In KDLMS, open Staff &amp; clock-in → Terminals &amp; gates, choose a gate and “Open on
+            a screen”, then scan or open its link on this device.
           </p>
         </div>
       </main>
     );
   }
 
-  const clockUrl = gate ? `${window.location.origin}/clock?s=${gate.stationId}&c=${encodeURIComponent(gate.code)}` : "";
+  const clockUrl = gate
+    ? `${window.location.origin}/clock?s=${gate.stationId}&c=${encodeURIComponent(gate.code)}`
+    : "";
 
   return (
     <main className="theme-light flex min-h-[100dvh] flex-col items-center justify-center gap-8 bg-slate-900 p-6 text-white">
       <div className="text-center">
-        <p className="text-lg text-slate-300">{gate ? `${gate.schoolName} · ${gate.branchName}` : " "}</p>
+        <p className="text-lg text-slate-300">
+          {gate ? `${gate.schoolName} · ${gate.branchName}` : " "}
+        </p>
         <h1 className="text-3xl font-semibold">{gate?.stationName ?? "Staff clock-in"}</h1>
       </div>
       <p className="text-6xl font-semibold tabular-nums" aria-live="off">
@@ -142,7 +151,9 @@ export function GatePage() {
       </div>
       <div className="text-center">
         <p className="text-xl">Scan with your phone camera to clock in or out</p>
-        {offline && <p className="mt-2 text-amber-300">Reconnecting… the code may be out of date.</p>}
+        {offline && (
+          <p className="mt-2 text-amber-300">Reconnecting… the code may be out of date.</p>
+        )}
       </div>
     </main>
   );

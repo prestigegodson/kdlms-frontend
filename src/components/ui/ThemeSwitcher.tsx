@@ -1,18 +1,17 @@
-import { Monitor, Moon, Sun } from "lucide-react";
+import { Moon, Sun } from "lucide-react";
 import { useId } from "react";
-import { type ThemeMode, useThemeStore } from "@/stores/themeStore";
+import { type Theme, useThemeStore } from "@/stores/themeStore";
 
-const OPTIONS: Array<{ value: ThemeMode; label: string; icon: typeof Sun }> = [
+const OPTIONS: Array<{ value: Theme; label: string; icon: typeof Sun }> = [
   { value: "light", label: "Light", icon: Sun },
   { value: "dark", label: "Dark", icon: Moon },
-  { value: "system", label: "System", icon: Monitor },
 ];
 
-/** Light / Dark / System. Real radio inputs, so the arrow keys work. */
+/** Light / Dark. Real radio inputs, so the arrow keys work. */
 export function ThemeSwitcher({ className = "" }: { className?: string }) {
   const name = useId();
-  const mode = useThemeStore((state) => state.mode);
-  const setMode = useThemeStore((state) => state.setMode);
+  const theme = useThemeStore((state) => state.theme);
+  const setTheme = useThemeStore((state) => state.setTheme);
 
   return (
     <fieldset className={`w-full max-w-[14rem] ${className}`}>
@@ -24,8 +23,8 @@ export function ThemeSwitcher({ className = "" }: { className?: string }) {
               type="radio"
               name={name}
               value={value}
-              checked={mode === value}
-              onChange={() => setMode(value)}
+              checked={theme === value}
+              onChange={() => setTheme(value)}
               className="peer sr-only"
             />
             <span

@@ -94,7 +94,9 @@ export function GuestQuizPage() {
   const [searchParams] = useSearchParams();
   const linkToken = searchParams.get("link") ?? "";
 
-  const [status, setStatus] = useState<Status>(() => (linkToken ? { kind: "loading" } : { kind: "invalid" }));
+  const [status, setStatus] = useState<Status>(() =>
+    linkToken ? { kind: "loading" } : { kind: "invalid" },
+  );
   const [sessionToken, setSessionToken] = useState<string | null>(null);
   const [theme, setTheme] = useState<QuizThemeStyle | null>(null);
   // Known once the guest has started or returned, for the confirmation right after submitting.
@@ -127,7 +129,11 @@ export function GuestQuizPage() {
         setTheme(session.theme ?? null);
         setGaveEmail(session.hasEmail);
         if (session.attemptState === "SUBMITTED") {
-          setStatus({ kind: "submitted", revealResults: session.revealResults, hasEmail: session.hasEmail });
+          setStatus({
+            kind: "submitted",
+            revealResults: session.revealResults,
+            hasEmail: session.hasEmail,
+          });
           return;
         }
         const attempt = await resumeGuestQuiz(stored);
@@ -168,7 +174,9 @@ export function GuestQuizPage() {
 
   const imageUrl = useCallback(
     (fileId: string) =>
-      sessionToken ? guestQuizImageUrl(sessionToken, fileId) : guestQuizLinkImageUrl(linkToken, fileId),
+      sessionToken
+        ? guestQuizImageUrl(sessionToken, fileId)
+        : guestQuizLinkImageUrl(linkToken, fileId),
     [linkToken, sessionToken],
   );
 
@@ -194,11 +202,16 @@ export function GuestQuizPage() {
     [sessionToken],
   );
 
-  const themeImages: ThemeImageSource = useMemo(() => ({ kind: "url", urlFor: imageUrl }), [imageUrl]);
+  const themeImages: ThemeImageSource = useMemo(
+    () => ({ kind: "url", urlFor: imageUrl }),
+    [imageUrl],
+  );
 
   const loadReview = useCallback(() => getGuestQuizReview(sessionToken ?? ""), [sessionToken]);
   const renderReviewImage = useCallback(
-    (fileId: string, alt: string) => <img src={imageUrl(fileId)} alt={alt} loading="lazy" className="image-plate" />,
+    (fileId: string, alt: string) => (
+      <img src={imageUrl(fileId)} alt={alt} loading="lazy" className="image-plate" />
+    ),
     [imageUrl],
   );
 
@@ -238,7 +251,11 @@ export function GuestQuizPage() {
       wide={status.kind === "inProgress" && hasPassages(status.attempt)}
     >
       {status.kind === "form" && (
-        <GuestDetailsForm linkToken={linkToken} landing={status.landing} onStarted={handleStarted} />
+        <GuestDetailsForm
+          linkToken={linkToken}
+          landing={status.landing}
+          onStarted={handleStarted}
+        />
       )}
       {status.kind === "submitted" &&
         (status.revealResults ? (
@@ -262,7 +279,11 @@ export function GuestQuizPage() {
             initialAttempt={status.attempt}
             transport={transport}
             onSubmitted={(confirmation) =>
-              setStatus({ kind: "submitted", revealResults: confirmation.revealResults, hasEmail: gaveEmail })
+              setStatus({
+                kind: "submitted",
+                revealResults: confirmation.revealResults,
+                hasEmail: gaveEmail,
+              })
             }
             onError={(error) => setStatus(errorStatus(error))}
           />
@@ -332,7 +353,9 @@ function GuestDetailsForm({ linkToken, landing, onStarted }: GuestDetailsFormPro
             className="logo-plate max-h-14 w-auto max-w-full object-contain"
           />
         ) : (
-          <span className="font-display text-lg font-medium text-brand-800">{landing.tutorName}</span>
+          <span className="font-display text-lg font-medium text-brand-800">
+            {landing.tutorName}
+          </span>
         )}
       </div>
       <Card>
@@ -351,15 +374,23 @@ function GuestDetailsForm({ linkToken, landing, onStarted }: GuestDetailsFormPro
           <div>
             <dt className="text-slate-500">Time limit</dt>
             <dd className="font-medium text-slate-900">
-              {timeLimitLabel({ timed: landing.timed, durationMinutes: landing.durationMinutes ?? null })}
+              {timeLimitLabel({
+                timed: landing.timed,
+                durationMinutes: landing.durationMinutes ?? null,
+              })}
             </dd>
           </div>
         </dl>
         <p className="mt-4 text-sm text-slate-500">Closes {formatInstant(landing.closesAt)}</p>
 
         {!open ? (
-          <Alert variant={landing.availability === "SCHEDULED" ? "info" : "warning"} className="mt-4">
-            {landing.availability === "SCHEDULED" ? "This quiz is not open yet." : "This quiz has closed."}
+          <Alert
+            variant={landing.availability === "SCHEDULED" ? "info" : "warning"}
+            className="mt-4"
+          >
+            {landing.availability === "SCHEDULED"
+              ? "This quiz is not open yet."
+              : "This quiz has closed."}
           </Alert>
         ) : (
           <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-4">
@@ -404,7 +435,11 @@ function GuestDetailsForm({ linkToken, landing, onStarted }: GuestDetailsFormPro
                 onChange={(event) => setWebsite(event.target.value)}
               />
             </div>
-            <TurnstileWidget key={captchaKey} onToken={setCaptchaToken} onAvailable={setCaptchaRequired} />
+            <TurnstileWidget
+              key={captchaKey}
+              onToken={setCaptchaToken}
+              onAvailable={setCaptchaRequired}
+            />
             <Button
               type="submit"
               className="w-full"

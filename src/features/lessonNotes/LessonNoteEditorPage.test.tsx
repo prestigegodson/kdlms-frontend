@@ -6,6 +6,7 @@ import * as filesApi from "@/api/files";
 import * as lessonNotesApi from "@/api/lessonNotes";
 import { LessonNoteEditorPage } from "@/features/lessonNotes/LessonNoteEditorPage";
 import { LESSON_NOTE_FIELD_HELP } from "@/features/lessonNotes/lessonNoteFieldHelp";
+import { EMPTY_CONTENT } from "@/features/lessonNotes/lessonNoteFormState";
 import { resetAuthStore, useAuthStore } from "@/stores/authStore";
 
 // jsdom doesn't implement the layout/geometry APIs ProseMirror's EditorView uses for mouse-driven
@@ -14,13 +15,30 @@ import { resetAuthStore, useAuthStore } from "@/stores/authStore";
 beforeAll(() => {
   document.elementFromPoint = () => null;
   Range.prototype.getBoundingClientRect = () =>
-    ({ top: 0, left: 0, bottom: 0, right: 0, width: 0, height: 0, x: 0, y: 0, toJSON() {} }) as DOMRect;
-  Range.prototype.getClientRects = () => ({ length: 0, item: () => null, [Symbol.iterator]: function* () {} }) as unknown as DOMRectList;
+    ({
+      top: 0,
+      left: 0,
+      bottom: 0,
+      right: 0,
+      width: 0,
+      height: 0,
+      x: 0,
+      y: 0,
+      toJSON() {},
+    }) as DOMRect;
+  Range.prototype.getClientRects = () =>
+    ({ length: 0, item: () => null, [Symbol.iterator]: function* () {} }) as unknown as DOMRectList;
 });
 
 vi.mock("@/api/lessonNotes", async () => {
   const actual = await vi.importActual<typeof import("@/api/lessonNotes")>("@/api/lessonNotes");
-  return { ...actual, saveLessonNote: vi.fn(), saveClassWeekNote: vi.fn(), getClassWeekGrid: vi.fn() };
+  return {
+    ...actual,
+    getLessonNote: vi.fn(),
+    saveLessonNote: vi.fn(),
+    saveClassWeekNote: vi.fn(),
+    getClassWeekGrid: vi.fn(),
+  };
 });
 
 vi.mock("@/api/files", async () => {
@@ -52,16 +70,52 @@ function renderNewNote(
   render(<RouterProvider router={router} />);
 }
 
-// isNew short-circuits the getLessonNote fetch, so the editable branch renders with no API mocking needed.
+/** A saved draft in the structured form. New notes start in upload mode, so only existing ones use it. */
+function renderStructuredNote() {
+  vi.mocked(lessonNotesApi.getLessonNote).mockResolvedValue({
+    id: "note-1",
+    branchId: "b1",
+    subjectId: "s1",
+    subjectName: "Mathematics",
+    levelId: "level-1",
+    levelName: "Primary",
+    termId: "t1",
+    weekNumber: 3,
+    topic: "Fractions",
+    content: { ...EMPTY_CONTENT, mode: "STRUCTURED", evaluation: "Solve three problems" },
+    status: "DRAFT",
+    aiGenerated: false,
+    updatedByName: null,
+    updatedAt: "2026-10-01T08:00:00Z",
+    review: {
+      submittedAt: null,
+      submittedByName: null,
+      reviewedAt: null,
+      reviewedByName: null,
+      reviewComment: null,
+    },
+    actions: {
+      canEdit: true,
+      canSubmit: true,
+      canWithdraw: false,
+      canReview: false,
+      canReopen: false,
+    },
+    classId: null,
+    className: null,
+  });
+  renderNewNote("TEACHER", "/school/lesson-notes/note-1?subjectId=s1&termId=t1&weekNumber=3");
+}
+
 describe("LessonNoteEditorPage field descriptions", () => {
   it("shows a description above a StringListField-backed field", async () => {
-    renderNewNote();
+    renderStructuredNote();
 
     expect(await screen.findByText(LESSON_NOTE_FIELD_HELP.objectives)).toBeInTheDocument();
   });
 
   it("shows a description above a plain FormField and wires aria-describedby", async () => {
-    renderNewNote();
+    renderStructuredNote();
 
     expect(await screen.findByText(LESSON_NOTE_FIELD_HELP.evaluation)).toBeInTheDocument();
     const evaluation = screen.getByLabelText("Evaluation");
@@ -69,7 +123,7 @@ describe("LessonNoteEditorPage field descriptions", () => {
   });
 
   it("hides descriptions in preview mode", async () => {
-    renderNewNote();
+    renderStructuredNote();
     await screen.findByText(LESSON_NOTE_FIELD_HELP.evaluation);
 
     await userEvent.click(screen.getByRole("button", { name: "Preview" }));
@@ -78,41 +132,49 @@ describe("LessonNoteEditorPage field descriptions", () => {
   });
 });
 
-// Phase 16G: a note can be authored in either the structured form or a free-form document.
+// A new note is uploaded or typed as a document. The structured form still opens for notes saved in it.
 describe("LessonNoteEditorPage format toggle", () => {
-  it("defaults a new note to the structured form", async () => {
+  it("defaults a new note to an uploaded document", async () => {
     renderNewNote();
 
-    expect(await screen.findByLabelText("Evaluation")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Structured form" })).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("button", { name: "Free-form document" })).toHaveAttribute("aria-pressed", "false");
+    expect(await screen.findByRole("button", { name: "Upload document" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(screen.getByRole("button", { name: "Free-form document" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+    expect(screen.queryByRole("button", { name: "Structured form" })).not.toBeInTheDocument();
   });
 
-  it("switches to the free-form document editor and back without losing either half", async () => {
-    renderNewNote();
-    await screen.findByLabelText("Topic");
-
-    await userEvent.type(screen.getByLabelText("Evaluation"), "Solve three problems");
-    await userEvent.click(screen.getByRole("button", { name: "Free-form document" }));
-
-    expect(screen.queryByLabelText("Evaluation")).not.toBeInTheDocument();
-    expect(await screen.findByLabelText("Lesson plan document")).toBeInTheDocument();
-    // No Preview toggle in document mode - the canvas is already WYSIWYG.
-    expect(screen.queryByRole("button", { name: "Preview" })).not.toBeInTheDocument();
-
-    await userEvent.click(screen.getByRole("button", { name: "Structured form" }));
+  it("opens a note saved in the structured form with its content", async () => {
+    renderStructuredNote();
 
     expect(await screen.findByLabelText("Evaluation")).toHaveValue("Solve three problems");
   });
 
-  it("offers to convert existing structured content once switched to document mode", async () => {
+  it("switches to the free-form document editor and back without losing what was typed", async () => {
     renderNewNote();
-    await screen.findByLabelText("Topic");
+    await userEvent.click(await screen.findByRole("button", { name: "Free-form document" }));
 
-    await userEvent.type(screen.getByLabelText("Evaluation"), "Solve three problems");
+    // No Preview toggle in document mode - the canvas is already WYSIWYG.
+    expect(screen.queryByRole("button", { name: "Preview" })).not.toBeInTheDocument();
+    await userEvent.type(await screen.findByLabelText("Lesson plan document"), "Halves");
+    await userEvent.click(screen.getByRole("button", { name: "Upload document" }));
+    expect(screen.queryByLabelText("Lesson plan document")).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Free-form document" }));
 
-    expect(await screen.findByText(/hasn't been copied into this document yet/)).toBeInTheDocument();
+    expect(await screen.findByLabelText("Lesson plan document")).toHaveTextContent("Halves");
+  });
+
+  it("offers to convert existing structured content once switched to document mode", async () => {
+    renderStructuredNote();
+    await userEvent.click(await screen.findByRole("button", { name: "Free-form document" }));
+
+    expect(
+      await screen.findByText(/hasn't been copied into this document yet/),
+    ).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Convert now" }));
 
     await waitFor(() => {
@@ -128,21 +190,31 @@ describe("LessonNoteEditorPage format toggle", () => {
 describe("LessonNoteEditorPage branch scoping", () => {
   it("forwards the week grid's branchId when saving a new note", async () => {
     vi.mocked(lessonNotesApi.saveLessonNote).mockRejectedValue(new Error("stop here"));
-    renderNewNote("SCHOOL_ADMIN", "/school/lesson-notes/new?subjectId=s1&termId=t1&weekNumber=3&branchId=b2");
+    renderNewNote(
+      "SCHOOL_ADMIN",
+      "/school/lesson-notes/new?subjectId=s1&termId=t1&weekNumber=3&branchId=b2",
+    );
     const user = userEvent.setup();
 
     await user.type(await screen.findByLabelText("Topic"), "Fractions");
+    await user.click(screen.getByRole("button", { name: "Free-form document" }));
     await user.click(screen.getByRole("button", { name: "Save changes" }));
 
     await waitFor(() =>
-      expect(lessonNotesApi.saveLessonNote).toHaveBeenCalledWith("s1", "t1", 3, expect.anything(), "b2"),
+      expect(lessonNotesApi.saveLessonNote).toHaveBeenCalledWith(
+        "s1",
+        "t1",
+        3,
+        expect.anything(),
+        "b2",
+      ),
     );
   });
 });
 
 // A whole-class note covers every subject of a class for one week - always a document.
 describe("LessonNoteEditorPage whole-class note", () => {
-  it("seeds a new note with a heading per subject, hides the format toggle, and saves by class", async () => {
+  it("starts a new note as a blank document, without the structured form or AI, and saves by class", async () => {
     vi.mocked(lessonNotesApi.saveLessonNote).mockClear();
     vi.mocked(lessonNotesApi.getClassWeekGrid).mockResolvedValue({
       classId: "c1",
@@ -158,11 +230,12 @@ describe("LessonNoteEditorPage whole-class note", () => {
     const user = userEvent.setup();
 
     expect(await screen.findByText("Primary 3A · All subjects")).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByLabelText("Lesson plan document")).toHaveTextContent("Mathematics"));
+    expect((await screen.findByLabelText("Lesson plan document")).textContent).toBe("");
     expect(screen.queryByRole("button", { name: "Structured form" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Generate with AI" })).not.toBeInTheDocument();
 
     await user.type(screen.getByLabelText("Topic"), "My Family");
+    await user.type(screen.getByLabelText("Lesson plan document"), "Greetings");
     await user.click(screen.getByRole("button", { name: "Save changes" }));
 
     await waitFor(() =>
@@ -172,7 +245,10 @@ describe("LessonNoteEditorPage whole-class note", () => {
         2,
         expect.objectContaining({
           topic: "My Family",
-          content: expect.objectContaining({ mode: "DOCUMENT", body: expect.stringContaining("<h2>English</h2>") }),
+          content: expect.objectContaining({
+            mode: "DOCUMENT",
+            body: expect.stringContaining("Greetings"),
+          }),
         }),
       ),
     );
@@ -195,13 +271,18 @@ describe("LessonNoteEditorPage uploaded document", () => {
 
     await user.type(await screen.findByLabelText("Topic"), "Fractions");
     await user.click(screen.getByRole("button", { name: "Upload document" }));
-    expect(screen.getByRole("button", { name: "Upload document" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Upload document" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
     expect(screen.queryByLabelText("Evaluation")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Generate with AI" })).not.toBeInTheDocument();
 
     // Saving with no file yet is refused client-side.
     await user.click(screen.getByRole("button", { name: "Save changes" }));
-    expect(await screen.findByText("Upload a PDF or Word document before saving.")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Upload a PDF or Word document before saving."),
+    ).toBeInTheDocument();
     expect(lessonNotesApi.saveLessonNote).not.toHaveBeenCalled();
 
     const file = new File(["%PDF-1.7"], "plan.pdf", { type: "application/pdf" });
@@ -214,7 +295,9 @@ describe("LessonNoteEditorPage uploaded document", () => {
         "s1",
         "t1",
         3,
-        expect.objectContaining({ content: expect.objectContaining({ mode: "UPLOAD", fileId: "file-1" }) }),
+        expect.objectContaining({
+          content: expect.objectContaining({ mode: "UPLOAD", fileId: "file-1" }),
+        }),
         undefined,
       ),
     );

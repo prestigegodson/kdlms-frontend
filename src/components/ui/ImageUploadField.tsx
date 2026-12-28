@@ -1,7 +1,12 @@
 import { ImagePlus, X } from "lucide-react";
 import { type ChangeEvent, useId, useRef, useState } from "react";
 import { ApiError } from "@/api/client";
-import { downloadFile, MAX_IMAGE_UPLOAD_BYTES, MAX_IMAGE_UPLOAD_LABEL, uploadFile } from "@/api/files";
+import {
+  downloadFile,
+  MAX_IMAGE_UPLOAD_BYTES,
+  MAX_IMAGE_UPLOAD_LABEL,
+  uploadFile,
+} from "@/api/files";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { Spinner } from "@/components/ui/Spinner";
@@ -27,7 +32,13 @@ interface ImageUploadFieldProps {
  * rather than a bare `<img src="/api/v1/files/...">` - the files bucket is
  * private and a plain `<img>` tag can't carry an Authorization header.
  */
-export function ImageUploadField({ label, fileId, onChange, variant = "square", hint }: ImageUploadFieldProps) {
+export function ImageUploadField({
+  label,
+  fileId,
+  onChange,
+  variant = "square",
+  hint,
+}: ImageUploadFieldProps) {
   const previewUrl = useObjectUrl(fileId, downloadFile);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -58,7 +69,11 @@ export function ImageUploadField({ label, fileId, onChange, variant = "square", 
     <div className="space-y-2">
       <span className="block text-sm font-medium text-slate-700">{label}</span>
       {error && <Alert variant="error">{error}</Alert>}
-      <div className={variant === "banner" ? "flex flex-wrap items-center gap-3" : "flex items-center gap-3"}>
+      <div
+        className={
+          variant === "banner" ? "flex flex-wrap items-center gap-3" : "flex items-center gap-3"
+        }
+      >
         <div
           className={`flex shrink-0 items-center justify-center overflow-hidden rounded-panel border border-slate-200 bg-slate-50 ${
             variant === "banner" ? "h-24 w-full" : "h-16 w-16"
@@ -70,7 +85,11 @@ export function ImageUploadField({ label, fileId, onChange, variant = "square", 
             <img
               src={previewUrl}
               alt=""
-              className={variant === "banner" ? "h-full w-full object-cover" : "logo-plate h-full w-full object-contain"}
+              className={
+                variant === "banner"
+                  ? "h-full w-full object-cover"
+                  : "logo-plate h-full w-full object-contain"
+              }
             />
           ) : (
             <ImagePlus className="h-6 w-6 text-slate-400" aria-hidden="true" />
@@ -84,7 +103,12 @@ export function ImageUploadField({ label, fileId, onChange, variant = "square", 
           className="hidden"
           onChange={handleFileSelected}
         />
-        <Button type="button" variant="secondary" size="sm" onClick={() => inputRef.current?.click()}>
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          onClick={() => inputRef.current?.click()}
+        >
           {fileId ? "Replace" : "Upload"}
         </Button>
         {fileId && (

@@ -22,7 +22,14 @@ import { ErrorState } from "@/components/ui/ErrorState";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatTile } from "@/components/ui/StatTile";
 import { StatTileSkeleton } from "@/components/ui/StatTileSkeleton";
-import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from "@/components/ui/Table";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeaderCell,
+  TableRow,
+} from "@/components/ui/Table";
 import { TableSkeleton } from "@/components/ui/TableSkeleton";
 import { Tabs } from "@/components/ui/Tabs";
 import { formatStorageSize } from "@/features/storage/format";
@@ -59,7 +66,12 @@ type SchoolSort = "bytes" | "files" | "cold";
 
 type LoadState =
   | { kind: "loading" }
-  | { kind: "loaded"; overview: StorageOverview; schools: SchoolStorage[]; runs: StorageTieringRun[] }
+  | {
+      kind: "loaded";
+      overview: StorageOverview;
+      schools: SchoolStorage[];
+      runs: StorageTieringRun[];
+    }
   | { kind: "error"; message: string };
 
 function formatUsd(amount: number): string {
@@ -158,7 +170,9 @@ export function AdminStoragePage() {
         }
       />
 
-      {state.kind === "error" && <ErrorState message={state.message} onRetry={retryLoad} retrying={retrying} />}
+      {state.kind === "error" && (
+        <ErrorState message={state.message} onRetry={retryLoad} retrying={retrying} />
+      )}
 
       {state.kind === "loading" && (
         <>
@@ -177,14 +191,23 @@ export function AdminStoragePage() {
         <>
           {!state.overview.tieringEnabled && (
             <Alert variant="info" title="Tiering is turned off">
-              Files stay in Standard until <code>FILE_TIERING_ENABLED</code> is set on a server backed by real S3.
+              Files stay in Standard until <code>FILE_TIERING_ENABLED</code> is set on a server
+              backed by real S3.
             </Alert>
           )}
           {startError && <Alert variant="error">{startError}</Alert>}
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <StatTile icon={Files} label="Files" value={state.overview.totalFiles.toLocaleString()} />
-            <StatTile icon={HardDrive} label="Total size" value={formatStorageSize(state.overview.totalBytes)} />
+            <StatTile
+              icon={Files}
+              label="Files"
+              value={state.overview.totalFiles.toLocaleString()}
+            />
+            <StatTile
+              icon={HardDrive}
+              label="Total size"
+              value={formatStorageSize(state.overview.totalBytes)}
+            />
             <StatTile
               icon={Coins}
               label="Est. monthly cost"
@@ -195,13 +218,21 @@ export function AdminStoragePage() {
               icon={PiggyBank}
               label="Saved by tiering"
               value={formatUsd(
-                Math.max(0, state.overview.estimatedMonthlyCostIfAllStandard - state.overview.estimatedMonthlyCost),
+                Math.max(
+                  0,
+                  state.overview.estimatedMonthlyCostIfAllStandard -
+                    state.overview.estimatedMonthlyCost,
+                ),
               )}
               hint={`vs ${formatUsd(state.overview.estimatedMonthlyCostIfAllStandard)} all in Standard`}
             />
           </div>
 
-          <StorageClassesCard overview={state.overview} measure={measure} onMeasureChange={setMeasure} />
+          <StorageClassesCard
+            overview={state.overview}
+            measure={measure}
+            onMeasureChange={setMeasure}
+          />
 
           <TieringRunsCard activeRun={state.overview.activeRun} runs={state.runs} />
 
@@ -258,8 +289,12 @@ function StorageClassesCard({
                     aria-hidden="true"
                   />
                   <span>
-                    <span className="block text-slate-900">{CLASS_META[share.storageClass].label}</span>
-                    <span className="block text-xs text-slate-500">{CLASS_META[share.storageClass].hint}</span>
+                    <span className="block text-slate-900">
+                      {CLASS_META[share.storageClass].label}
+                    </span>
+                    <span className="block text-xs text-slate-500">
+                      {CLASS_META[share.storageClass].hint}
+                    </span>
                   </span>
                 </span>
               </TableCell>
@@ -287,7 +322,8 @@ function StorageClassesCard({
 function StorageSplitBar({ shares, measure }: { shares: ClassShare[]; measure: Measure }) {
   const [hovered, setHovered] = useState<StorageClass | null>(null);
   const visible = shares.filter((share) => (measure === "files" ? share.files : share.bytes) > 0);
-  const percentOf = (share: ClassShare) => (measure === "files" ? share.filePercent : share.bytePercent);
+  const percentOf = (share: ClassShare) =>
+    measure === "files" ? share.filePercent : share.bytePercent;
   const hoveredShare = visible.find((share) => share.storageClass === hovered);
 
   if (visible.length === 0) {
@@ -301,7 +337,9 @@ function StorageSplitBar({ shares, measure }: { shares: ClassShare[]; measure: M
           className="flex h-4 w-full gap-[2px] overflow-hidden rounded bg-white"
           role="img"
           aria-label={visible
-            .map((share) => `${CLASS_META[share.storageClass].label} ${percentOf(share).toFixed(1)}%`)
+            .map(
+              (share) => `${CLASS_META[share.storageClass].label} ${percentOf(share).toFixed(1)}%`,
+            )
             .join(", ")}
         >
           {visible.map((share) => (
@@ -323,10 +361,12 @@ function StorageSplitBar({ shares, measure }: { shares: ClassShare[]; measure: M
             role="tooltip"
             className="pointer-events-none absolute bottom-full left-1/2 mb-2 -translate-x-1/2 whitespace-nowrap rounded-control border border-slate-200 bg-white px-3 py-2 text-xs shadow-sm"
           >
-            <p className="font-semibold text-slate-900">{CLASS_META[hoveredShare.storageClass].label}</p>
+            <p className="font-semibold text-slate-900">
+              {CLASS_META[hoveredShare.storageClass].label}
+            </p>
             <p className="tabular-nums text-slate-600">
-              {hoveredShare.files.toLocaleString()} files &middot; {formatStorageSize(hoveredShare.bytes)} &middot;{" "}
-              {percentOf(hoveredShare).toFixed(1)}%
+              {hoveredShare.files.toLocaleString()} files &middot;{" "}
+              {formatStorageSize(hoveredShare.bytes)} &middot; {percentOf(hoveredShare).toFixed(1)}%
             </p>
           </div>
         )}
@@ -334,7 +374,10 @@ function StorageSplitBar({ shares, measure }: { shares: ClassShare[]; measure: M
       <ul className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-slate-600">
         {shares.map((share) => (
           <li key={share.storageClass} className="flex items-center gap-1.5">
-            <span className={`h-2.5 w-2.5 rounded-sm ${CLASS_META[share.storageClass].swatch}`} aria-hidden="true" />
+            <span
+              className={`h-2.5 w-2.5 rounded-sm ${CLASS_META[share.storageClass].swatch}`}
+              aria-hidden="true"
+            />
             <span>{CLASS_META[share.storageClass].label}</span>
             <span className="tabular-nums text-slate-900">{percentOf(share).toFixed(1)}%</span>
           </li>
@@ -344,7 +387,10 @@ function StorageSplitBar({ shares, measure }: { shares: ClassShare[]; measure: M
   );
 }
 
-const RUN_STATUS_BADGE: Record<StorageTieringRun["status"], "neutral" | "info" | "success" | "danger"> = {
+const RUN_STATUS_BADGE: Record<
+  StorageTieringRun["status"],
+  "neutral" | "info" | "success" | "danger"
+> = {
   QUEUED: "neutral",
   RUNNING: "info",
   SUCCEEDED: "success",
@@ -358,7 +404,13 @@ const RUN_STATUS_LABEL: Record<StorageTieringRun["status"], string> = {
   FAILED: "Failed",
 };
 
-function TieringRunsCard({ activeRun, runs }: { activeRun: StorageTieringRun | null; runs: StorageTieringRun[] }) {
+function TieringRunsCard({
+  activeRun,
+  runs,
+}: {
+  activeRun: StorageTieringRun | null;
+  runs: StorageTieringRun[];
+}) {
   return (
     <Card className="space-y-3 p-0">
       <div className="flex flex-wrap items-baseline justify-between gap-2 px-5 pt-5">
@@ -392,11 +444,17 @@ function TieringRunsCard({ activeRun, runs }: { activeRun: StorageTieringRun | n
           <TableBody>
             {runs.map((run) => (
               <TableRow key={run.id}>
-                <TableCell label="Started">{formatDateTime(run.startedAt ?? run.queuedAt)}</TableCell>
-                <TableCell label="Trigger">{run.trigger === "MANUAL" ? "Manual" : "Nightly"}</TableCell>
+                <TableCell label="Started">
+                  {formatDateTime(run.startedAt ?? run.queuedAt)}
+                </TableCell>
+                <TableCell label="Trigger">
+                  {run.trigger === "MANUAL" ? "Manual" : "Nightly"}
+                </TableCell>
                 <TableCell label="Status">
                   <span title={run.error ?? undefined}>
-                    <Badge variant={RUN_STATUS_BADGE[run.status]}>{RUN_STATUS_LABEL[run.status]}</Badge>
+                    <Badge variant={RUN_STATUS_BADGE[run.status]}>
+                      {RUN_STATUS_LABEL[run.status]}
+                    </Badge>
                   </span>
                 </TableCell>
                 <TableCell label="Checked" numeric>
@@ -479,7 +537,9 @@ function SchoolsCard({
             {sorted.map((school) => (
               <TableRow key={school.schoolId ?? "system"}>
                 <TableCell label="School" className="text-slate-900">
-                  {school.schoolId === null ? "Platform (system assets)" : (school.schoolName ?? "Unknown school")}
+                  {school.schoolId === null
+                    ? "Platform (system assets)"
+                    : (school.schoolName ?? "Unknown school")}
                 </TableCell>
                 <TableCell label="Files" numeric>
                   {school.files.toLocaleString()}

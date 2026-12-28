@@ -46,7 +46,12 @@ function draftsFromView(view: ClassTimetableView): Record<string, CellDraft> {
     for (const day of DAYS) {
       const cell = period.cellsByDay[String(day.value)];
       drafts[cellKey(day.value, period.periodId)] = cell
-        ? { entryKind: cell.entryKind, subjectId: cell.subjectId, teacherId: cell.teacherId, label: cell.label }
+        ? {
+            entryKind: cell.entryKind,
+            subjectId: cell.subjectId,
+            teacherId: cell.teacherId,
+            label: cell.label,
+          }
         : { ...EMPTY_DRAFT };
     }
   }
@@ -95,7 +100,9 @@ export function TimetableGrid({ view, subjects, teachers, onSaved }: TimetableGr
     setDirty(new Set());
   }
 
-  const allowWeekend = useSchoolSettingsStore((state) => state.settings?.allowWeekendTimetable ?? false);
+  const allowWeekend = useSchoolSettingsStore(
+    (state) => state.settings?.allowWeekendTimetable ?? false,
+  );
   const fetchSettings = useSchoolSettingsStore((state) => state.fetchIfNeeded);
   useEffect(() => {
     fetchSettings();
@@ -233,7 +240,12 @@ export function TimetableGrid({ view, subjects, teachers, onSaved }: TimetableGr
       </div>
 
       {view.editable && (
-        <TimetableSaveBar dirtyCount={dirty.size} saving={saving} onSave={handleSave} onDiscard={discard} />
+        <TimetableSaveBar
+          dirtyCount={dirty.size}
+          saving={saving}
+          onSave={handleSave}
+          onDiscard={discard}
+        />
       )}
 
       {blocker.state === "blocked" && (
@@ -276,7 +288,13 @@ interface TimetableCellEditorProps {
 }
 
 /** Kind select, then either a Subject+Teacher pair or a free-text Activity label - see EntryKind's shape rules. */
-function TimetableCellEditor({ draft, subjects, teachers, suggestedTeachers, onChange }: TimetableCellEditorProps) {
+function TimetableCellEditor({
+  draft,
+  subjects,
+  teachers,
+  suggestedTeachers,
+  onChange,
+}: TimetableCellEditorProps) {
   return (
     <div className="space-y-1">
       <Select
@@ -287,9 +305,19 @@ function TimetableCellEditor({ draft, subjects, teachers, suggestedTeachers, onC
           if (kind === "") {
             onChange({ entryKind: "", subjectId: null, teacherId: null, label: null });
           } else if (kind === "SUBJECT") {
-            onChange({ entryKind: "SUBJECT", subjectId: draft.subjectId, teacherId: draft.teacherId, label: null });
+            onChange({
+              entryKind: "SUBJECT",
+              subjectId: draft.subjectId,
+              teacherId: draft.teacherId,
+              label: null,
+            });
           } else {
-            onChange({ entryKind: "ACTIVITY", subjectId: null, teacherId: null, label: draft.label ?? "" });
+            onChange({
+              entryKind: "ACTIVITY",
+              subjectId: null,
+              teacherId: null,
+              label: draft.label ?? "",
+            });
           }
         }}
       >

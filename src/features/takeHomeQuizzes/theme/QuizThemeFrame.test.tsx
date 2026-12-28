@@ -20,7 +20,12 @@ describe("QuizThemeFrame", () => {
   it("scopes the readable accent, background, surface and header to the quiz", () => {
     const { container } = render(
       <QuizThemeFrame
-        theme={{ ...DEFAULT_THEME_STYLE, accentColor: "#fde047", headerImageFileId: "header-1", cardOpacity: 90 }}
+        theme={{
+          ...DEFAULT_THEME_STYLE,
+          accentColor: "#fde047",
+          headerImageFileId: "header-1",
+          cardOpacity: 90,
+        }}
         images={URL_IMAGES}
       >
         <p>Question</p>

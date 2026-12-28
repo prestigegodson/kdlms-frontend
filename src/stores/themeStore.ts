@@ -1,7 +1,6 @@
 import { create } from "zustand";
 
-export type ThemeMode = "light" | "dark" | "system";
-export type ResolvedTheme = "light" | "dark";
+export type Theme = "light" | "dark";
 
 /*
  * index.html's head script repeats the key, the colours and the rules below, so the theme is right
@@ -9,61 +8,63 @@ export type ResolvedTheme = "light" | "dark";
  */
 const STORAGE_KEY = "kdlms.theme";
 /** The phone's browser bar: brand in light, the header's colour in dark. */
-const BAR_COLOR: Record<ResolvedTheme, string> = { light: "#3B4FD9", dark: "#1a2438" };
+const BAR_COLOR: Record<Theme, string> = { light: "#3B4FD9", dark: "#1a2438" };
 
 interface ThemeState {
-  /** What the user chose. */
-  mode: ThemeMode;
-  /** What is showing: `mode`, with "system" worked out. */
-  resolved: ResolvedTheme;
-  setMode: (mode: ThemeMode) => void;
+  /** What is showing. */
+  theme: Theme;
+  setTheme: (theme: Theme) => void;
 }
 
 /** Kept here because old Safari can drop the listeners of a list nothing refers to. */
 let systemDark: MediaQueryList | null = null;
+/** What the user picked, or null to follow the device. */
+let chosen: Theme | null = null;
 
-function savedMode(): ThemeMode {
+function savedTheme(): Theme | null {
   try {
     const saved = window.localStorage.getItem(STORAGE_KEY);
-    return saved === "light" || saved === "dark" ? saved : "system";
+    return saved === "light" || saved === "dark" ? saved : null;
   } catch {
-    return "system";
+    return null;
   }
 }
 
-function apply(mode: ThemeMode): void {
-  const resolved = mode === "system" ? (systemDark?.matches ? "dark" : "light") : mode;
-  document.documentElement.classList.toggle("dark", resolved === "dark");
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", BAR_COLOR[resolved]);
-  useThemeStore.setState({ mode, resolved });
+function apply(): void {
+  const theme = chosen ?? (systemDark?.matches ? "dark" : "light");
+  document.documentElement.classList.toggle("dark", theme === "dark");
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", BAR_COLOR[theme]);
+  useThemeStore.setState({ theme });
 }
 
 /**
- * Light, dark or the device's own setting. It belongs to the device rather than the user, so
- * `authStore.logout()` does not reset it (like `installPromptStore`).
+ * Light or dark: the device's own setting until the user picks one. The pick belongs to the device
+ * rather than the user, so `authStore.logout()` does not reset it (like `installPromptStore`).
  */
 export const useThemeStore = create<ThemeState>()(() => ({
-  mode: "system",
-  resolved: "light",
-  setMode: (mode) => {
+  theme: "light",
+  setTheme: (theme) => {
+    chosen = theme;
     try {
-      window.localStorage.setItem(STORAGE_KEY, mode);
+      window.localStorage.setItem(STORAGE_KEY, theme);
     } catch {
       // Storage is blocked: the choice lasts until the page reloads.
     }
-    apply(mode);
+    apply();
   },
 }));
 
 /** Applies the saved choice, then follows the system setting and other tabs. Called once, from main.tsx. */
 export function initTheme(): void {
   systemDark = window.matchMedia?.("(prefers-color-scheme: dark)") ?? null;
-  apply(savedMode());
-  systemDark?.addEventListener("change", () => apply(useThemeStore.getState().mode));
+  chosen = savedTheme();
+  apply();
+  systemDark?.addEventListener("change", apply);
   window.addEventListener("storage", (event) => {
     // A null key means the other tab cleared everything.
     if (event.key === STORAGE_KEY || event.key === null) {
-      apply(savedMode());
+      chosen = savedTheme();
+      apply();
     }
   });
 }

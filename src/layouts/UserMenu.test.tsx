@@ -168,7 +168,11 @@ describe("UserMenu", () => {
         accessToken: "impersonation-access",
         refreshToken: null,
         impersonation: { sessionId: "session-1", expiresAt: "2026-01-01T01:00:00Z" },
-        stashedSession: { user: USER, accessToken: "sysadmin-access", refreshToken: "sysadmin-refresh" },
+        stashedSession: {
+          user: USER,
+          accessToken: "sysadmin-access",
+          refreshToken: "sysadmin-refresh",
+        },
       });
     });
 
@@ -218,8 +222,16 @@ describe("UserMenu", () => {
         user: WARD,
         accessToken: "ward-access",
         refreshToken: null,
-        impersonation: { sessionId: "session-w", expiresAt: "2026-01-01T01:00:00Z", kind: "GUARDIAN" },
-        stashedSession: { user: GUARDIAN, accessToken: "guardian-access", refreshToken: "guardian-refresh" },
+        impersonation: {
+          sessionId: "session-w",
+          expiresAt: "2026-01-01T01:00:00Z",
+          kind: "GUARDIAN",
+        },
+        stashedSession: {
+          user: GUARDIAN,
+          accessToken: "guardian-access",
+          refreshToken: "guardian-refresh",
+        },
       });
     });
 
@@ -228,7 +240,9 @@ describe("UserMenu", () => {
       renderMenu(WARD);
 
       await user.click(screen.getByRole("button", { name: "Account menu" }));
-      expect(screen.queryByRole("menuitem", { name: "Stop impersonating" })).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("menuitem", { name: "Stop impersonating" }),
+      ).not.toBeInTheDocument();
       await user.click(screen.getByRole("menuitem", { name: "Back to my account" }));
 
       expect(await screen.findByText("Guardian home")).toBeInTheDocument();

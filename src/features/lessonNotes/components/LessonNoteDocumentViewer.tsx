@@ -30,7 +30,11 @@ interface LessonNoteDocumentViewerProps {
 export function LessonNoteDocumentViewer({ document, fetchFile }: LessonNoteDocumentViewerProps) {
   // Each piece of state remembers which file it belongs to, so swapping files reads as "loading"
   // straight away instead of resetting state inside the effects.
-  const [loaded, setLoaded] = useState<{ fileId: string; blob: Blob; pdfUrl: string | null } | null>(null);
+  const [loaded, setLoaded] = useState<{
+    fileId: string;
+    blob: Blob;
+    pdfUrl: string | null;
+  } | null>(null);
   const [failure, setFailure] = useState<{ fileId: string; message: string } | null>(null);
   const [renderedBlob, setRenderedBlob] = useState<Blob | null>(null);
   const docxContainer = useRef<HTMLDivElement>(null);
@@ -160,8 +164,8 @@ export function LessonNoteDocumentViewer({ document, fetchFile }: LessonNoteDocu
       )}
       {contentType === DOC_TYPE && (
         <Alert variant="info">
-          Word 97-2003 (.doc) files can't be previewed in the browser. Download it to read it, or save it as .docx
-          and upload it again to view it here.
+          Word 97-2003 (.doc) files can't be previewed in the browser. Download it to read it, or
+          save it as .docx and upload it again to view it here.
         </Alert>
       )}
     </div>
@@ -174,7 +178,9 @@ export function LessonNoteDocumentViewer({ document, fetchFile }: LessonNoteDocu
  * anchors survive, and they open in a new tab. Anything script-shaped is removed outright.
  */
 function neutralizeRenderedDocument(container: HTMLElement) {
-  container.querySelectorAll("script, iframe, object, embed, form").forEach((element) => element.remove());
+  container
+    .querySelectorAll("script, iframe, object, embed, form")
+    .forEach((element) => element.remove());
   container.querySelectorAll("*").forEach((element) => {
     for (const attribute of Array.from(element.attributes)) {
       if (attribute.name.toLowerCase().startsWith("on")) element.removeAttribute(attribute.name);

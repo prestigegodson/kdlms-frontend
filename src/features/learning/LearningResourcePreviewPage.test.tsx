@@ -50,7 +50,13 @@ const BASE_RESOURCE: learningApi.LearningResourceView = {
   position: 0,
   availableFrom: null,
   availableUntil: null,
-  actions: { canEdit: true, canPublish: false, canUnpublish: true, canArchive: true, canDelete: false },
+  actions: {
+    canEdit: true,
+    canPublish: false,
+    canUnpublish: true,
+    canArchive: true,
+    canDelete: false,
+  },
   updatedAt: "2026-08-15T09:00:00Z",
 };
 
@@ -73,7 +79,9 @@ describe("LearningResourcePreviewPage", () => {
       ...BASE_RESOURCE,
       bodyHtml: '<p>Halves and <img data-file-id="img-1" alt="diagram" /></p>',
     });
-    vi.mocked(filesApi.downloadFile).mockResolvedValue(new Blob(["fake-png"], { type: "image/png" }));
+    vi.mocked(filesApi.downloadFile).mockResolvedValue(
+      new Blob(["fake-png"], { type: "image/png" }),
+    );
 
     renderPage();
 
@@ -88,7 +96,9 @@ describe("LearningResourcePreviewPage", () => {
       resourceType: "PDF",
       fileId: "file-1",
     });
-    vi.mocked(filesApi.downloadFile).mockResolvedValue(new Blob(["%PDF"], { type: "application/pdf" }));
+    vi.mocked(filesApi.downloadFile).mockResolvedValue(
+      new Blob(["%PDF"], { type: "application/pdf" }),
+    );
 
     renderPage();
 
@@ -106,7 +116,10 @@ describe("LearningResourcePreviewPage", () => {
       durationSeconds: 300,
     });
     const signed = "https://bucket.example/school/2026/file-1.mp4?X-Amz-Signature=abc";
-    vi.mocked(filesApi.getFileMediaUrl).mockResolvedValue({ url: signed, expiresAt: "2026-10-09T12:00:00Z" });
+    vi.mocked(filesApi.getFileMediaUrl).mockResolvedValue({
+      url: signed,
+      expiresAt: "2026-10-09T12:00:00Z",
+    });
 
     renderPage();
 
@@ -127,7 +140,9 @@ describe("LearningResourcePreviewPage", () => {
     renderPage();
 
     const iframe = await screen.findByTitle("Fractions Explainer");
-    expect(iframe.getAttribute("src")).toBe("https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ");
+    expect(iframe.getAttribute("src")).toBe(
+      "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?enablejsapi=1",
+    );
   });
 
   it("shows no mark-as-done control and no comment composer - both are a student's own interaction", async () => {
@@ -198,9 +213,18 @@ describe("LearningResourcePreviewPage", () => {
     vi.mocked(learningApi.getLearningResource).mockResolvedValue({
       ...BASE_RESOURCE,
       status: "DRAFT",
-      actions: { canEdit: true, canPublish: true, canUnpublish: false, canArchive: true, canDelete: true },
+      actions: {
+        canEdit: true,
+        canPublish: true,
+        canUnpublish: false,
+        canArchive: true,
+        canDelete: true,
+      },
     });
-    vi.mocked(learningApi.publishLearningResource).mockResolvedValue({ ...BASE_RESOURCE, status: "PUBLISHED" });
+    vi.mocked(learningApi.publishLearningResource).mockResolvedValue({
+      ...BASE_RESOURCE,
+      status: "PUBLISHED",
+    });
     const user = userEvent.setup();
 
     renderPage();

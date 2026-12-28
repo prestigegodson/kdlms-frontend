@@ -4,10 +4,20 @@ import { useThemeStore } from "@/stores/themeStore";
 
 /** The slice of Google Identity Services (https://accounts.google.com/gsi/client) this app uses. */
 interface GoogleAccountsId {
-  initialize: (config: { client_id: string; callback: (response: { credential?: string }) => void }) => void;
+  initialize: (config: {
+    client_id: string;
+    callback: (response: { credential?: string }) => void;
+  }) => void;
   renderButton: (
     parent: HTMLElement,
-    options: { theme?: string; size?: string; text?: string; shape?: string; width?: number; logo_alignment?: string },
+    options: {
+      theme?: string;
+      size?: string;
+      text?: string;
+      shape?: string;
+      width?: number;
+      logo_alignment?: string;
+    },
   ) => void;
 }
 
@@ -67,7 +77,7 @@ export function GoogleSignInButton({ mode, onCredential, after }: GoogleSignInBu
   const callbackRef = useRef(onCredential);
   const [clientId, setClientId] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
-  const theme = useThemeStore((state) => state.resolved);
+  const theme = useThemeStore((state) => state.theme);
 
   useEffect(() => {
     callbackRef.current = onCredential;

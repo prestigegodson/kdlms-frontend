@@ -49,7 +49,7 @@ export function TourRunner({ portal, role }: TourRunnerProps) {
   const location = useLocation();
   const pathname = normalisePath(location.pathname);
   const belowLg = useMediaQuery(BELOW_LG_QUERY);
-  const theme = useThemeStore((state) => state.resolved);
+  const theme = useThemeStore((state) => state.theme);
   const impersonating = useAuthStore((state) => state.impersonation !== null);
   const status = useOnboardingStore((state) => state.status);
   const autoStart = useOnboardingStore((state) => state.autoStart);
@@ -128,11 +128,26 @@ export function TourRunner({ portal, role }: TourRunnerProps) {
     const saved = progress[pageTour.key];
     const timer = window.setTimeout(() => {
       start(pageTour.key, {
-        startIndex: saved && saved.version === pageTour.version && saved.status === "IN_PROGRESS" ? saved.stepIndex : 0,
+        startIndex:
+          saved && saved.version === pageTour.version && saved.status === "IN_PROGRESS"
+            ? saved.stepIndex
+            : 0,
       });
     }, PAGE_TOUR_DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, [status, active, impersonating, autoStart, agentBusy, portal, role, visibleNavHrefs, progress, pathname, start]);
+  }, [
+    status,
+    active,
+    impersonating,
+    autoStart,
+    agentBusy,
+    portal,
+    role,
+    visibleNavHrefs,
+    progress,
+    pathname,
+    start,
+  ]);
 
   const joyrideSteps: Step[] = useMemo(
     () =>
@@ -199,7 +214,13 @@ export function TourRunner({ portal, role }: TourRunnerProps) {
       tooltipComponent={TourCard}
       loaderComponent={null}
       scrollToFirstStep
-      locale={{ back: "Back", close: "Skip guide", last: "Finish", next: "Next", skip: "Skip tour" }}
+      locale={{
+        back: "Back",
+        close: "Skip guide",
+        last: "Finish",
+        next: "Next",
+        skip: "Skip tour",
+      }}
       floatingOptions={{ hideArrow: belowLg }}
       options={{
         buttons: ["back", "close", "primary", "skip"],

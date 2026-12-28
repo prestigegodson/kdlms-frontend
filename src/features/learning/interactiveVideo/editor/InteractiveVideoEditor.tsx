@@ -1,4 +1,13 @@
-import { DndContext, PointerSensor, TouchSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
+import {
+  DndContext,
+  PointerSensor,
+  TouchSensor,
+  useDraggable,
+  useDroppable,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from "@dnd-kit/core";
 import {
   useMemo,
   useRef,
@@ -9,15 +18,28 @@ import {
   type RefObject,
   type TouchEvent as ReactTouchEvent,
 } from "react";
-import type { InteractiveItem, InteractiveItemType, InteractiveVideoDocument, InteractiveVideoProblem } from "@/api/learning";
+import type {
+  InteractiveItem,
+  InteractiveItemType,
+  InteractiveVideoDocument,
+  InteractiveVideoProblem,
+} from "@/api/learning";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { ITEM_TYPES, itemTitle, itemTypeLabel, newItem, newItemId } from "../defaults";
 import { activeItems, formatTimecode, isInteractive, outOfRangeIds } from "../engine";
 import type { RenderImage } from "../player/ItemBody";
-import { InteractiveVideoPlayer, type InteractiveVideoSource } from "../player/InteractiveVideoPlayer";
-import { HtmlVideoSource, YouTubeVideoSource, type VideoController, type VideoSourceEvents } from "../player/videoSources";
+import {
+  InteractiveVideoPlayer,
+  type InteractiveVideoSource,
+} from "../player/InteractiveVideoPlayer";
+import {
+  HtmlVideoSource,
+  YouTubeVideoSource,
+  type VideoController,
+  type VideoSourceEvents,
+} from "../player/videoSources";
 import { ItemForm } from "./ItemForm";
 
 const OUT_OF_RANGE_MESSAGE = "Ends after the video does - move it inside the video.";
@@ -77,7 +99,11 @@ export function InteractiveVideoEditor({
   const problemsByItem = useMemo(() => {
     const map = new Map<string, string[]>();
     for (const problem of serverProblems) {
-      if (problem.itemId && !edited.has(problem.itemId) && problem.message !== OUT_OF_RANGE_MESSAGE) {
+      if (
+        problem.itemId &&
+        !edited.has(problem.itemId) &&
+        problem.message !== OUT_OF_RANGE_MESSAGE
+      ) {
         map.set(problem.itemId, [...(map.get(problem.itemId) ?? []), problem.message]);
       }
     }
@@ -133,7 +159,11 @@ export function InteractiveVideoEditor({
     if (!type || event.over?.id !== "iv-stage" || !dropped || !stage) {
       return;
     }
-    addItem(type, (dropped.left - stage.left) / stage.width, (dropped.top - stage.top) / stage.height);
+    addItem(
+      type,
+      (dropped.left - stage.left) / stage.width,
+      (dropped.top - stage.top) / stage.height,
+    );
   }
 
   const editedDocument: InteractiveVideoDocument = { schemaVersion: 1, items };
@@ -145,29 +175,40 @@ export function InteractiveVideoEditor({
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm text-slate-600">
-              Drag an item onto the video where it should appear, or click one to add it in the middle.
-              It starts at the current time.
+              Drag an item onto the video where it should appear, or click one to add it in the
+              middle. It starts at the current time.
             </p>
-            <Button type="button" size="sm" variant="secondary" onClick={() => setPreviewing((value) => !value)}>
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              onClick={() => setPreviewing((value) => !value)}
+            >
               {previewing ? "Back to editing" : "Preview as student"}
             </Button>
           </div>
 
           {failed && (
             <Alert variant="error">
-              The video couldn&apos;t be loaded. Check the YouTube link (the video may be private, removed, or not
-              allow embedding) or the uploaded file.
+              The video couldn&apos;t be loaded. Check the YouTube link (the video may be private,
+              removed, or not allow embedding) or the uploaded file.
             </Alert>
           )}
           {outOfRange.size > 0 && (
             <Alert variant="warning">
-              {outOfRange.size} item{outOfRange.size === 1 ? "" : "s"} fall{outOfRange.size === 1 ? "s" : ""} after the
-              end of the video. They&apos;re kept, but the video can&apos;t be published until they&apos;re moved.
+              {outOfRange.size} item{outOfRange.size === 1 ? "" : "s"} fall
+              {outOfRange.size === 1 ? "s" : ""} after the end of the video. They&apos;re kept, but
+              the video can&apos;t be published until they&apos;re moved.
             </Alert>
           )}
 
           {previewing ? (
-            <InteractiveVideoPlayer document={editedDocument} source={source} title={title} renderImage={renderImage} />
+            <InteractiveVideoPlayer
+              document={editedDocument}
+              source={source}
+              title={title}
+              renderImage={renderImage}
+            />
           ) : (
             <>
               <div className="flex flex-wrap gap-2" role="toolbar" aria-label="Add an item">
@@ -190,12 +231,23 @@ export function InteractiveVideoEditor({
                 <div className="space-y-2">
                   <Stage stageRef={stageRef}>
                     {source.kind === "file" ? (
-                      source.url && <HtmlVideoSource url={source.url} title={title} onUrlExpired={source.onUrlExpired} events={events} />
+                      source.url && (
+                        <HtmlVideoSource
+                          url={source.url}
+                          title={title}
+                          onUrlExpired={source.onUrlExpired}
+                          events={events}
+                        />
+                      )
                     ) : (
                       <YouTubeVideoSource videoId={source.videoId} events={events} />
                     )}
                     {/* Shield over the video: a click on empty stage deselects rather than reaching YouTube's iframe. */}
-                    <div className="absolute inset-0" onClick={() => setSelectedId(null)} aria-hidden="true" />
+                    <div
+                      className="absolute inset-0"
+                      onClick={() => setSelectedId(null)}
+                      aria-hidden="true"
+                    />
                     {onStage.map((item) => (
                       <StageItem
                         key={item.id}
@@ -221,7 +273,9 @@ export function InteractiveVideoEditor({
                       size="sm"
                       variant="secondary"
                       disabled={!ready}
-                      onClick={() => (playing ? controllerRef.current?.pause() : controllerRef.current?.play())}
+                      onClick={() =>
+                        playing ? controllerRef.current?.pause() : controllerRef.current?.play()
+                      }
                     >
                       {playing ? "Pause" : "Play"}
                     </Button>
@@ -275,7 +329,11 @@ export function InteractiveVideoEditor({
                           y: Math.min(selected.y + 0.03, 1 - selected.h),
                           content: {
                             ...selected.content,
-                            options: selected.content.options?.map((option) => ({ ...option, id: newItemId() })) ?? null,
+                            options:
+                              selected.content.options?.map((option) => ({
+                                ...option,
+                                id: newItemId(),
+                              })) ?? null,
                           },
                         };
                         setItems((current) => [...current, copy]);
@@ -284,7 +342,8 @@ export function InteractiveVideoEditor({
                     />
                   ) : (
                     <p className="text-sm text-slate-500">
-                      Select an item on the video or in the list to edit it - or drag a new one onto the video.
+                      Select an item on the video or in the list to edit it - or drag a new one onto
+                      the video.
                     </p>
                   )}
                 </aside>
@@ -322,7 +381,11 @@ function ToolbarChip({
     data: { type },
   });
   const style: CSSProperties | undefined = transform
-    ? { transform: `translate3d(${transform.x}px, ${transform.y}px, 0)`, zIndex: 20, position: "relative" }
+    ? {
+        transform: `translate3d(${transform.x}px, ${transform.y}px, 0)`,
+        zIndex: 20,
+        position: "relative",
+      }
     : undefined;
   return (
     <button
@@ -342,7 +405,13 @@ function ToolbarChip({
   );
 }
 
-function Stage({ stageRef, children }: { stageRef: RefObject<HTMLDivElement | null>; children: ReactNode }) {
+function Stage({
+  stageRef,
+  children,
+}: {
+  stageRef: RefObject<HTMLDivElement | null>;
+  children: ReactNode;
+}) {
   const { setNodeRef, isOver } = useDroppable({ id: "iv-stage" });
   return (
     <div
@@ -437,7 +506,11 @@ function StageItem({
     height: button ? undefined : `${item.h * 100}%`,
     background: item.style?.transparent ? "transparent" : (item.style?.background ?? undefined),
   };
-  const ring = flagged ? "ring-2 ring-red-500" : selected ? "ring-2 ring-amber-400" : "ring-1 ring-white/60";
+  const ring = flagged
+    ? "ring-2 ring-red-500"
+    : selected
+      ? "ring-2 ring-amber-400"
+      : "ring-1 ring-white/60";
 
   return (
     <div
@@ -510,7 +583,10 @@ function Timeline({
   // The timeline spans the video, or the furthest item when one runs past its end.
   const span = Math.max(length, ...items.map((item) => item.end), 1);
   return (
-    <ol className="divide-y divide-slate-100 rounded-card border border-slate-200" aria-label="Items in time order">
+    <ol
+      className="divide-y divide-slate-100 rounded-card border border-slate-200"
+      aria-label="Items in time order"
+    >
       {sorted.map((item) => (
         <li key={item.id}>
           <button
@@ -531,16 +607,27 @@ function Timeline({
             <span className="relative h-2 rounded-full bg-slate-100" aria-hidden="true">
               <span
                 className={`absolute inset-y-0 rounded-full ${flagged.has(item.id) ? "bg-red-400" : "bg-brand-400"}`}
-                style={{ left: `${(item.start / span) * 100}%`, width: `${Math.max(1, ((item.end - item.start) / span) * 100)}%` }}
+                style={{
+                  left: `${(item.start / span) * 100}%`,
+                  width: `${Math.max(1, ((item.end - item.start) / span) * 100)}%`,
+                }}
               />
               {length > 0 && length < span && (
-                <span className="absolute inset-y-[-3px] w-0.5 bg-slate-500" style={{ left: `${(length / span) * 100}%` }} />
+                <span
+                  className="absolute inset-y-[-3px] w-0.5 bg-slate-500"
+                  style={{ left: `${(length / span) * 100}%` }}
+                />
               )}
-              <span className="absolute inset-y-[-3px] w-0.5 bg-amber-500" style={{ left: `${(Math.min(time, span) / span) * 100}%` }} />
+              <span
+                className="absolute inset-y-[-3px] w-0.5 bg-amber-500"
+                style={{ left: `${(Math.min(time, span) / span) * 100}%` }}
+              />
             </span>
             <span className="text-xs tabular-nums text-slate-600">
               {formatTimecode(item.start)}–{formatTimecode(item.end)}
-              {flagged.has(item.id) && <span className="ml-2 font-medium text-red-600">Needs attention</span>}
+              {flagged.has(item.id) && (
+                <span className="ml-2 font-medium text-red-600">Needs attention</span>
+              )}
             </span>
           </button>
         </li>

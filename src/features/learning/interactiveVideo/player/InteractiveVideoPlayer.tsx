@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+} from "react";
 import type { InteractiveItem, InteractiveVideoDocument } from "@/api/learning";
 import { Button } from "@/components/ui/Button";
 import { Spinner } from "@/components/ui/Spinner";
@@ -20,7 +28,12 @@ import {
 } from "../engine";
 import { ItemBody, type RenderImage } from "./ItemBody";
 import { useElementWidth } from "./useElementWidth";
-import { HtmlVideoSource, YouTubeVideoSource, type VideoController, type VideoSourceEvents } from "./videoSources";
+import {
+  HtmlVideoSource,
+  YouTubeVideoSource,
+  type VideoController,
+  type VideoSourceEvents,
+} from "./videoSources";
 
 /** Below this stage width posters collapse to buttons that open in the dialog - they'd cover the picture otherwise. */
 export const COMPACT_STAGE_WIDTH = 640;
@@ -225,7 +238,10 @@ export function InteractiveVideoPlayer({
         crossed.forEach((item) => pausedForRef.current.add(item.id));
         controller.pause();
         const toOpen = crossed.find(
-          (item) => item.type !== "NAV_HOTSPOT" && (item.displayAs === "BUTTON" || compact) && isInteractive(item.type),
+          (item) =>
+            item.type !== "NAV_HOTSPOT" &&
+            (item.displayAs === "BUTTON" || compact) &&
+            isInteractive(item.type),
         );
         if (toOpen) {
           setDialog({ itemId: toOpen.id, resumeOnClose: true });
@@ -262,10 +278,12 @@ export function InteractiveVideoPlayer({
   }, []);
 
   function toggleFullscreen() {
-    const doc = document as Document & { webkitExitFullscreen?: () => void; webkitFullscreenElement?: Element | null };
+    const doc = document as Document & {
+      webkitExitFullscreen?: () => void;
+      webkitFullscreenElement?: Element | null;
+    };
     const container = containerRef.current as
-      | (HTMLDivElement & { webkitRequestFullscreen?: () => void })
-      | null;
+      (HTMLDivElement & { webkitRequestFullscreen?: () => void }) | null;
     if (pseudoFullscreen) {
       setPseudoFullscreen(false);
       return;
@@ -289,7 +307,7 @@ export function InteractiveVideoPlayer({
   }
 
   const visible = useMemo(() => activeItems(items, time), [items, time]);
-  const dialogItem = dialog ? items.find((item) => item.id === dialog.itemId) ?? null : null;
+  const dialogItem = dialog ? (items.find((item) => item.id === dialog.itemId) ?? null) : null;
   const fullscreen = nativeFullscreen || pseudoFullscreen;
 
   const graded = items.filter((item) => isGraded(item.type));
@@ -311,7 +329,11 @@ export function InteractiveVideoPlayer({
       ref={containerRef}
       onKeyDown={handleKeyDown}
       className={`relative flex flex-col overflow-hidden bg-black ${
-        pseudoFullscreen ? "fixed inset-0 z-50" : fullscreen ? "h-full w-full" : "w-full rounded-card border border-slate-200"
+        pseudoFullscreen
+          ? "fixed inset-0 z-50"
+          : fullscreen
+            ? "h-full w-full"
+            : "w-full rounded-card border border-slate-200"
       }`}
     >
       {/* 16:9 via padding-top, not `aspect-ratio` - Chrome 64 / iOS 12 (the browser floor) lack it and every child here is absolutely positioned. */}
@@ -322,7 +344,12 @@ export function InteractiveVideoPlayer({
       >
         {source.kind === "file" ? (
           source.url && !source.error ? (
-            <HtmlVideoSource url={source.url} title={title} onUrlExpired={source.onUrlExpired} events={events} />
+            <HtmlVideoSource
+              url={source.url}
+              title={title}
+              onUrlExpired={source.onUrlExpired}
+              events={events}
+            />
           ) : null
         ) : (
           <YouTubeVideoSource videoId={source.videoId} events={events} />
@@ -359,7 +386,8 @@ export function InteractiveVideoPlayer({
 
         {failed && (
           <div className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-white">
-            This video couldn&apos;t be played. It may have been removed, or its owner may not allow it to be embedded.
+            This video couldn&apos;t be played. It may have been removed, or its owner may not allow
+            it to be embedded.
           </div>
         )}
 
@@ -377,7 +405,8 @@ export function InteractiveVideoPlayer({
             <p className="text-lg font-semibold">You&apos;ve reached the end</p>
             {graded.length > 0 && (
               <p className="text-sm text-white/80">
-                You answered {correctCount} of {graded.length} question{graded.length === 1 ? "" : "s"} correctly.
+                You answered {correctCount} of {graded.length} question
+                {graded.length === 1 ? "" : "s"} correctly.
               </p>
             )}
             <Button
@@ -447,7 +476,11 @@ export function InteractiveVideoPlayer({
   );
 }
 
-const BUTTON_SIZES = { S: "h-8 min-w-8 text-xs", M: "h-10 min-w-10 text-sm", L: "h-12 min-w-12 text-base" } as const;
+const BUTTON_SIZES = {
+  S: "h-8 min-w-8 text-xs",
+  M: "h-10 min-w-10 text-sm",
+  L: "h-12 min-w-12 text-base",
+} as const;
 
 /** One item on the stage: a hotspot region, a poster box, or a button that opens the dialog. */
 function ItemHost({
@@ -493,7 +526,9 @@ function ItemHost({
     );
   }
 
-  const background = item.style?.transparent ? "transparent" : item.style?.background ?? undefined;
+  const background = item.style?.transparent
+    ? "transparent"
+    : (item.style?.background ?? undefined);
 
   if (item.displayAs === "POSTER" && !compact) {
     const clickable = item.goTo != null;
@@ -527,7 +562,11 @@ function ItemHost({
       style={{ left: box.left, top: box.top, background: background ?? undefined }}
       onClick={onOpen}
       className={`absolute flex max-w-[45%] items-center gap-2 rounded-full px-3 font-medium shadow-lg ring-2 ring-white/70 ${size} ${
-        background ? "text-white" : answered ? "bg-green-600 text-white" : "bg-brand-500 text-white hover:bg-brand-600"
+        background
+          ? "text-white"
+          : answered
+            ? "bg-green-600 text-white"
+            : "bg-brand-500 text-white hover:bg-brand-600"
       }`}
     >
       <span aria-hidden="true">{answered ? "✓" : "+"}</span>
@@ -598,7 +637,11 @@ function ControlBar({
                 <span
                   key={item.id}
                   className={`absolute h-1.5 w-1.5 -translate-x-1/2 rounded-full ${
-                    outcomes[item.id] !== undefined ? "bg-green-400" : item.mandatory !== "NONE" ? "bg-amber-400" : "bg-white/70"
+                    outcomes[item.id] !== undefined
+                      ? "bg-green-400"
+                      : item.mandatory !== "NONE"
+                        ? "bg-amber-400"
+                        : "bg-white/70"
                   }`}
                   style={{ left: `${Math.min(100, (item.start / length) * 100)}%` }}
                 />

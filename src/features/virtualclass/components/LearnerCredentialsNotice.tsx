@@ -27,8 +27,8 @@ export function LearnerCredentialsNotice({
   return (
     <div className="space-y-3">
       <Alert variant="warning" title="Shown only now">
-        Share these with {learnerName} or their parent directly. They'll choose their own password the first
-        time they sign in.
+        Share these with {learnerName} or their parent directly. They'll choose their own password
+        the first time they sign in.
       </Alert>
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
         <dt className="text-slate-500">Login id</dt>

@@ -44,12 +44,12 @@ describe("themeStore", () => {
   it("follows the system by default, and live", () => {
     const setSystem = stubSystem(true);
     initTheme();
-    expect(useThemeStore.getState()).toMatchObject({ mode: "system", resolved: "dark" });
+    expect(useThemeStore.getState()).toMatchObject({ theme: "dark" });
     expect(isDark()).toBe(true);
     expect(barColor()).toBe("#1a2438");
 
     setSystem(false);
-    expect(useThemeStore.getState().resolved).toBe("light");
+    expect(useThemeStore.getState().theme).toBe("light");
     expect(isDark()).toBe(false);
     expect(barColor()).toBe("#3B4FD9");
   });
@@ -57,13 +57,13 @@ describe("themeStore", () => {
   it("is light when the browser can't report a system theme", () => {
     vi.stubGlobal("matchMedia", undefined);
     initTheme();
-    expect(useThemeStore.getState()).toMatchObject({ mode: "system", resolved: "light" });
+    expect(useThemeStore.getState()).toMatchObject({ theme: "light" });
   });
 
   it("saves the choice, restores it, and then ignores the system", () => {
     const setSystem = stubSystem(false);
     initTheme();
-    useThemeStore.getState().setMode("dark");
+    useThemeStore.getState().setTheme("dark");
     expect(localStorage.getItem(KEY)).toBe("dark");
 
     resetPage();
@@ -74,11 +74,12 @@ describe("themeStore", () => {
     expect(isDark()).toBe(true);
   });
 
-  it("treats an invalid saved value as system", () => {
-    localStorage.setItem(KEY, "purple");
+  // "system" was an option once, so some devices still have it saved.
+  it.each(["system", "purple"])("follows the system when %s is saved", (saved) => {
+    localStorage.setItem(KEY, saved);
     stubSystem(true);
     initTheme();
-    expect(useThemeStore.getState()).toMatchObject({ mode: "system", resolved: "dark" });
+    expect(useThemeStore.getState()).toMatchObject({ theme: "dark" });
   });
 
   it("still switches when storage is blocked", () => {
@@ -92,7 +93,7 @@ describe("themeStore", () => {
       },
     });
     initTheme();
-    useThemeStore.getState().setMode("dark");
+    useThemeStore.getState().setTheme("dark");
     expect(isDark()).toBe(true);
     setSystem(false);
     expect(isDark()).toBe(true);
@@ -108,16 +109,16 @@ describe("themeStore", () => {
     expect(isDark()).toBe(true);
     localStorage.clear();
     window.dispatchEvent(new StorageEvent("storage", { key: null }));
-    expect(useThemeStore.getState().mode).toBe("system");
+    expect(useThemeStore.getState().theme).toBe("light");
   });
 
   it("keeps the choice on logout", () => {
     vi.mocked(authApi.logout).mockResolvedValue(undefined);
     stubSystem(false);
     initTheme();
-    useThemeStore.getState().setMode("dark");
+    useThemeStore.getState().setTheme("dark");
     useAuthStore.getState().logout();
-    expect(useThemeStore.getState().mode).toBe("dark");
+    expect(useThemeStore.getState().theme).toBe("dark");
     expect(localStorage.getItem(KEY)).toBe("dark");
     expect(isDark()).toBe(true);
   });

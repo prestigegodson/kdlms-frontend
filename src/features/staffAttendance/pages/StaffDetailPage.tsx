@@ -33,7 +33,14 @@ import { Modal } from "@/components/ui/Modal";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Select } from "@/components/ui/Select";
 import { Skeleton } from "@/components/ui/Skeleton";
-import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from "@/components/ui/Table";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeaderCell,
+  TableRow,
+} from "@/components/ui/Table";
 import { Textarea } from "@/components/ui/Textarea";
 import { useAuthStore } from "@/stores/authStore";
 import { useBranchStore } from "@/stores/branchStore";
@@ -74,7 +81,10 @@ export function StaffDetailPage() {
         setRow(roster.staff.find((staff) => staff.staffMemberId === staffMemberId) ?? null);
         setHistory(loaded);
       })
-      .catch((err: unknown) => !cancelled && setError(getErrorMessage(err, "Failed to load this staff member")));
+      .catch(
+        (err: unknown) =>
+          !cancelled && setError(getErrorMessage(err, "Failed to load this staff member")),
+      );
     return () => {
       cancelled = true;
     };
@@ -83,7 +93,11 @@ export function StaffDetailPage() {
   if (error) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Staff member" backTo="/school/staff-attendance" backLabel="Staff & clock-in" />
+        <PageHeader
+          title="Staff member"
+          backTo="/school/staff-attendance"
+          backLabel="Staff & clock-in"
+        />
         <Alert variant="error">{error}</Alert>
       </div>
     );
@@ -96,7 +110,11 @@ export function StaffDetailPage() {
     <div className="space-y-6">
       <PageHeader
         title={history.name}
-        description={row ? `${staffRoleLabel(row)}${row.devicePin ? ` · Terminal PIN ${row.devicePin}` : ""}` : undefined}
+        description={
+          row
+            ? `${staffRoleLabel(row)}${row.devicePin ? ` · Terminal PIN ${row.devicePin}` : ""}`
+            : undefined
+        }
         backTo="/school/staff-attendance"
         backLabel="Staff & clock-in"
         actions={row && <ActiveToggle row={row} onChanged={reload} />}
@@ -165,11 +183,14 @@ function EnrollmentCard({
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
-    listPasskeys(staffMemberId).then(setPasskeys).catch(() => setPasskeys([]));
+    listPasskeys(staffMemberId)
+      .then(setPasskeys)
+      .catch(() => setPasskeys([]));
     listDevices()
       .then((list) => {
         const usable = list.filter(
-          (device) => device.status === "ACTIVE" && (!row?.branchId || device.branchId === row.branchId),
+          (device) =>
+            device.status === "ACTIVE" && (!row?.branchId || device.branchId === row.branchId),
         );
         setDevices(usable);
         setDeviceId((current) => current || usable[0]?.id || "");
@@ -186,7 +207,10 @@ function EnrollmentCard({
     try {
       setLink(await issueEnrollmentLink(staffMemberId));
     } catch (err) {
-      setMessage({ kind: "error", text: getErrorMessage(err, "Couldn't create an enrollment link") });
+      setMessage({
+        kind: "error",
+        text: getErrorMessage(err, "Couldn't create an enrollment link"),
+      });
     } finally {
       setBusy(false);
     }
@@ -215,9 +239,13 @@ function EnrollmentCard({
       <div>
         <h2 className="text-lg font-semibold text-slate-900">How they clock in</h2>
         <div className="mt-2 flex flex-wrap gap-1">
-          {row && row.fingerprintDevices > 0 && <Badge variant="success">Fingerprint on {row.fingerprintDevices} terminal(s)</Badge>}
+          {row && row.fingerprintDevices > 0 && (
+            <Badge variant="success">Fingerprint on {row.fingerprintDevices} terminal(s)</Badge>
+          )}
           {row?.face && <Badge variant="success">Face</Badge>}
-          {activePasskeys.length > 0 && <Badge variant="info">{activePasskeys.length} phone passkey(s)</Badge>}
+          {activePasskeys.length > 0 && (
+            <Badge variant="info">{activePasskeys.length} phone passkey(s)</Badge>
+          )}
           {row && row.fingerprintDevices === 0 && !row.face && activePasskeys.length === 0 && (
             <Badge variant="warning">Not enrolled yet</Badge>
           )}
@@ -228,12 +256,18 @@ function EnrollmentCard({
       <div className="space-y-2">
         <h3 className="text-sm font-semibold text-slate-700">Fingerprint terminal</h3>
         {devices.length === 0 ? (
-          <p className="text-sm text-slate-500">No terminal in this branch yet - add one under Terminals &amp; gates.</p>
+          <p className="text-sm text-slate-500">
+            No terminal in this branch yet - add one under Terminals &amp; gates.
+          </p>
         ) : (
           <div className="flex flex-wrap items-end gap-2">
             {devices.length > 1 && (
               <FormField label="Terminal" htmlFor="enroll-device" className="w-full sm:w-56">
-                <Select id="enroll-device" value={deviceId} onChange={(e) => setDeviceId(e.target.value)}>
+                <Select
+                  id="enroll-device"
+                  value={deviceId}
+                  onChange={(e) => setDeviceId(e.target.value)}
+                >
                   {devices.map((device) => (
                     <option key={device.id} value={device.id}>
                       {device.name}
@@ -242,7 +276,12 @@ function EnrollmentCard({
                 </Select>
               </FormField>
             )}
-            <Button variant="secondary" onClick={handleDeviceEnroll} disabled={!canEnroll || !deviceId} loading={busy && !link}>
+            <Button
+              variant="secondary"
+              onClick={handleDeviceEnroll}
+              disabled={!canEnroll || !deviceId}
+              loading={busy && !link}
+            >
               Enroll fingerprint{devices.length === 1 ? ` on ${devices[0].name}` : ""}
             </Button>
           </div>
@@ -254,25 +293,41 @@ function EnrollmentCard({
         {!link ? (
           <>
             <p className="text-sm text-slate-500">
-              A one-time link (valid 24 hours) sets up a passkey that unlocks with their fingerprint or face. They
-              then clock in by scanning the gate screen.
+              A one-time link (valid 24 hours) sets up a passkey that unlocks with their fingerprint
+              or face. They then clock in by scanning the gate screen.
             </p>
-            <Button variant="secondary" onClick={handleLink} disabled={!canEnroll} loading={busy && !link}>
+            <Button
+              variant="secondary"
+              onClick={handleLink}
+              disabled={!canEnroll}
+              loading={busy && !link}
+            >
               Create phone enrollment link
             </Button>
           </>
         ) : (
           <div className="space-y-3 rounded-panel border border-slate-200 p-4">
-            <p className="text-sm text-slate-600">Have them scan this with their phone camera, or send them the link.</p>
+            <p className="text-sm text-slate-600">
+              Have them scan this with their phone camera, or send them the link.
+            </p>
             <div className="flex justify-center">
               {/* A scanner needs the white margin, in dark mode too. */}
               <div className="theme-light rounded-panel bg-white p-3">
                 <QrCode value={enrollUrl} size={200} label="Passkey enrollment link" />
               </div>
             </div>
-            <Input readOnly value={enrollUrl} onFocus={(e) => e.target.select()} aria-label="Enrollment link" />
+            <Input
+              readOnly
+              value={enrollUrl}
+              onFocus={(e) => e.target.select()}
+              aria-label="Enrollment link"
+            />
             <div className="flex flex-wrap justify-end gap-2">
-              <Button size="sm" variant="secondary" onClick={() => void navigator.clipboard?.writeText(enrollUrl)}>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => void navigator.clipboard?.writeText(enrollUrl)}
+              >
                 Copy link
               </Button>
               <Button
@@ -301,7 +356,11 @@ function EnrollmentCard({
                       : `added ${new Date(passkey.createdAt).toLocaleDateString()}`}
                   </span>
                 </span>
-                <button type="button" className="text-red-600 hover:text-red-700" onClick={() => setRevoking(passkey)}>
+                <button
+                  type="button"
+                  className="text-red-600 hover:text-red-700"
+                  onClick={() => setRevoking(passkey)}
+                >
                   Revoke
                 </button>
               </li>
@@ -346,7 +405,10 @@ function PersonalShiftCard({ row, onChanged }: { row: StaffRowView; onChanged: (
         setStart("");
         setEnd("");
       }
-      setMessage({ kind: "success", text: clear ? "Back on the branch hours." : "Personal hours saved." });
+      setMessage({
+        kind: "success",
+        text: clear ? "Back on the branch hours." : "Personal hours saved.",
+      });
       onChanged();
     } catch (err) {
       setMessage({ kind: "error", text: getErrorMessage(err, "Failed to save hours") });
@@ -374,10 +436,22 @@ function PersonalShiftCard({ row, onChanged }: { row: StaffRowView; onChanged: (
         }}
       >
         <FormField label="Starts" htmlFor="personal-shift-start" className="w-36">
-          <Input id="personal-shift-start" type="time" required value={start} onChange={(e) => setStart(e.target.value)} />
+          <Input
+            id="personal-shift-start"
+            type="time"
+            required
+            value={start}
+            onChange={(e) => setStart(e.target.value)}
+          />
         </FormField>
         <FormField label="Ends" htmlFor="personal-shift-end" className="w-36">
-          <Input id="personal-shift-end" type="time" required value={end} onChange={(e) => setEnd(e.target.value)} />
+          <Input
+            id="personal-shift-end"
+            type="time"
+            required
+            value={end}
+            onChange={(e) => setEnd(e.target.value)}
+          />
         </FormField>
         <Button type="submit" variant="secondary" loading={saving}>
           Save
@@ -437,7 +511,9 @@ function HistorySection({
                 </TableCell>
                 <TableCell label="Status">
                   <div className="flex flex-wrap gap-1">
-                    <Badge variant={DAY_STATUS_VARIANT[day.status]}>{DAY_STATUS_LABEL[day.status]}</Badge>
+                    <Badge variant={DAY_STATUS_VARIANT[day.status]}>
+                      {DAY_STATUS_LABEL[day.status]}
+                    </Badge>
                     {dayFlags(day).map((flag) => (
                       <Badge key={flag.label} variant={flag.variant}>
                         {flag.label}
@@ -466,21 +542,30 @@ function HistorySection({
       ) : (
         <ul className="divide-y divide-slate-100 rounded-panel border border-slate-200 bg-white">
           {history.events.map((event) => (
-            <li key={event.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
+            <li
+              key={event.id}
+              className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm"
+            >
               <div className={event.voidedAt ? "text-slate-400 line-through" : "text-slate-700"}>
                 <span className="font-medium">
                   {event.localDate} {formatClockTime(event.occurredAt, zone)}
                 </span>
                 <span className="ml-2">{SOURCE_LABEL[event.source]}</span>
                 {event.reason && <span className="ml-2 text-slate-500">- {event.reason}</span>}
-                {event.recordedByName && <span className="ml-1 text-slate-400">({event.recordedByName})</span>}
+                {event.recordedByName && (
+                  <span className="ml-1 text-slate-400">({event.recordedByName})</span>
+                )}
               </div>
               {event.voidedAt ? (
                 <span className="text-xs text-slate-500">
                   Voided{event.voidedByName ? ` by ${event.voidedByName}` : ""}: {event.voidReason}
                 </span>
               ) : (
-                <button type="button" className="text-slate-500 hover:text-red-600" onClick={() => setVoiding(event)}>
+                <button
+                  type="button"
+                  className="text-slate-500 hover:text-red-600"
+                  onClick={() => setVoiding(event)}
+                >
                   Void
                 </button>
               )}
@@ -545,7 +630,12 @@ function ManualEventModal({
     setSubmitting(true);
     setError(null);
     try {
-      await addManualEvent(staffMemberId, { date, time, reason, branchId: showBranch ? branchId : undefined });
+      await addManualEvent(staffMemberId, {
+        date,
+        time,
+        reason,
+        branchId: showBranch ? branchId : undefined,
+      });
       onSaved();
     } catch (err) {
       setError(getErrorMessage(err, "Failed to add the correction"));
@@ -560,15 +650,32 @@ function ManualEventModal({
         {error && <Alert variant="error">{error}</Alert>}
         <div className="grid gap-4 sm:grid-cols-2">
           <FormField label="Date" htmlFor="manual-date">
-            <DateInput id="manual-date" value={date} onChange={setDate} max={todayIn(timezone)} required />
+            <DateInput
+              id="manual-date"
+              value={date}
+              onChange={setDate}
+              max={todayIn(timezone)}
+              required
+            />
           </FormField>
           <FormField label={`Time (${timezone})`} htmlFor="manual-time">
-            <Input id="manual-time" type="time" required value={time} onChange={(e) => setTime(e.target.value)} />
+            <Input
+              id="manual-time"
+              type="time"
+              required
+              value={time}
+              onChange={(e) => setTime(e.target.value)}
+            />
           </FormField>
         </div>
         {showBranch && (
           <FormField label="Branch" htmlFor="manual-branch">
-            <Select id="manual-branch" required value={branchId} onChange={(e) => setBranchId(e.target.value)}>
+            <Select
+              id="manual-branch"
+              required
+              value={branchId}
+              onChange={(e) => setBranchId(e.target.value)}
+            >
               {branches.map((branch) => (
                 <option key={branch.id} value={branch.id}>
                   {branch.name}
@@ -577,8 +684,19 @@ function ManualEventModal({
             </Select>
           </FormField>
         )}
-        <FormField label="Reason" htmlFor="manual-reason" description="Kept in the audit log with your name.">
-          <Textarea id="manual-reason" required maxLength={500} rows={3} value={reason} onChange={(e) => setReason(e.target.value)} />
+        <FormField
+          label="Reason"
+          htmlFor="manual-reason"
+          description="Kept in the audit log with your name."
+        >
+          <Textarea
+            id="manual-reason"
+            required
+            maxLength={500}
+            rows={3}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+          />
         </FormField>
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>
@@ -628,10 +746,22 @@ function VoidEventModal({
         {error && <Alert variant="error">{error}</Alert>}
         <p className="text-sm text-slate-600">
           The {SOURCE_LABEL[event.source].toLowerCase()} punch at {event.localDate}{" "}
-          {formatClockTime(event.occurredAt, timezone)} stops counting. It stays visible, struck through.
+          {formatClockTime(event.occurredAt, timezone)} stops counting. It stays visible, struck
+          through.
         </p>
-        <FormField label="Reason" htmlFor="void-reason" description="Kept in the audit log with your name.">
-          <Textarea id="void-reason" required maxLength={500} rows={3} value={reason} onChange={(e) => setReason(e.target.value)} />
+        <FormField
+          label="Reason"
+          htmlFor="void-reason"
+          description="Kept in the audit log with your name."
+        >
+          <Textarea
+            id="void-reason"
+            required
+            maxLength={500}
+            rows={3}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+          />
         </FormField>
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>

@@ -46,13 +46,19 @@ export function AuthLayout({ title, description, children }: AuthLayoutProps) {
       <div className="my-auto w-full max-w-sm">
         <div className="mb-6 flex flex-col items-center gap-2 text-center">
           {logoDataUri ? (
-            <img src={logoDataUri} alt={schoolName ?? "School logo"} className="logo-plate max-h-14 w-auto max-w-full object-contain" />
+            <img
+              src={logoDataUri}
+              alt={schoolName ?? "School logo"}
+              className="logo-plate max-h-14 w-auto max-w-full object-contain"
+            />
           ) : (
             <>
               <span className="flex h-11 w-11 items-center justify-center rounded-card bg-brand-500 text-white">
                 <GraduationCap className="h-6 w-6" aria-hidden="true" />
               </span>
-              <span className="font-display text-xl font-medium text-brand-800">{schoolName ?? "KDLMS"}</span>
+              <span className="font-display text-xl font-medium text-brand-800">
+                {schoolName ?? "KDLMS"}
+              </span>
             </>
           )}
         </div>

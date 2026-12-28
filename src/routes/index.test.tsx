@@ -134,7 +134,9 @@ describe("router", () => {
 
   it("serves a tutor's public page at /tutors/:handle without signing in", async () => {
     renderAt("/tutors/ada-maths");
-    expect(await screen.findByRole("heading", { name: "This page isn't available" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "This page isn't available" }),
+    ).toBeInTheDocument();
   });
 
   describe("as a TEACHER", () => {
@@ -179,13 +181,24 @@ describe("router", () => {
               ok: true,
               status: 200,
               json: () =>
-                Promise.resolve({ isClassTeacher: true, classTeacherClassIds: ["c1"], subjectTeacherClassIds: [] }),
+                Promise.resolve({
+                  isClassTeacher: true,
+                  classTeacherClassIds: ["c1"],
+                  subjectTeacherClassIds: [],
+                }),
             });
           }
           return Promise.resolve({
             ok: true,
             status: 200,
-            json: () => Promise.resolve({ content: [], totalElements: 0, totalPages: 0, number: 0, size: 20 }),
+            json: () =>
+              Promise.resolve({
+                content: [],
+                totalElements: 0,
+                totalPages: 0,
+                number: 0,
+                size: 20,
+              }),
           });
         }),
       );
@@ -207,13 +220,24 @@ describe("router", () => {
               ok: true,
               status: 200,
               json: () =>
-                Promise.resolve({ isClassTeacher: false, classTeacherClassIds: [], subjectTeacherClassIds: ["c2"] }),
+                Promise.resolve({
+                  isClassTeacher: false,
+                  classTeacherClassIds: [],
+                  subjectTeacherClassIds: ["c2"],
+                }),
             });
           }
           return Promise.resolve({
             ok: true,
             status: 200,
-            json: () => Promise.resolve({ content: [], totalElements: 0, totalPages: 0, number: 0, size: 20 }),
+            json: () =>
+              Promise.resolve({
+                content: [],
+                totalElements: 0,
+                totalPages: 0,
+                number: 0,
+                size: 20,
+              }),
           });
         }),
       );
@@ -276,7 +300,14 @@ describe("router", () => {
           return Promise.resolve({
             ok: true,
             status: 200,
-            json: () => Promise.resolve({ content: [], totalElements: 0, totalPages: 0, number: 0, size: 20 }),
+            json: () =>
+              Promise.resolve({
+                content: [],
+                totalElements: 0,
+                totalPages: 0,
+                number: 0,
+                size: 20,
+              }),
           });
         }),
       );
@@ -327,7 +358,14 @@ describe("router", () => {
           return Promise.resolve({
             ok: true,
             status: 200,
-            json: () => Promise.resolve({ content: [], totalElements: 0, totalPages: 0, number: 0, size: 20 }),
+            json: () =>
+              Promise.resolve({
+                content: [],
+                totalElements: 0,
+                totalPages: 0,
+                number: 0,
+                size: 20,
+              }),
           });
         }),
       );
@@ -393,7 +431,14 @@ describe("router", () => {
           return Promise.resolve({
             ok: true,
             status: 200,
-            json: () => Promise.resolve({ content: [], totalElements: 0, totalPages: 0, number: 0, size: 20 }),
+            json: () =>
+              Promise.resolve({
+                content: [],
+                totalElements: 0,
+                totalPages: 0,
+                number: 0,
+                size: 20,
+              }),
           });
         }),
       );
@@ -402,8 +447,7 @@ describe("router", () => {
     it("shows the student nav and lands on Home", async () => {
       renderAt("/student");
 
-      expect(await screen.findByRole("heading", { name: "Home" })).toBeInTheDocument();
-      expect(await screen.findByText("Grace Ward")).toBeInTheDocument();
+      expect(await screen.findByRole("heading", { name: "Grace Ward" })).toBeInTheDocument();
       // A student never reads their own results - there is no Results destination at all.
       expect(screen.queryByText("Results")).not.toBeInTheDocument();
     });
@@ -411,13 +455,13 @@ describe("router", () => {
     it("is redirected away from /school to its own portal home", async () => {
       renderAt("/school");
 
-      expect(await screen.findByRole("heading", { name: "Home" })).toBeInTheDocument();
+      expect(await screen.findByRole("heading", { name: "Grace Ward" })).toBeInTheDocument();
     });
 
     it("is redirected away from /guardian to its own portal home", async () => {
       renderAt("/guardian");
 
-      expect(await screen.findByRole("heading", { name: "Home" })).toBeInTheDocument();
+      expect(await screen.findByRole("heading", { name: "Grace Ward" })).toBeInTheDocument();
     });
 
     it("sends a still-flagged student to /set-password, not the student portal", async () => {
@@ -444,7 +488,13 @@ describe("router", () => {
   describe("as a LEARNER", () => {
     beforeEach(() => {
       useAuthStore.setState({
-        user: { id: "learner-1", email: "lin@learner.example", firstName: "Lin", lastName: "Learner", role: "LEARNER" },
+        user: {
+          id: "learner-1",
+          email: "lin@learner.example",
+          firstName: "Lin",
+          lastName: "Learner",
+          role: "LEARNER",
+        },
         accessToken: "access",
         refreshToken: "refresh",
       });

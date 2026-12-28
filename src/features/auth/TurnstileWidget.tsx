@@ -73,7 +73,7 @@ export function TurnstileWidget({ onToken, onAvailable }: TurnstileWidgetProps) 
   const onAvailableRef = useRef(onAvailable);
   const [siteKey, setSiteKey] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
-  const theme = useThemeStore((state) => state.resolved);
+  const theme = useThemeStore((state) => state.theme);
 
   useEffect(() => {
     onTokenRef.current = onToken;

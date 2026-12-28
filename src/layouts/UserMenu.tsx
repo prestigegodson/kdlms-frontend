@@ -112,7 +112,9 @@ export function UserMenu({ user }: UserMenuProps) {
               <p className="text-sm font-medium text-slate-900">
                 {user.firstName} {user.lastName}
               </p>
-              <p className="text-xs font-medium uppercase tracking-wide text-slate-400">{user.role}</p>
+              <p className="text-xs font-medium uppercase tracking-wide text-slate-400">
+                {user.role}
+              </p>
             </div>
             <div className="border-b border-slate-100 px-3 py-2">
               <ThemeSwitcher />
@@ -170,7 +172,10 @@ export function UserMenu({ user }: UserMenuProps) {
         </>
       )}
 
-      <ChangePasswordDialog open={changePasswordOpen} onClose={() => setChangePasswordOpen(false)} />
+      <ChangePasswordDialog
+        open={changePasswordOpen}
+        onClose={() => setChangePasswordOpen(false)}
+      />
     </div>
   );
 }
