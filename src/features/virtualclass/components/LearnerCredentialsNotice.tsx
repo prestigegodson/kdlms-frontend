@@ -31,13 +31,13 @@ export function LearnerCredentialsNotice({
         time they sign in.
       </Alert>
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
-        <dt className="text-slate-500 dark:text-neutral-400">Login id</dt>
+        <dt className="text-slate-500">Login id</dt>
         <dd>
-          <code className="font-mono text-slate-900 dark:text-neutral-100">{credentials.loginId}</code>
+          <code className="font-mono text-slate-900">{credentials.loginId}</code>
         </dd>
-        <dt className="text-slate-500 dark:text-neutral-400">Temporary password</dt>
+        <dt className="text-slate-500">Temporary password</dt>
         <dd>
-          <code className="font-mono text-slate-900 dark:text-neutral-100">{credentials.temporaryPassword}</code>
+          <code className="font-mono text-slate-900">{credentials.temporaryPassword}</code>
         </dd>
       </dl>
       <Button type="button" variant="secondary" size="sm" onClick={copy}>

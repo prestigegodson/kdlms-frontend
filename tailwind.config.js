@@ -53,18 +53,6 @@ const bg = themed("bg");
 const text = themed("text");
 const border = themed("border");
 
-/*
- * The AI Agent panel's dark theme, the only dark surface in the app. `raised` is what sits on the
- * panel (message box, bubbles), `track`/`selected` are the Guide/Do switch.
- */
-const agent = {
-  panel: "#212121",
-  raised: "#303030",
-  track: "#1b1b1b",
-  selected: "#4a4a4a",
-  border: "#454545",
-};
-
 /* controls (inputs/buttons) 6px, panels (alerts/menus) 8px, cards/modals 12px */
 const radius = { control: "6px", panel: "8px", card: "12px" };
 
@@ -85,9 +73,6 @@ const spacing = {
 /** @type {import('tailwindcss').Config} */
 export default {
   content: ["./index.html", "./src/**/*.{js,ts,jsx,tsx}"],
-  // `dark:` works inside an element with the `dark` class - only the Agent panel. Not "class" or
-  // "selector": those emit :is()/:where(), which old tablets lack.
-  darkMode: ["variant", [".dark &", "&.dark"]],
   future: {
     // v4 behaviour: `hover:` only applies on devices that can hover, so a tap
     // on a tablet doesn't leave hover styles stuck on.
@@ -109,7 +94,7 @@ export default {
     },
     extend: {
       // The default for ring, stroke, outline and divide. `ring-white` is a cut-out against the card.
-      colors: { ...border, white: bg.white, agent },
+      colors: { ...border, white: bg.white },
       backgroundColor: bg,
       gradientColorStops: bg,
       boxShadowColor: bg,
@@ -154,9 +139,8 @@ export default {
         ":root": vars,
         // `theme-light` keeps one area light inside a dark page.
         ":root, .theme-light": themeVars(light),
-        // Screen only, so printing is always light. `:root`, not any `.dark`: the Agent panel puts
-        // `dark` on itself and still has its own dark colours. Written as an attribute because
-        // Tailwind emits a second, `!important` copy for a `.dark` class (it reads `!dark` in code).
+        // Screen only, so printing is always light. Written as an attribute because Tailwind emits a
+        // second, `!important` copy for a `.dark` class (it reads `!dark` in code).
         "@media screen": { ':root[class~="dark"]': { ...themeVars(dark), "color-scheme": "dark" } },
       });
     }),

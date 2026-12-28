@@ -148,7 +148,7 @@ export function PublicTutorPage() {
               <img
                 src={publicTutorImageUrl(profile.handle, "logo", profile.logoVersion)}
                 alt={`${profile.businessName} logo`}
-                className="h-full w-full object-contain"
+                className="theme-light h-full w-full bg-white object-contain"
               />
             ) : (
               <span

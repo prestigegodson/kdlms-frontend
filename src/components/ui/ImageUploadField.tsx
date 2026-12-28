@@ -70,7 +70,7 @@ export function ImageUploadField({ label, fileId, onChange, variant = "square", 
             <img
               src={previewUrl}
               alt=""
-              className={variant === "banner" ? "h-full w-full object-cover" : "h-full w-full object-contain"}
+              className={variant === "banner" ? "h-full w-full object-cover" : "logo-plate h-full w-full object-contain"}
             />
           ) : (
             <ImagePlus className="h-6 w-6 text-slate-400" aria-hidden="true" />

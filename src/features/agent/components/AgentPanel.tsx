@@ -5,10 +5,8 @@ import {
   Check,
   Copy,
   type LucideIcon,
-  Moon,
   Square,
   SquarePen,
-  Sun,
   X,
   Zap,
 } from "lucide-react";
@@ -27,7 +25,6 @@ import type { NavItem } from "@/layouts/PortalShell";
 import { type AgentMode, type AgentTurn, useAgentStore } from "@/stores/agentStore";
 
 const MAX_MESSAGE_LENGTH = 4_000;
-const THEME_KEY = "kdlms.agentTheme";
 
 const MODES: { value: AgentMode; label: string; Icon: LucideIcon }[] = [
   { value: "guide", label: "Guide", Icon: BookOpen },
@@ -62,14 +59,6 @@ const EXAMPLES = [
   { href: "/tutor/classes", text: "How do I set a weekly schedule?" },
 ];
 
-function savedDark(): boolean {
-  try {
-    return window.localStorage.getItem(THEME_KEY) === "dark";
-  } catch {
-    return false;
-  }
-}
-
 interface AgentPanelProps {
   navItems: NavItem[];
   role: Role;
@@ -91,7 +80,6 @@ export function AgentPanel({ navItems, role }: AgentPanelProps) {
   const panelRef = useRef<HTMLElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
-  const [dark, setDark] = useState(savedDark);
   const running = status === "running";
   const saving = status === "saving";
 
@@ -113,15 +101,6 @@ export function AgentPanel({ navItems, role }: AgentPanelProps) {
   function send(text: string) {
     void sendMessage(text.trim(), tools);
     inputRef.current?.focus();
-  }
-
-  function toggleTheme() {
-    setDark(!dark);
-    try {
-      window.localStorage.setItem(THEME_KEY, dark ? "light" : "dark");
-    } catch {
-      // Storage is blocked: the choice lasts until the panel closes.
-    }
   }
 
   function handlePanelKeyDown(event: KeyboardEvent) {
@@ -152,7 +131,7 @@ export function AgentPanel({ navItems, role }: AgentPanelProps) {
       aria-label="KDLMS Agent"
       tabIndex={-1}
       onKeyDown={handlePanelKeyDown}
-      className={`${dark ? "dark " : ""}fixed inset-0 z-40 flex flex-col bg-white pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] text-neutral-900 outline-none dark:bg-agent-panel dark:text-neutral-100 lg:left-auto lg:w-agent lg:border-l lg:border-neutral-200 dark:lg:border-agent-border`}
+      className="fixed inset-0 z-40 flex flex-col bg-white pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] text-slate-900 outline-none lg:left-auto lg:w-agent lg:border-l lg:border-slate-200"
     >
       <header className="flex h-16 shrink-0 items-center gap-1 pl-5 pr-3">
         <h2 className="flex-1 font-display text-lg font-semibold">KDLMS Agent</h2>
@@ -161,13 +140,6 @@ export function AgentPanel({ navItems, role }: AgentPanelProps) {
             <SquarePen className="h-5 w-5" aria-hidden="true" />
           </IconButton>
         )}
-        <IconButton label={dark ? "Use light theme" : "Use dark theme"} onClick={toggleTheme}>
-          {dark ? (
-            <Sun className="h-5 w-5" aria-hidden="true" />
-          ) : (
-            <Moon className="h-5 w-5" aria-hidden="true" />
-          )}
-        </IconButton>
         <IconButton label="Close Agent" onClick={() => setOpen(false)}>
           <X className="h-5 w-5" aria-hidden="true" />
         </IconButton>
@@ -180,9 +152,7 @@ export function AgentPanel({ navItems, role }: AgentPanelProps) {
               {doing ? "What should I do for you?" : "What can I help you with?"}
             </h3>
             {doing && (
-              <p className="mt-2 text-sm text-neutral-500 dark:text-neutral-400">
-                Nothing is saved until you confirm it.
-              </p>
+              <p className="mt-2 text-sm text-slate-500">Nothing is saved until you confirm it.</p>
             )}
             <div className="mt-4">
               {examples.map(({ text }) => (
@@ -190,13 +160,10 @@ export function AgentPanel({ navItems, role }: AgentPanelProps) {
                   key={text}
                   type="button"
                   onClick={() => send(text)}
-                  className="-mx-2 flex min-h-12 w-[calc(100%+1rem)] items-center justify-between gap-3 rounded-panel px-2 py-2 text-left text-[15px] hover:bg-neutral-100 dark:hover:bg-agent-raised"
+                  className="-mx-2 flex min-h-12 w-[calc(100%+1rem)] items-center justify-between gap-3 rounded-panel px-2 py-2 text-left text-[15px] hover:bg-slate-100"
                 >
                   {text}
-                  <ArrowUpRight
-                    className="h-4 w-4 shrink-0 text-neutral-500 dark:text-neutral-400"
-                    aria-hidden="true"
-                  />
+                  <ArrowUpRight className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
                 </button>
               ))}
             </div>
@@ -207,7 +174,7 @@ export function AgentPanel({ navItems, role }: AgentPanelProps) {
             <Turn key={index} turn={turn} />
           ))}
           {running && (
-            <p className="flex items-center gap-2 text-sm text-neutral-500 dark:text-neutral-400">
+            <p className="flex items-center gap-2 text-sm text-slate-500">
               <Spinner /> Thinking…
             </p>
           )}
@@ -223,7 +190,7 @@ export function AgentPanel({ navItems, role }: AgentPanelProps) {
         }}
         className="shrink-0 px-3.5 pb-3 pt-2"
       >
-        <div className="rounded-3xl border border-neutral-200 bg-white p-2.5 shadow-lg shadow-black/5 focus-within:border-brand-500 focus-within:ring-1 focus-within:ring-brand-500 dark:border-agent-border dark:bg-agent-raised dark:focus-within:border-brand-400 dark:focus-within:ring-brand-400">
+        <div className="rounded-3xl border border-slate-200 bg-white p-2.5 shadow-lg shadow-black/5 focus-within:border-brand-500 focus-within:ring-1 focus-within:ring-brand-500">
           {/* The box around it shows the focus instead. */}
           <textarea
             ref={inputRef}
@@ -234,14 +201,14 @@ export function AgentPanel({ navItems, role }: AgentPanelProps) {
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
             onKeyDown={handleInputKeyDown}
-            className="block w-full resize-none bg-transparent px-2 py-1.5 text-[15px] placeholder:text-neutral-500 focus:!outline-none dark:placeholder:text-neutral-400 mobile:text-base"
+            className="block w-full resize-none bg-transparent px-2 py-1.5 text-[15px] placeholder:text-slate-500 focus:!outline-none mobile:text-base"
           />
           <div className="mt-1 flex items-center justify-between">
             {canDo ? (
               <div
                 role="group"
                 aria-label="Agent mode"
-                className="flex rounded-full bg-neutral-100 p-0.5 dark:bg-agent-track"
+                className="flex rounded-full border border-slate-200 p-0.5"
               >
                 {MODES.map(({ value, label, Icon }) => {
                   const active = (value === "do") === doing;
@@ -254,8 +221,8 @@ export function AgentPanel({ navItems, role }: AgentPanelProps) {
                       onClick={() => setMode(value)}
                       className={`flex h-9 items-center gap-2 rounded-full px-4 text-sm font-medium disabled:opacity-50 mobile:h-11 ${
                         active
-                          ? "bg-white shadow-sm dark:bg-agent-selected"
-                          : "text-neutral-600 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-neutral-100"
+                          ? "bg-brand-50 text-brand-800"
+                          : "text-slate-600 hover:text-slate-900"
                       }`}
                     >
                       <Icon className="h-4 w-4" aria-hidden="true" />
@@ -288,7 +255,7 @@ export function AgentPanel({ navItems, role }: AgentPanelProps) {
             )}
           </div>
         </div>
-        <p className="mt-2 text-center text-xs text-neutral-500 dark:text-neutral-400">
+        <p className="mt-2 text-center text-xs text-slate-500">
           {remaining === 0
             ? "No Agent messages left this month. "
             : remaining !== null &&
@@ -301,7 +268,7 @@ export function AgentPanel({ navItems, role }: AgentPanelProps) {
 }
 
 const ROUND_BUTTON =
-  "flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-neutral-900 text-white transition-colors hover:bg-neutral-700 disabled:bg-neutral-400 dark:bg-white dark:text-neutral-900 dark:hover:bg-neutral-200 dark:disabled:bg-neutral-500 mobile:h-11 mobile:w-11";
+  "flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-500 text-white transition-colors hover:bg-brand-600 disabled:opacity-50 mobile:h-11 mobile:w-11";
 
 interface IconButtonProps {
   label: string;
@@ -318,7 +285,7 @@ function IconButton({ label, onClick, disabled, children }: IconButtonProps) {
       title={label}
       onClick={onClick}
       disabled={disabled}
-      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full hover:bg-neutral-100 disabled:opacity-50 dark:hover:bg-agent-raised mobile:h-11 mobile:w-11"
+      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full hover:bg-slate-100 disabled:opacity-50 mobile:h-11 mobile:w-11"
     >
       {children}
     </button>
@@ -335,7 +302,7 @@ function Turn({ turn }: { turn: AgentTurn }) {
   const answer = last?.role === "ASSISTANT" && !last.toolCalls?.length ? last.text : "";
   return (
     <div className="space-y-4 text-[15px] leading-6">
-      <p className="ml-auto w-fit max-w-[85%] whitespace-pre-line break-words rounded-3xl rounded-br-md bg-brand-50 px-4 py-2.5 dark:bg-agent-raised">
+      <p className="ml-auto w-fit max-w-[85%] whitespace-pre-line break-words rounded-3xl rounded-br-md bg-brand-50 px-4 py-2.5">
         <span className="sr-only">You: </span>
         {turn.text}
       </p>
@@ -351,9 +318,7 @@ function Turn({ turn }: { turn: AgentTurn }) {
         </Fragment>
       ))}
       {answer && <CopyButton text={withoutBold(answer)} />}
-      {turn.failed && (
-        <p className="text-xs text-neutral-500 dark:text-neutral-400">Not finished</p>
-      )}
+      {turn.failed && <p className="text-xs text-slate-500">Not finished</p>}
     </div>
   );
 }
@@ -381,7 +346,7 @@ function CopyButton({ text }: { text: string }) {
       aria-label={copied ? "Copied" : "Copy reply"}
       title={copied ? "Copied" : "Copy reply"}
       onClick={copy}
-      className="-ml-2 flex h-8 w-8 items-center justify-center rounded-control text-neutral-500 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-agent-raised mobile:-ml-3 mobile:h-11 mobile:w-11"
+      className="-ml-2 flex h-8 w-8 items-center justify-center rounded-control text-slate-500 hover:bg-slate-100 mobile:-ml-3 mobile:h-11 mobile:w-11"
     >
       {copied ? (
         <Check className="h-4 w-4" aria-hidden="true" />

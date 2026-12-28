@@ -30,7 +30,7 @@ export function QuizInterstitial({ data, starting, onStart }: QuizInterstitialPr
           <img
             src={data.schoolLogoDataUri}
             alt={data.schoolName}
-            className="max-h-14 w-auto max-w-full object-contain"
+            className="logo-plate max-h-14 w-auto max-w-full object-contain"
           />
         ) : (
           <span className="font-display text-lg font-medium text-brand-800">{data.schoolName}</span>

@@ -48,6 +48,20 @@ h4 {
     -webkit-tap-highlight-color: transparent;
   }
 
+  /* Without this a text box with no background class is the browser's own grey in dark mode. */
+  input,
+  select,
+  textarea {
+    background-color: theme("backgroundColor.white");
+  }
+  [type="file"],
+  [type="range"] {
+    background-color: transparent;
+  }
+  [type="color"] {
+    background-color: buttonface;
+  }
+
   /*
    * v4 Preflight parity: the `hidden` attribute wins over display utilities.
    * (Button cursors need nothing here - v3's Preflight already gives
@@ -132,13 +146,14 @@ h4 {
   animation: quiz-option-pop 220ms ease-out;
 }
 /*
- * The Agent panel's dark theme: a focus outline and scrollbars that show on dark grey. Screen only,
- * because <html> has this class too in dark mode and printing is always light.
+ * A white plate behind a logo or signature in dark mode, since many are dark on transparent. The
+ * margin is a shadow, so nothing moves between themes.
  */
 @media screen {
-  .dark {
-    --color-brand-500: var(--color-brand-400);
-    color-scheme: dark;
+  :root.dark .logo-plate {
+    background-color: #fff;
+    border-radius: 2px;
+    box-shadow: 0 0 0 4px #fff;
   }
 }
 /* A control the AI Agent is pointing at - see features/agent/highlight.ts. */

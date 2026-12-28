@@ -16,6 +16,7 @@ import { BELOW_LG_QUERY, useMediaQuery } from "@/hooks/useMediaQuery";
 import { useAgentStore } from "@/stores/agentStore";
 import { useAuthStore } from "@/stores/authStore";
 import { useOnboardingStore } from "@/stores/onboardingStore";
+import { useThemeStore } from "@/stores/themeStore";
 
 /** Shell targets live in sticky/fixed chrome - joyride positions those without scrolling. */
 const FIXED_TARGETS = new Set(["sidebar", "tabbar", "more", "help", "account-menu", "context"]);
@@ -24,6 +25,9 @@ const FIXED_TARGETS = new Set(["sidebar", "tabbar", "more", "help", "account-men
 const PAGE_TOUR_DELAY_MS = 700;
 
 const BRAND_500 = "#3b4fd9";
+
+/** Darker in dark mode, or the page around the highlighted control hardly changes. */
+const OVERLAY = { light: "rgba(15, 23, 42, 0.55)", dark: "rgba(0, 0, 0, 0.7)" };
 
 interface TourRunnerProps {
   portal: Portal;
@@ -45,6 +49,7 @@ export function TourRunner({ portal, role }: TourRunnerProps) {
   const location = useLocation();
   const pathname = normalisePath(location.pathname);
   const belowLg = useMediaQuery(BELOW_LG_QUERY);
+  const theme = useThemeStore((state) => state.resolved);
   const impersonating = useAuthStore((state) => state.impersonation !== null);
   const status = useOnboardingStore((state) => state.status);
   const autoStart = useOnboardingStore((state) => state.autoStart);
@@ -202,9 +207,9 @@ export function TourRunner({ portal, role }: TourRunnerProps) {
         dismissKeyAction: false,
         overlayClickAction: false,
         skipBeacon: true,
-        overlayColor: "rgba(15, 23, 42, 0.55)",
+        overlayColor: OVERLAY[theme],
         primaryColor: BRAND_500,
-        arrowColor: "#ffffff",
+        arrowColor: "rgba(var(--bg-white), 1)",
         spotlightRadius: 12,
         spotlightPadding: 6,
         scrollOffset: 88,

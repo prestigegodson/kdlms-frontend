@@ -40,7 +40,7 @@ export function Switch({ checked, onChange, label, hint, disabled = false }: Swi
           }`}
         >
           <span
-            className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${
+            className={`inline-block h-5 w-5 rounded-full bg-current text-white shadow transition-transform ${
               checked ? "translate-x-5" : "translate-x-0.5"
             }`}
           />

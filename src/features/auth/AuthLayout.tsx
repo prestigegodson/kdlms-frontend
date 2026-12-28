@@ -40,13 +40,13 @@ export function AuthLayout({ title, description, children }: AuthLayoutProps) {
       className="flex min-h-dvh justify-center bg-slate-50 px-4 py-8 sm:py-12"
       style={{
         backgroundImage:
-          "repeating-linear-gradient(to bottom, transparent, transparent 39px, #E2E8F0 39px, #E2E8F0 40px)",
+          "repeating-linear-gradient(to bottom, transparent, transparent 39px, rgba(var(--border-slate-200), 1) 39px, rgba(var(--border-slate-200), 1) 40px)",
       }}
     >
       <div className="my-auto w-full max-w-sm">
         <div className="mb-6 flex flex-col items-center gap-2 text-center">
           {logoDataUri ? (
-            <img src={logoDataUri} alt={schoolName ?? "School logo"} className="max-h-14 w-auto max-w-full object-contain" />
+            <img src={logoDataUri} alt={schoolName ?? "School logo"} className="logo-plate max-h-14 w-auto max-w-full object-contain" />
           ) : (
             <>
               <span className="flex h-11 w-11 items-center justify-center rounded-card bg-brand-500 text-white">

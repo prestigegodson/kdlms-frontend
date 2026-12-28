@@ -129,7 +129,7 @@ function BrandMark({ compact }: { compact?: boolean }) {
     <img
       src={logoDataUri}
       alt={schoolName ?? "School logo"}
-      className={`min-w-0 w-auto max-w-full object-contain ${compact ? "max-h-8" : "max-h-10"}`}
+      className={`logo-plate min-w-0 w-auto max-w-full object-contain ${compact ? "max-h-8" : "max-h-10"}`}
     />
   );
 }
@@ -458,7 +458,7 @@ export function PortalShell({
               aria-label={`${portalName} navigation`}
               tabIndex={-1}
               onKeyDown={handleDrawerKeyDown}
-              className="drawer-panel fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col overscroll-contain bg-white shadow-xl outline-none"
+              className="drawer-panel fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col overscroll-contain bg-white shadow-xl ring-1 ring-slate-900/5 outline-none"
             >
               <div className="flex h-16 min-w-0 items-center justify-between border-b border-slate-200 px-4">
                 <BrandMark />

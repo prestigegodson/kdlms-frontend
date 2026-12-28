@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -147,26 +147,10 @@ describe("AgentPanel", () => {
     resetFeatureStore();
   });
 
-  it("starts light, and remembers the dark theme", async () => {
-    const user = open();
-    expect(screen.getByRole("dialog")).not.toHaveClass("dark");
-    await user.click(screen.getByRole("button", { name: "Use dark theme" }));
-    expect(screen.getByRole("dialog")).toHaveClass("dark");
-    cleanup();
+  it("follows the app's theme instead of having its own", () => {
     open();
-    expect(screen.getByRole("dialog")).toHaveClass("dark");
-    expect(screen.getByRole("button", { name: "Use light theme" })).toBeInTheDocument();
-  });
-
-  it("still switches theme when storage is blocked", async () => {
-    const blocked = () => {
-      throw new Error("blocked");
-    };
-    vi.spyOn(Storage.prototype, "getItem").mockImplementation(blocked);
-    vi.spyOn(Storage.prototype, "setItem").mockImplementation(blocked);
-    const user = open();
-    await user.click(screen.getByRole("button", { name: "Use dark theme" }));
-    expect(screen.getByRole("dialog")).toHaveClass("dark");
+    expect(screen.queryByRole("button", { name: /theme/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("dialog")).not.toHaveClass("dark");
   });
 
   it("copies a reply without its bold markers", async () => {

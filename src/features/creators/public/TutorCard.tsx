@@ -53,7 +53,13 @@ export function TutorCard({ tutor, search }: { tutor: TutorCardData; search: Car
   return (
     <Card className="relative flex h-full flex-col hover:border-brand-200">
       <div className="flex items-center">
-        <Avatar initials={initialsOfFullName(tutor.businessName)} url={imageUrl(tutor)} size="lg" />
+        <Avatar
+          initials={initialsOfFullName(tutor.businessName)}
+          url={imageUrl(tutor)}
+          size="lg"
+          // A logo can be dark on transparent, so it keeps a white backing in dark mode.
+          className={!tutor.photoVersion && tutor.logoVersion ? "theme-light bg-white" : ""}
+        />
         <div className="ml-3.5 min-w-0">
           <h3 className="break-words font-display text-lg font-medium leading-6 text-slate-900">
             {tutor.businessName}

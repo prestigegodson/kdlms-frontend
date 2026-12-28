@@ -329,7 +329,7 @@ function GuestDetailsForm({ linkToken, landing, onStarted }: GuestDetailsFormPro
           <img
             src={landing.tutorLogoDataUri}
             alt={landing.tutorName}
-            className="max-h-14 w-auto max-w-full object-contain"
+            className="logo-plate max-h-14 w-auto max-w-full object-contain"
           />
         ) : (
           <span className="font-display text-lg font-medium text-brand-800">{landing.tutorName}</span>

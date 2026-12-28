@@ -115,7 +115,7 @@ export function Modal({ open, onClose, title, size = "lg", fullScreenOnMobile = 
         aria-label={title ? undefined : "Dialog"}
         tabIndex={-1}
         onKeyDown={handleKeyDown}
-        className={`sheet-panel relative flex max-h-[90dvh] w-full flex-col rounded-card bg-white shadow-xl outline-none mobile:w-full mobile:max-w-none mobile:max-h-[92dvh] mobile:rounded-t-card mobile:rounded-b-none mobile:pb-[env(safe-area-inset-bottom)] ${SIZE_CLASSES[size]} ${fullScreenOnMobile ? FULL_SCREEN_MOBILE_CLASSES : ""}`}
+        className={`sheet-panel relative flex max-h-[90dvh] w-full flex-col rounded-card bg-white shadow-xl ring-1 ring-slate-900/5 outline-none mobile:w-full mobile:max-w-none mobile:max-h-[92dvh] mobile:rounded-t-card mobile:rounded-b-none mobile:pb-[env(safe-area-inset-bottom)] ${SIZE_CLASSES[size]} ${fullScreenOnMobile ? FULL_SCREEN_MOBILE_CLASSES : ""}`}
       >
         <div className="flex items-start justify-end gap-4 px-6 pt-6">
           {title && (

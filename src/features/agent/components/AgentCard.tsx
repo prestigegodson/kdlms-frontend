@@ -29,22 +29,18 @@ export function AgentCard({ card }: { card: Card }) {
   return (
     <section
       aria-label={card.title}
-      className="space-y-3 rounded-2xl border border-neutral-200 p-4 text-sm text-neutral-900 dark:border-agent-border dark:text-neutral-100"
+      className="space-y-3 rounded-2xl border border-slate-200 p-4 text-sm text-slate-900"
     >
       <h3 className="text-[15px] font-semibold">{card.title}</h3>
       <dl className="space-y-1.5">
         {card.rows.map((row, index) => (
           <div key={index} className="flex justify-between gap-3">
-            <dt className="shrink-0 basis-2/5 break-words text-neutral-500 dark:text-neutral-400">
-              {row.label}
-            </dt>
+            <dt className="shrink-0 basis-2/5 break-words text-slate-500">{row.label}</dt>
             <dd className="min-w-0 break-words text-right">
               {row.before !== undefined && (
                 <>
                   <span className="sr-only">From </span>
-                  <span className="text-neutral-500 dark:text-neutral-400 line-through">
-                    {row.before}
-                  </span>
+                  <span className="text-slate-500 line-through">{row.before}</span>
                   <span className="sr-only"> to</span>{" "}
                 </>
               )}
@@ -72,12 +68,10 @@ export function AgentCard({ card }: { card: Card }) {
             onChange={(event) => setCardText(event.target.value)}
           />
         ) : (
-          <p className="whitespace-pre-line break-words rounded-panel bg-neutral-100 p-2 dark:bg-agent-raised">
-            {text}
-          </p>
+          <p className="whitespace-pre-line break-words rounded-panel bg-slate-100 p-2">{text}</p>
         ))}
       {card.notes.map((note) => (
-        <p key={note} className="text-xs text-neutral-600 dark:text-neutral-400">
+        <p key={note} className="text-xs text-slate-600">
           {note}
         </p>
       ))}
@@ -85,7 +79,7 @@ export function AgentCard({ card }: { card: Card }) {
         <Link
           to={card.link.path}
           onClick={() => belowLg && setOpen(false)}
-          className="inline-block font-medium text-brand-600 hover:underline dark:text-brand-200"
+          className="inline-block font-medium text-brand-600 hover:underline"
         >
           {card.link.label}
         </Link>
@@ -95,9 +89,7 @@ export function AgentCard({ card }: { card: Card }) {
       {(status === "failed" || status === "unknown") && (
         <Alert variant={status === "failed" ? "error" : "warning"}>{message}</Alert>
       )}
-      {status === "declined" && (
-        <p className="text-neutral-500 dark:text-neutral-400">Cancelled. Nothing was saved.</p>
-      )}
+      {status === "declined" && <p className="text-slate-500">Cancelled. Nothing was saved.</p>}
       {card.credentials &&
         ("loginId" in card.credentials ? (
           <LearnerCredentialsNotice

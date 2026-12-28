@@ -7,7 +7,7 @@ export function Textarea({ className = "", ...props }: ComponentPropsWithRef<"te
         placeholder:text-slate-400 transition-colors focus:border-brand-500
         disabled:bg-slate-100 disabled:text-slate-500
         aria-[invalid=true]:border-red-400
-        dark:border-agent-border dark:bg-agent-raised dark:text-neutral-100 dark:disabled:text-neutral-400 mobile:text-base mobile:min-h-11 ${className}`}
+        mobile:text-base mobile:min-h-11 ${className}`}
       {...props}
     />
   );

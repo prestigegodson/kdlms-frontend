@@ -107,7 +107,7 @@ export function OnlineClassCard({
             <img
               src={logoUrl}
               alt={onlineClass.creatorName ? `${onlineClass.creatorName} logo` : "Tutor logo"}
-              className="h-10 w-10 shrink-0 rounded-full border border-slate-200 bg-white object-contain"
+              className="theme-light h-10 w-10 shrink-0 rounded-full border border-slate-200 bg-white object-contain"
             />
           )}
           <div className="min-w-0">
