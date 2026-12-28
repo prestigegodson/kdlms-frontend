@@ -13,6 +13,7 @@ import { Pagination } from "@/components/ui/Pagination";
 import { SearchInput } from "@/components/ui/SearchInput";
 import { Spinner } from "@/components/ui/Spinner";
 import { Switch } from "@/components/ui/Switch";
+import { ThemeSwitcher } from "@/components/ui/ThemeSwitcher";
 import { defaultTimezone } from "@/features/creators/creatorProfileDefaults";
 import { FilterCombobox } from "@/features/creators/public/FilterCombobox";
 import type {
@@ -541,6 +542,7 @@ export function TutorDirectoryPage() {
               Sign up as a tutor
             </Link>
           </p>
+          <ThemeSwitcher className="mx-auto mt-6" />
         </div>
       </main>
 

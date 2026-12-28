@@ -19,3 +19,18 @@ if (typeof crypto !== "undefined" && typeof crypto.randomUUID !== "function") {
     >;
   };
 }
+
+// iOS 12/13 media query lists only have addListener/removeListener. Patched on
+// the prototype of a real list, so it needs no `MediaQueryList` global.
+if (typeof window !== "undefined" && typeof window.matchMedia === "function") {
+  const list = window.matchMedia("all");
+  if (typeof list.addEventListener !== "function") {
+    const proto = Object.getPrototypeOf(list) as MediaQueryList;
+    proto.addEventListener = function (this: MediaQueryList, _type: string, listener: unknown) {
+      this.addListener(listener as (event: MediaQueryListEvent) => void);
+    };
+    proto.removeEventListener = function (this: MediaQueryList, _type: string, listener: unknown) {
+      this.removeListener(listener as (event: MediaQueryListEvent) => void);
+    };
+  }
+}

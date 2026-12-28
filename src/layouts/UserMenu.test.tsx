@@ -68,6 +68,21 @@ describe("UserMenu", () => {
     expect(screen.getByRole("menuitem", { name: "Log out" })).toBeInTheDocument();
   });
 
+  it("switches the theme without closing", async () => {
+    const user = userEvent.setup();
+    renderMenu();
+
+    await user.click(screen.getByRole("button", { name: "Account menu" }));
+    await user.click(screen.getByRole("radio", { name: "Dark" }));
+
+    expect(document.documentElement).toHaveClass("dark");
+    expect(screen.getByRole("menu")).toBeInTheDocument();
+
+    // Escape still closes it with focus on the switcher.
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+  });
+
   it("hides Change password when the user may not change it", async () => {
     const user = userEvent.setup();
     renderMenu({ ...USER, role: "STUDENT", canChangePassword: false });

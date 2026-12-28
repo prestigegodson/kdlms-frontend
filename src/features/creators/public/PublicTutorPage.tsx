@@ -16,6 +16,7 @@ import { FormField } from "@/components/ui/FormField";
 import { Input } from "@/components/ui/Input";
 import { Spinner } from "@/components/ui/Spinner";
 import { Textarea } from "@/components/ui/Textarea";
+import { ThemeSwitcher } from "@/components/ui/ThemeSwitcher";
 import { TurnstileWidget } from "@/features/auth/TurnstileWidget";
 import { contactHref } from "@/features/creators/publicProfile";
 import {
@@ -228,6 +229,7 @@ export function PublicTutorPage() {
             KDLMS
           </Link>
         </p>
+        <ThemeSwitcher className="mx-auto mt-6" />
       </div>
     </main>
   );

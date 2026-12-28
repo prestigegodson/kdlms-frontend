@@ -2,6 +2,7 @@ import { GraduationCap } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect } from "react";
 import { Card } from "@/components/ui/Card";
+import { ThemeSwitcher } from "@/components/ui/ThemeSwitcher";
 import { usePublicBrandingStore } from "@/stores/publicBrandingStore";
 
 interface AuthLayoutProps {
@@ -60,6 +61,7 @@ export function AuthLayout({ title, description, children }: AuthLayoutProps) {
           {description && <p className="mt-1 text-sm text-slate-500">{description}</p>}
           {children}
         </Card>
+        <ThemeSwitcher className="mx-auto mt-6" />
       </div>
     </div>
   );

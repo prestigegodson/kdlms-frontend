@@ -1,6 +1,7 @@
 import { BookOpen, KeyRound, LogOut, UserCog } from "lucide-react";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
+import { ThemeSwitcher } from "@/components/ui/ThemeSwitcher";
 import { ChangePasswordDialog } from "@/features/auth/ChangePasswordDialog";
 import { portalForPath } from "@/features/onboarding/eligibility";
 import type { AuthenticatedUser } from "@/stores/authStore";
@@ -14,7 +15,7 @@ interface UserMenuProps {
 /**
  * The account menu reachable from every portal's header (see PortalShell) -
  * an avatar button that opens a dropdown with the signed-in user's name and
- * role plus their account actions (change password, log out). Dismissal
+ * role, the theme switcher and their account actions (change password, log out). Dismissal
  * mirrors components/ui/Modal.tsx: a transparent full-screen overlay behind
  * the panel closes it on click, and Escape closes it and returns focus to
  * the trigger.
@@ -102,7 +103,6 @@ export function UserMenu({ user }: UserMenuProps) {
           <div className="fixed inset-0 z-40" onClick={close} aria-hidden="true" />
           <div
             ref={panelRef}
-            role="menu"
             tabIndex={-1}
             onKeyDown={handleKeyDown}
             className="absolute right-0 z-50 mt-2 w-56 rounded-panel border border-slate-200 bg-white py-1
@@ -114,53 +114,58 @@ export function UserMenu({ user }: UserMenuProps) {
               </p>
               <p className="text-xs font-medium uppercase tracking-wide text-slate-400">{user.role}</p>
             </div>
-            {portal && (
-              <button
-                type="button"
-                role="menuitem"
-                onClick={handleGuides}
-                className="flex w-full items-center gap-2.5 px-4 py-2 text-left text-sm text-slate-700 hover:bg-slate-100"
-              >
-                <BookOpen className="h-4 w-4 text-slate-400" aria-hidden="true" />
-                How-to guides
-              </button>
-            )}
-            {/* The backend refuses /auth/change-password for an impersonation token outright
-                (shared.config.ImpersonationGuardFilter) - a sysadmin must never change the
-                target's own credentials, so this is hidden rather than shown-then-403ing. The same
-                goes for a student whose school has turned student password changes off. */}
-            {!impersonation && user.canChangePassword !== false && (
-              <button
-                type="button"
-                role="menuitem"
-                onClick={handleChangePassword}
-                className="flex w-full items-center gap-2.5 px-4 py-2 text-left text-sm text-slate-700 hover:bg-slate-100"
-              >
-                <KeyRound className="h-4 w-4 text-slate-400" aria-hidden="true" />
-                Change password
-              </button>
-            )}
-            {impersonation ? (
-              <button
-                type="button"
-                role="menuitem"
-                onClick={handleStopImpersonation}
-                className="flex w-full items-center gap-2.5 px-4 py-2 text-left text-sm text-slate-700 hover:bg-slate-100"
-              >
-                <UserCog className="h-4 w-4 text-slate-400" aria-hidden="true" />
-                {impersonation.kind === "GUARDIAN" ? "Back to my account" : "Stop impersonating"}
-              </button>
-            ) : (
-              <button
-                type="button"
-                role="menuitem"
-                onClick={handleLogout}
-                className="flex w-full items-center gap-2.5 px-4 py-2 text-left text-sm text-slate-700 hover:bg-slate-100"
-              >
-                <LogOut className="h-4 w-4 text-slate-400" aria-hidden="true" />
-                Log out
-              </button>
-            )}
+            <div className="border-b border-slate-100 px-3 py-2">
+              <ThemeSwitcher />
+            </div>
+            <div role="menu" aria-label="Account menu">
+              {portal && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={handleGuides}
+                  className="flex w-full items-center gap-2.5 px-4 py-2 text-left text-sm text-slate-700 hover:bg-slate-100"
+                >
+                  <BookOpen className="h-4 w-4 text-slate-400" aria-hidden="true" />
+                  How-to guides
+                </button>
+              )}
+              {/* The backend refuses /auth/change-password for an impersonation token outright
+                  (shared.config.ImpersonationGuardFilter) - a sysadmin must never change the
+                  target's own credentials, so this is hidden rather than shown-then-403ing. The same
+                  goes for a student whose school has turned student password changes off. */}
+              {!impersonation && user.canChangePassword !== false && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={handleChangePassword}
+                  className="flex w-full items-center gap-2.5 px-4 py-2 text-left text-sm text-slate-700 hover:bg-slate-100"
+                >
+                  <KeyRound className="h-4 w-4 text-slate-400" aria-hidden="true" />
+                  Change password
+                </button>
+              )}
+              {impersonation ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={handleStopImpersonation}
+                  className="flex w-full items-center gap-2.5 px-4 py-2 text-left text-sm text-slate-700 hover:bg-slate-100"
+                >
+                  <UserCog className="h-4 w-4 text-slate-400" aria-hidden="true" />
+                  {impersonation.kind === "GUARDIAN" ? "Back to my account" : "Stop impersonating"}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={handleLogout}
+                  className="flex w-full items-center gap-2.5 px-4 py-2 text-left text-sm text-slate-700 hover:bg-slate-100"
+                >
+                  <LogOut className="h-4 w-4 text-slate-400" aria-hidden="true" />
+                  Log out
+                </button>
+              )}
+            </div>
           </div>
         </>
       )}

@@ -6,10 +6,12 @@ import "@fontsource-variable/inter";
 import "@fontsource-variable/lexend";
 import { router } from "@/routes";
 import { initAuth } from "@/stores/authStore";
+import { initTheme } from "@/stores/themeStore";
 import { captureInstallPrompt, registerServiceWorker } from "@/utils/installPrompt";
 import { reloadOnce } from "@/utils/reloadOnce";
 import "@/index.css";
 
+initTheme();
 initAuth();
 registerServiceWorker();
 // Module scope, not inside a component: beforeinstallprompt can fire before
