@@ -160,7 +160,7 @@ export function TimetableGrid({ view, subjects, teachers, onSaved }: TimetableGr
             <tr>
               <th
                 scope="col"
-                className="sticky left-0 z-10 bg-slate-50 px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 after:absolute after:inset-y-0 after:-right-2 after:w-2 after:bg-gradient-to-r after:from-slate-900/10 after:to-transparent"
+                className="sticky left-0 z-10 bg-slate-50 px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 sticky-edge"
               >
                 Period
               </th>
@@ -180,7 +180,7 @@ export function TimetableGrid({ view, subjects, teachers, onSaved }: TimetableGr
               <tr key={period.periodId} className="border-b border-slate-100 align-top">
                 <th
                   scope="row"
-                  className="sticky left-0 z-10 bg-white px-3 py-2 text-left text-xs font-medium text-slate-600 after:absolute after:inset-y-0 after:-right-2 after:w-2 after:bg-gradient-to-r after:from-slate-900/10 after:to-transparent"
+                  className="sticky left-0 z-10 bg-white px-3 py-2 text-left text-xs font-medium text-slate-600 sticky-edge"
                 >
                   <div>{period.label}</div>
                   <div className="font-normal text-slate-400">

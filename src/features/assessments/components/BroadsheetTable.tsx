@@ -33,7 +33,7 @@ export function BroadsheetTable({ broadsheet, scope = "TERM" }: BroadsheetTableP
             <tr>
               <th
                 scope="col"
-                className="sticky left-0 z-10 bg-slate-50 px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 after:absolute after:inset-y-0 after:-right-2 after:w-2 after:bg-gradient-to-r after:from-slate-900/10 after:to-transparent"
+                className="sticky left-0 z-10 bg-slate-50 px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 sticky-edge"
               >
                 Pupil
               </th>
@@ -78,7 +78,7 @@ export function BroadsheetTable({ broadsheet, scope = "TERM" }: BroadsheetTableP
               const resultBySubject = new Map(row.subjectResults.map((result) => [result.subjectId, result]));
               return (
                 <tr key={row.enrollmentId} className="hover:bg-slate-50">
-                  <td className="sticky left-0 z-10 bg-white px-4 py-3 font-medium text-slate-900 after:absolute after:inset-y-0 after:-right-2 after:w-2 after:bg-gradient-to-r after:from-slate-900/10 after:to-transparent">
+                  <td className="sticky left-0 z-10 bg-white px-4 py-3 font-medium text-slate-900 sticky-edge">
                     {row.studentName}
                     {row.specialNeeds && (
                       <abbr title="Special needs - only scored subjects shown, not ranked" className="no-underline">
@@ -120,7 +120,7 @@ export function BroadsheetTable({ broadsheet, scope = "TERM" }: BroadsheetTableP
               <tr>
                 <th
                   scope="row"
-                  className="sticky left-0 z-10 bg-slate-50 px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 after:absolute after:inset-y-0 after:-right-2 after:w-2 after:bg-gradient-to-r after:from-slate-900/10 after:to-transparent"
+                  className="sticky left-0 z-10 bg-slate-50 px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 sticky-edge"
                 >
                   Class average
                 </th>

@@ -164,6 +164,21 @@ h4 {
     box-shadow: 0 0 0 4px var(--plate);
   }
 }
+/* The shadow a sticky first column casts over the cells scrolling under it. */
+.sticky-edge::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: -0.5rem;
+  width: 0.5rem;
+  background-image: linear-gradient(to right, rgba(15, 23, 42, 0.1), rgba(15, 23, 42, 0));
+}
+@media screen {
+  :root.dark .sticky-edge::after {
+    background-image: linear-gradient(to right, rgba(0, 0, 0, 0.45), rgba(0, 0, 0, 0));
+  }
+}
 /* A control the AI Agent is pointing at - see features/agent/highlight.ts. */
 .agent-highlight {
   outline: 3px solid var(--color-accent-500);

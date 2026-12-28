@@ -123,7 +123,7 @@ export function DiagramLabelPlayer({ config, value, onChange, disabled, renderIm
               return (
                 <li key={zone.id}>
                   <Droppable id={`${IN_LIST}${zone.id}`} label={`Zone ${number}`} className="flex items-center gap-2">
-                    <span className="flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-slate-900 px-1 text-xs font-semibold text-white">
+                    <span className="flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-slate-900 px-1 text-xs font-semibold text-white ring-1 ring-inset ring-slate-900">
                       {number}
                     </span>
                     {label ? (

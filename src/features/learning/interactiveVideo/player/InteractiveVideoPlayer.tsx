@@ -565,7 +565,7 @@ function ControlBar({
 }) {
   const length = duration ?? 0;
   return (
-    <div className="flex items-center gap-2 bg-slate-900 px-2 py-1.5 text-white sm:gap-3 sm:px-3">
+    <div className="theme-light flex items-center gap-2 bg-slate-900 px-2 py-1.5 text-white sm:gap-3 sm:px-3">
       <button
         type="button"
         onClick={onPlayPause}

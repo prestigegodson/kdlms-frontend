@@ -143,7 +143,7 @@ describe("BroadsheetTable", () => {
     render(<BroadsheetTable broadsheet={NUMERIC_BROADSHEET} />);
 
     const studentHeader = screen.getByRole("columnheader", { name: "Pupil" });
-    expect(studentHeader).toHaveClass("after:absolute", "after:bg-gradient-to-r");
+    expect(studentHeader).toHaveClass("sticky-edge");
   });
 
   it("tags a special-needs pupil SN, shows no position for them, and explains the tag", () => {

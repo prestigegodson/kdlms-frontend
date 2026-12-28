@@ -33,12 +33,25 @@ const ACTIVE_RUN_POLL_MS = 5000;
 
 /**
  * The classes are ordered (warm to cold), so they take one hue light to dark rather than
- * categorical colors - the darker the segment, the colder the storage.
+ * categorical colors - the colder the storage, the more the segment stands out from the card
+ * (darker in the light theme, lighter in the dark one).
  */
 const CLASS_META: Record<StorageClass, { label: string; hint: string; swatch: string }> = {
-  STANDARD: { label: "Standard", hint: "Read recently", swatch: "bg-brand-200" },
-  STANDARD_IA: { label: "Infrequent Access", hint: "Rarely read", swatch: "bg-brand-500" },
-  GLACIER_IR: { label: "Glacier Instant Retrieval", hint: "Archived, still instant to open", swatch: "bg-brand-800" },
+  STANDARD: {
+    label: "Standard",
+    hint: "Read recently",
+    swatch: "bg-[color:var(--color-brand-200)]",
+  },
+  STANDARD_IA: {
+    label: "Infrequent Access",
+    hint: "Rarely read",
+    swatch: "bg-[color:var(--color-brand-500)]",
+  },
+  GLACIER_IR: {
+    label: "Glacier Instant Retrieval",
+    hint: "Archived, still instant to open",
+    swatch: "bg-[color:var(--color-brand-800)]",
+  },
 };
 
 type Measure = "files" | "bytes";

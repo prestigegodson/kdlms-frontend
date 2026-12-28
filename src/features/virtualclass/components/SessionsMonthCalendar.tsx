@@ -74,12 +74,12 @@ export function SessionsMonthCalendar({
                 : `${inMonth ? "text-slate-700" : "text-slate-400"} hover:bg-slate-100`;
             const dot = isToday
               ? selected
-                ? "bg-white"
-                : "bg-slate-900"
+                ? "text-white"
+                : "text-slate-900"
               : cancelledOnly
                 ? selected
-                  ? "bg-white/70"
-                  : "bg-slate-300"
+                  ? "text-white/70"
+                  : "text-slate-300"
                 : null;
             return (
               <div key={date} className="flex justify-center">
@@ -100,7 +100,7 @@ export function SessionsMonthCalendar({
                     <span
                       aria-hidden="true"
                       data-testid={isToday ? "today-dot" : "cancelled-dot"}
-                      className={`absolute bottom-1 h-1 w-1 rounded-full ${dot}`}
+                      className={`absolute bottom-1 h-1 w-1 rounded-full bg-current ${dot}`}
                     />
                   )}
                 </button>
