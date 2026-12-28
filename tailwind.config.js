@@ -29,6 +29,16 @@ function themed(role) {
   );
 }
 
+/** Lets a `theme-light` area inside another keep its accent: a themed quiz sets its own (`brandRamp`). */
+function inheritedBrandVars() {
+  const vars = {};
+  for (const shade of Object.keys(light.bg.brand)) {
+    vars[`--color-brand-${shade}`] = "inherit";
+    for (const role of Object.keys(light)) vars[`--${role}-brand-${shade}`] = "inherit";
+  }
+  return vars;
+}
+
 /** One theme's variables: `--bg-slate-50: 248, 250, 252` and so on. */
 function themeVars(theme) {
   const vars = {};
@@ -139,6 +149,7 @@ export default {
         ":root": vars,
         // `theme-light` keeps one area light inside a dark page.
         ":root, .theme-light": themeVars(light),
+        ".theme-light .theme-light": inheritedBrandVars(),
         // Screen only, so printing is always light. Written as an attribute because Tailwind emits a
         // second, `!important` copy for a `.dark` class (it reads `!dark` in code).
         "@media screen": { ':root[class~="dark"]': { ...themeVars(dark), "color-scheme": "dark" } },

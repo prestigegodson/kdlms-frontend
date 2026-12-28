@@ -463,7 +463,10 @@ function StationsSection({ branchId }: { branchId?: string }) {
               this gate stops working.
             </p>
             <div className="flex justify-center">
-              <QrCode value={pairing.link} size={220} label="Gate pairing link" />
+              {/* A scanner needs the white margin, in dark mode too. */}
+              <div className="theme-light rounded-panel bg-white p-3">
+                <QrCode value={pairing.link} size={220} label="Gate pairing link" />
+              </div>
             </div>
             <Input readOnly value={pairing.link} onFocus={(e) => e.target.select()} aria-label="Gate pairing link" />
             <Alert variant="warning">Treat this link like a key - anyone with it can show your gate code.</Alert>

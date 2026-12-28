@@ -203,7 +203,7 @@ function DeviceCheck({ media, onJoin }: { media: LocalMedia; onJoin: () => void 
     <Card>
       <div className="flex flex-col gap-4" onPointerDown={resume}>
         <p className="text-sm text-slate-600">Check your camera and microphone, then join.</p>
-        <div className="relative aspect-video overflow-hidden rounded-card bg-slate-900">
+        <div className="theme-light relative aspect-video overflow-hidden rounded-card bg-slate-900">
           {hasVideo ? (
             <StreamVideo
               stream={media.stream}
@@ -492,7 +492,7 @@ function CallView({
       : "Turn camera on";
 
   return (
-    <div className="flex flex-col bg-slate-900 text-white" style={{ height: "100dvh" }}>
+    <div className="theme-light flex flex-col bg-slate-900 text-white" style={{ height: "100dvh" }}>
       <header className="flex items-center justify-between gap-3 px-4 py-2 text-sm">
         <span className="truncate font-medium">{session.className}</span>
         <div className="flex shrink-0 items-center gap-2">

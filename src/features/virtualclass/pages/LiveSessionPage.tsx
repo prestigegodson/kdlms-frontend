@@ -264,7 +264,8 @@ function Room({
 
   return (
     <>
-      <header className="flex items-center justify-between gap-3 px-4 py-2 text-sm text-white">
+      {/* `theme-light` goes on our own parts, not on LiveKitRoom: LiveKit sets its own colours there. */}
+      <header className="theme-light flex items-center justify-between gap-3 px-4 py-2 text-sm text-white">
         <span className="truncate font-medium">{session.className}</span>
         {session.role === "GUARDIAN" && (
           <span className="inline-flex items-center gap-1 text-slate-300">
@@ -299,7 +300,7 @@ function Room({
       <SessionEndingNotice />
       <div className="flex min-h-0 flex-1 flex-col md:flex-row">
         {boardOpen && (
-          <div className="min-h-0 min-w-0 flex-1 text-slate-900">
+          <div className="theme-light min-h-0 min-w-0 flex-1 text-slate-900">
             <Whiteboard session={board} saver={saver} />
           </div>
         )}
@@ -337,7 +338,7 @@ function SessionEndingNotice() {
     return null;
   }
   return (
-    <div className="px-4 pb-2">
+    <div className="theme-light px-4 pb-2">
       <Alert variant="warning">
         This session ends in about {minutesLeft} minutes - your plan's session length is almost up.
       </Alert>

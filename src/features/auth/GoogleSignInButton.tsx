@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { getAuthConfig } from "@/api/auth";
+import { useThemeStore } from "@/stores/themeStore";
 
 /** The slice of Google Identity Services (https://accounts.google.com/gsi/client) this app uses. */
 interface GoogleAccountsId {
@@ -66,6 +67,7 @@ export function GoogleSignInButton({ mode, onCredential, after }: GoogleSignInBu
   const callbackRef = useRef(onCredential);
   const [clientId, setClientId] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
+  const theme = useThemeStore((state) => state.resolved);
 
   useEffect(() => {
     callbackRef.current = onCredential;
@@ -109,7 +111,7 @@ export function GoogleSignInButton({ mode, onCredential, after }: GoogleSignInBu
         });
         container.replaceChildren();
         gsi.renderButton(container, {
-          theme: "outline",
+          theme: theme === "dark" ? "filled_black" : "outline",
           size: "large",
           shape: "rectangular",
           text: mode === "signup" ? "signup_with" : "signin_with",
@@ -125,7 +127,7 @@ export function GoogleSignInButton({ mode, onCredential, after }: GoogleSignInBu
     return () => {
       cancelled = true;
     };
-  }, [clientId, mode]);
+  }, [clientId, mode, theme]);
 
   if (!clientId || failed) {
     return null;
@@ -133,7 +135,12 @@ export function GoogleSignInButton({ mode, onCredential, after }: GoogleSignInBu
 
   return (
     <>
-      <div ref={containerRef} className="flex min-h-10 w-full justify-center" data-testid="google-signin" />
+      {/* `theme-light`: in a dark `color-scheme` the browser paints a white box behind Google's iframe. */}
+      <div
+        ref={containerRef}
+        className="theme-light flex min-h-10 w-full justify-center"
+        data-testid="google-signin"
+      />
       {after}
     </>
   );

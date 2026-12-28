@@ -69,7 +69,8 @@ export function QuizThemeFrame({
     <div
       data-quiz-theme=""
       style={frameStyle}
-      className={
+      // `theme-light`: the surface is always white. The accent in `frameStyle` is inline, so it wins.
+      className={`theme-light ${
         // `overflow-clip`, not `-hidden`: it rounds the background the same way without becoming a
         // scroll container, which would stop the quiz's sticky action bar from sticking.
         page
@@ -77,7 +78,7 @@ export function QuizThemeFrame({
           : compact
             ? "p-2"
             : "overflow-clip rounded-card p-3 sm:p-5"
-      }
+      }`}
     >
       <div className={page ? `mx-auto max-w-2xl ${wide ? "lg:max-w-6xl" : ""}` : undefined}>
         {theme.headerImageFileId && (

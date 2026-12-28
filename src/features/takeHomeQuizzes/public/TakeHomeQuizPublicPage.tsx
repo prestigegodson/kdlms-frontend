@@ -119,7 +119,9 @@ export function TakeHomeQuizPublicPage() {
 
   const loadReview = useCallback(() => getTakeHomeQuizReview(token), [token]);
   const renderReviewImage = useCallback(
-    (fileId: string, alt: string) => <img src={publicQuestionImageUrl(token, fileId)} alt={alt} loading="lazy" />,
+    (fileId: string, alt: string) => (
+      <img src={publicQuestionImageUrl(token, fileId)} alt={alt} loading="lazy" className="image-plate" />
+    ),
     [token],
   );
 

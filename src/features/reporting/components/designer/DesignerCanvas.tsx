@@ -35,7 +35,7 @@ export function DesignerCanvas({ editor }: { editor: LayoutEditor }) {
     <div className="flex justify-center overflow-x-auto overscroll-x-contain rounded-panel bg-slate-100 p-4 sm:p-8">
       <div
         onClick={() => editor.setSelection({ type: "page" })}
-        className="relative w-full max-w-[794px] shrink-0 space-y-3 bg-white shadow-lg"
+        className="theme-light relative w-full max-w-[794px] shrink-0 space-y-3 bg-white shadow-lg"
         style={{
           padding: `${editor.layout.page.paddingPx}px`,
           fontFamily: editor.layout.page.fontFamily,

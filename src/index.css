@@ -40,6 +40,7 @@ h4 {
    * colour is set here too, or it would inherit the dark page's.
    */
   .theme-light {
+    --plate: transparent;
     color: theme("textColor.slate.900");
     color-scheme: light;
   }
@@ -146,14 +147,21 @@ h4 {
   animation: quiz-option-pop 220ms ease-out;
 }
 /*
- * A white plate behind a logo or signature in dark mode, since many are dark on transparent. The
- * margin is a shadow, so nothing moves between themes.
+ * A white plate behind an image in dark mode, since many are dark on transparent: `image-plate` for
+ * pictures in content, `logo-plate` for a logo or signature, with a margin. The margin is a shadow,
+ * so nothing moves between themes. Inside `theme-light` there is no plate, as in light mode.
  */
 @media screen {
+  :root.dark {
+    --plate: #fff;
+  }
+  :root.dark .image-plate {
+    background-color: var(--plate);
+  }
   :root.dark .logo-plate {
-    background-color: #fff;
+    background-color: var(--plate);
     border-radius: 2px;
-    box-shadow: 0 0 0 4px #fff;
+    box-shadow: 0 0 0 4px var(--plate);
   }
 }
 /* A control the AI Agent is pointing at - see features/agent/highlight.ts. */

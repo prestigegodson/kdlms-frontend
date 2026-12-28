@@ -198,7 +198,7 @@ export function GuestQuizPage() {
 
   const loadReview = useCallback(() => getGuestQuizReview(sessionToken ?? ""), [sessionToken]);
   const renderReviewImage = useCallback(
-    (fileId: string, alt: string) => <img src={imageUrl(fileId)} alt={alt} loading="lazy" />,
+    (fileId: string, alt: string) => <img src={imageUrl(fileId)} alt={alt} loading="lazy" className="image-plate" />,
     [imageUrl],
   );
 

@@ -265,7 +265,10 @@ function EnrollmentCard({
           <div className="space-y-3 rounded-panel border border-slate-200 p-4">
             <p className="text-sm text-slate-600">Have them scan this with their phone camera, or send them the link.</p>
             <div className="flex justify-center">
-              <QrCode value={enrollUrl} size={200} label="Passkey enrollment link" />
+              {/* A scanner needs the white margin, in dark mode too. */}
+              <div className="theme-light rounded-panel bg-white p-3">
+                <QrCode value={enrollUrl} size={200} label="Passkey enrollment link" />
+              </div>
             </div>
             <Input readOnly value={enrollUrl} onFocus={(e) => e.target.select()} aria-label="Enrollment link" />
             <div className="flex flex-wrap justify-end gap-2">

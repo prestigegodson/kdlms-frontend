@@ -27,6 +27,7 @@ describe("QuizThemeFrame", () => {
       </QuizThemeFrame>,
     );
     const frame = container.querySelector<HTMLElement>("[data-quiz-theme]")!;
+    expect(frame).toHaveClass("theme-light");
     expect(frame.style.getPropertyValue("--color-brand-500")).toBe(readableAccent("#fde047"));
     expect(frame.style.backgroundColor).toBe("rgb(238, 241, 252)");
     expect(container.querySelector("img")?.getAttribute("src")).toBe("/images/header-1");

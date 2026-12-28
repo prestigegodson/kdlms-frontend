@@ -110,7 +110,7 @@ export function GatePage() {
 
   if (!token) {
     return (
-      <main className="flex min-h-[100dvh] items-center justify-center bg-slate-900 p-8 text-center text-white">
+      <main className="theme-light flex min-h-[100dvh] items-center justify-center bg-slate-900 p-8 text-center text-white">
         <div className="max-w-md space-y-3">
           <h1 className="text-2xl font-semibold">This screen isn&apos;t set up</h1>
           <p className="text-slate-300">
@@ -125,7 +125,7 @@ export function GatePage() {
   const clockUrl = gate ? `${window.location.origin}/clock?s=${gate.stationId}&c=${encodeURIComponent(gate.code)}` : "";
 
   return (
-    <main className="flex min-h-[100dvh] flex-col items-center justify-center gap-8 bg-slate-900 p-6 text-white">
+    <main className="theme-light flex min-h-[100dvh] flex-col items-center justify-center gap-8 bg-slate-900 p-6 text-white">
       <div className="text-center">
         <p className="text-lg text-slate-300">{gate ? `${gate.schoolName} · ${gate.branchName}` : " "}</p>
         <h1 className="text-3xl font-semibold">{gate?.stationName ?? "Staff clock-in"}</h1>

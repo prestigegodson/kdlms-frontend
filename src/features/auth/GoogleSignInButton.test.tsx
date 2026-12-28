@@ -1,7 +1,8 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as authApi from "@/api/auth";
 import { GoogleSignInButton } from "@/features/auth/GoogleSignInButton";
+import { useThemeStore } from "@/stores/themeStore";
 
 vi.mock("@/api/auth");
 
@@ -26,6 +27,7 @@ describe("GoogleSignInButton", () => {
 
   afterEach(() => {
     delete window.google;
+    useThemeStore.setState({ resolved: "light" });
   });
 
   it("renders nothing while Google sign-in is off", async () => {
@@ -52,5 +54,19 @@ describe("GoogleSignInButton", () => {
 
     capturedCallback?.({ credential: "google-id-token" });
     expect(onCredential).toHaveBeenCalledWith("google-id-token");
+  });
+
+  it("matches the app's theme, and redraws when it changes", async () => {
+    vi.mocked(authApi.getAuthConfig).mockResolvedValue({ googleClientId: "client.apps.googleusercontent.com", captchaSiteKey: null });
+    useThemeStore.setState({ resolved: "dark" });
+
+    render(<GoogleSignInButton mode="signin" onCredential={vi.fn()} />);
+
+    await waitFor(() => expect(renderButton).toHaveBeenCalledTimes(1));
+    expect(renderButton.mock.calls[0][1]).toMatchObject({ theme: "filled_black" });
+
+    act(() => useThemeStore.setState({ resolved: "light" }));
+    await waitFor(() => expect(renderButton).toHaveBeenCalledTimes(2));
+    expect(renderButton.mock.calls[1][1]).toMatchObject({ theme: "outline" });
   });
 });

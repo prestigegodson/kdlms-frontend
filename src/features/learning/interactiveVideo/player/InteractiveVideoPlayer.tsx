@@ -318,7 +318,7 @@ export function InteractiveVideoPlayer({
       <div
         ref={stageRef}
         style={fullscreen ? undefined : { paddingTop: "56.25%" }}
-        className={`relative w-full overflow-hidden bg-black ${fullscreen ? "flex-1" : ""}`}
+        className={`theme-light relative w-full overflow-hidden bg-black ${fullscreen ? "flex-1" : ""}`}
       >
         {source.kind === "file" ? (
           source.url && !source.error ? (

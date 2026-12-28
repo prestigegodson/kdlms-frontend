@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { getAuthConfig } from "@/api/auth";
 import { Alert } from "@/components/ui/Alert";
+import { useThemeStore } from "@/stores/themeStore";
 
 /** The slice of Cloudflare Turnstile (https://challenges.cloudflare.com/turnstile/v0/api.js) this app uses. */
 interface Turnstile {
@@ -8,6 +9,7 @@ interface Turnstile {
     container: HTMLElement,
     options: {
       sitekey: string;
+      theme?: "light" | "dark" | "auto";
       callback: (token: string) => void;
       "expired-callback"?: () => void;
       "error-callback"?: () => void;
@@ -71,6 +73,7 @@ export function TurnstileWidget({ onToken, onAvailable }: TurnstileWidgetProps) 
   const onAvailableRef = useRef(onAvailable);
   const [siteKey, setSiteKey] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
+  const theme = useThemeStore((state) => state.resolved);
 
   useEffect(() => {
     onTokenRef.current = onToken;
@@ -116,6 +119,7 @@ export function TurnstileWidget({ onToken, onAvailable }: TurnstileWidgetProps) 
         turnstile = loaded;
         widgetId = loaded.render(container, {
           sitekey: siteKey,
+          theme,
           callback: (token) => onTokenRef.current(token),
           "expired-callback": () => onTokenRef.current(null),
           "error-callback": () => onTokenRef.current(null),
@@ -132,7 +136,7 @@ export function TurnstileWidget({ onToken, onAvailable }: TurnstileWidgetProps) 
         turnstile.remove(widgetId);
       }
     };
-  }, [siteKey]);
+  }, [siteKey, theme]);
 
   if (!siteKey) {
     return null;

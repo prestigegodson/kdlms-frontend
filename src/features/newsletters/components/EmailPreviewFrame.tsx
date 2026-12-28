@@ -69,7 +69,7 @@ export function EmailPreviewFrame({ html, subject, preheader }: EmailPreviewFram
             title="Newsletter preview"
             srcDoc={rendered}
             sandbox=""
-            className="h-full min-h-[480px] w-full shrink-0 border-0 bg-white shadow-sm"
+            className="theme-light h-full min-h-[480px] w-full shrink-0 border-0 bg-white shadow-sm"
             style={{ maxWidth: WIDTH_PX[width] }}
           />
         ) : (

@@ -35,7 +35,7 @@ export function NormalizedImageStage({
   return (
     <div
       ref={ref}
-      className={`relative w-full max-w-3xl select-none overflow-hidden rounded-control border border-slate-200 bg-slate-50 ${className}`}
+      className={`theme-light relative w-full max-w-3xl select-none overflow-hidden rounded-control border border-slate-200 bg-slate-50 ${className}`}
       style={{ aspectRatio: aspect > 0 ? aspect : 1, ...style }}
       onDragStart={(event) => {
         // A browser drags an <img> natively, which cancels the stage's own pointer drag.

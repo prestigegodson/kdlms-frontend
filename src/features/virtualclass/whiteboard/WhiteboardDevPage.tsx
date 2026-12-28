@@ -11,7 +11,7 @@ import { Whiteboard } from "./Whiteboard";
 export function WhiteboardDevPage() {
   const [link] = useState(() => linkedTransports(["LEARNER", "LEARNER"]));
   return (
-    <div className="fixed inset-0 flex flex-col divide-y-4 divide-slate-900 lg:flex-row lg:divide-x-4 lg:divide-y-0">
+    <div className="theme-light fixed inset-0 flex flex-col divide-y-4 divide-slate-900 lg:flex-row lg:divide-x-4 lg:divide-y-0">
       <Side label="Tutor" transport={link.tutor} isTutor />
       {link.students.map((transport, index) => (
         <Side key={index} label={`Student ${index + 1}`} transport={transport} />

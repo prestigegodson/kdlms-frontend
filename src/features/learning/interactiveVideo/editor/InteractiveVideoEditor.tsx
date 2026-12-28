@@ -352,7 +352,7 @@ function Stage({ stageRef, children }: { stageRef: RefObject<HTMLDivElement | nu
       }}
       // 16:9 via padding-top - see InteractiveVideoPlayer's stage.
       style={{ paddingTop: "56.25%" }}
-      className={`relative w-full select-none overflow-hidden rounded-card bg-black ${isOver ? "ring-4 ring-amber-400" : ""}`}
+      className={`theme-light relative w-full select-none overflow-hidden rounded-card bg-black ${isOver ? "ring-4 ring-amber-400" : ""}`}
     >
       {children}
     </div>

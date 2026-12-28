@@ -154,7 +154,7 @@ export function LessonNoteDocumentViewer({ document, fetchFile }: LessonNoteDocu
           <div
             ref={docxContainer}
             data-testid="docx-preview"
-            className="max-h-[80vh] overflow-auto rounded-card border border-slate-200 bg-slate-100"
+            className="theme-light max-h-[80vh] overflow-auto rounded-card border border-slate-200 bg-slate-100"
           />
         </>
       )}
