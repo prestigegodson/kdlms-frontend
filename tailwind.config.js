@@ -1,5 +1,6 @@
 import defaultTheme from "tailwindcss/defaultTheme";
 import plugin from "tailwindcss/plugin";
+import { dark, light } from "./tailwind.palette.js";
 
 /*
  * Pinned to Tailwind 3.4: v4's output (oklch palette, color-mix() opacity,
@@ -7,39 +8,50 @@ import plugin from "tailwindcss/plugin";
  * the app showed index.html's "Please update your browser" gate. Don't upgrade
  * to v4 without re-checking package.json's "browserslist" floor.
  *
- * Design tokens follow /style_guide.md - the source of record for all
- * frontend styling (see CLAUDE.md's Frontend Design System section).
- *
- * The guide's neutral ramp (slate) and semantic colors (success/warning/
- * error/info) are Tailwind's built-in slate/green-600/amber-600/red-600/
- * blue-600, so only brand (indigo) and accent (amber CTA) need custom stops.
- * Brand runs 50/100/200/400/500/600/800 per the guide - there is no 700 stop;
- * hover states use 600, text-on-tint uses 800.
+ * Design tokens: neutrals are Tailwind's slate and semantic colors are its green/amber/red/blue; only
+ * brand (indigo) and accent (amber CTA) are custom. All values, light and dark, are in
+ * tailwind.palette.js. Hover states use brand 600, text-on-tint uses 800.
  */
-const brand = {
-  50: "#eef1fc",
-  100: "#d6ddf8",
-  200: "#aebaf1",
-  400: "#5d75e3",
-  500: "#3b4fd9",
-  600: "#2f3fae",
-  800: "#182057",
-};
 
-/*
- * Accent amber is reserved for the one key CTA per view (style_guide.md
- * §3/§5) - never for status/warning, which stays on the semantic amber-600
- * (Tailwind's default `amber` scale) as a tint, not a fill.
+/**
+ * Tailwind colours that read the palette's variables, e.g. `rgba(var(--bg-slate-50), <alpha-value>)`.
+ * Keep the comma form: the build can't lower `rgb(var(--x) / a)`, so Chrome 64 would drop the colour.
  */
-const accent = {
-  50: "#fff7e6",
-  100: "#fdecc4",
-  200: "#fbd888",
-  300: "#f9c44d",
-  500: "#f59e0b",
-  600: "#c47d08",
-  800: "#623e04",
-};
+function themed(role) {
+  const color = (name) => `rgba(var(--${role}-${name}), <alpha-value>)`;
+  return Object.fromEntries(
+    Object.entries(light[role]).map(([name, scale]) => [
+      name,
+      typeof scale === "string"
+        ? color(name)
+        : Object.fromEntries(Object.keys(scale).map((shade) => [shade, color(`${name}-${shade}`)])),
+    ]),
+  );
+}
+
+/** One theme's variables: `--bg-slate-50: 248, 250, 252` and so on. */
+function themeVars(theme) {
+  const vars = {};
+  const channels = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(", ");
+  for (const [role, palette] of Object.entries(theme)) {
+    for (const [name, scale] of Object.entries(palette)) {
+      if (typeof scale === "string") vars[`--${role}-${name}`] = channels(scale);
+      else
+        for (const [shade, hex] of Object.entries(scale))
+          vars[`--${role}-${name}-${shade}`] = channels(hex);
+    }
+  }
+  // Ready-made colours for index.css and inline styles, mostly outlines and lines.
+  for (const name of ["brand", "accent"]) {
+    for (const [shade, hex] of Object.entries(theme.border[name]))
+      vars[`--color-${name}-${shade}`] = hex;
+  }
+  return vars;
+}
+
+const bg = themed("bg");
+const text = themed("text");
+const border = themed("border");
 
 /*
  * The AI Agent panel's dark theme, the only dark surface in the app. `raised` is what sits on the
@@ -96,7 +108,15 @@ export default {
       mobile: { raw: "(max-width: 767.98px)" },
     },
     extend: {
-      colors: { brand, accent, agent },
+      // The default for ring, stroke, outline and divide. `ring-white` is a cut-out against the card.
+      colors: { ...border, white: bg.white, agent },
+      backgroundColor: bg,
+      gradientColorStops: bg,
+      boxShadowColor: bg,
+      accentColor: bg,
+      textColor: { ...text, white: "#ffffff" },
+      fill: text,
+      placeholderColor: text,
       fontFamily: {
         sans: ['"Inter Variable"', "ui-sans-serif", "system-ui", "sans-serif"],
         display: ['"Lexend Variable"', "ui-sans-serif", "system-ui", "sans-serif"],
@@ -105,7 +125,7 @@ export default {
       spacing,
       // The code was written against v4's defaults, which differ from v3's -
       // these keep the rendered result identical.
-      borderColor: { DEFAULT: "currentColor" },
+      borderColor: { ...border, white: "#ffffff", DEFAULT: "currentColor" },
       ringWidth: { DEFAULT: "1px" },
       ringColor: { DEFAULT: "currentColor" },
       boxShadow: {
@@ -128,11 +148,17 @@ export default {
       // v3 doesn't expose theme values as CSS variables the way v4's @theme
       // did, but index.css and a few inline styles read them via var().
       const vars = {};
-      for (const [k, v] of Object.entries(brand)) vars[`--color-brand-${k}`] = v;
-      for (const [k, v] of Object.entries(accent)) vars[`--color-accent-${k}`] = v;
       for (const [k, v] of Object.entries(radius)) vars[`--radius-${k}`] = v;
       for (const [k, v] of Object.entries(spacing)) vars[`--spacing-${k}`] = v;
-      addBase({ ":root": vars });
+      addBase({
+        ":root": vars,
+        // `theme-light` keeps one area light inside a dark page.
+        ":root, .theme-light": themeVars(light),
+        // Screen only, so printing is always light. `:root`, not any `.dark`: the Agent panel puts
+        // `dark` on itself and still has its own dark colours. Written as an attribute because
+        // Tailwind emits a second, `!important` copy for a `.dark` class (it reads `!dark` in code).
+        "@media screen": { ':root[class~="dark"]': { ...themeVars(dark), "color-scheme": "dark" } },
+      });
     }),
   ],
 };

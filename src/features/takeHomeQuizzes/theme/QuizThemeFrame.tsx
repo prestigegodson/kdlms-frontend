@@ -1,8 +1,15 @@
 import { type CSSProperties, type ReactNode, useEffect } from "react";
 import type { QuizThemeStyle } from "@/api/quizThemes";
-import { backgroundCss, brandRamp, CARD_RADIUS_PX } from "@/features/takeHomeQuizzes/theme/themeColors";
+import {
+  backgroundCss,
+  brandRamp,
+  CARD_RADIUS_PX,
+} from "@/features/takeHomeQuizzes/theme/themeColors";
 import { loadThemeFont, THEME_FONTS } from "@/features/takeHomeQuizzes/theme/themeFonts";
-import { type ThemeImageSource, useThemeImageUrl } from "@/features/takeHomeQuizzes/theme/themeImages";
+import {
+  type ThemeImageSource,
+  useThemeImageUrl,
+} from "@/features/takeHomeQuizzes/theme/themeImages";
 
 interface QuizThemeFrameProps {
   /** Null/undefined renders `children` untouched - an unthemed quiz looks exactly as it always did. */
@@ -22,10 +29,16 @@ interface QuizThemeFrameProps {
  * Dresses a quiz-taking screen in its theme: the background, a header banner, the font, and the
  * accent. Everything the student reads sits on one near-opaque white surface (backend
  * `QuizThemeStyle.MIN_CARD_OPACITY`), and the accent reaches every existing control by overriding the
- * `--color-brand-*` tokens for this subtree with a readable version of it (`brandRamp`) - so no
+ * brand colour variables for this subtree with a readable version of it (`brandRamp`) - so no
  * player component needs to know themes exist, and none can end up unreadable.
  */
-export function QuizThemeFrame({ theme, images, variant = "embedded", wide = false, children }: QuizThemeFrameProps) {
+export function QuizThemeFrame({
+  theme,
+  images,
+  variant = "embedded",
+  wide = false,
+  children,
+}: QuizThemeFrameProps) {
   const backgroundUrl = useThemeImageUrl(
     images,
     theme?.backgroundKind === "IMAGE" ? theme.backgroundImageFileId : null,
@@ -59,7 +72,11 @@ export function QuizThemeFrame({ theme, images, variant = "embedded", wide = fal
       className={
         // `overflow-clip`, not `-hidden`: it rounds the background the same way without becoming a
         // scroll container, which would stop the quiz's sticky action bar from sticking.
-        page ? "min-h-dvh px-3 py-4 sm:px-4 sm:py-8" : compact ? "p-2" : "overflow-clip rounded-card p-3 sm:p-5"
+        page
+          ? "min-h-dvh px-3 py-4 sm:px-4 sm:py-8"
+          : compact
+            ? "p-2"
+            : "overflow-clip rounded-card p-3 sm:p-5"
       }
     >
       <div className={page ? `mx-auto max-w-2xl ${wide ? "lg:max-w-6xl" : ""}` : undefined}>

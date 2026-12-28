@@ -35,6 +35,15 @@ h4 {
 }
 
 @layer base {
+  /*
+   * An area that stays light in dark mode (its colour variables are in tailwind.config.js). Text
+   * colour is set here too, or it would inherit the dark page's.
+   */
+  .theme-light {
+    color: theme("textColor.slate.900");
+    color-scheme: light;
+  }
+
   html {
     -webkit-tap-highlight-color: transparent;
   }
@@ -184,26 +193,26 @@ h4 {
 .rich-text-content h2 {
   font-size: 1.125rem;
   font-weight: 600;
-  color: #0f172a;
+  color: theme("textColor.slate.900");
 }
 .rich-text-content h3 {
   font-size: 1rem;
   font-weight: 600;
-  color: #0f172a;
+  color: theme("textColor.slate.900");
 }
 .rich-text-content h4 {
   font-size: 0.875rem;
   font-weight: 600;
-  color: #0f172a;
+  color: theme("textColor.slate.900");
 }
 .rich-text-content blockquote {
-  border-left: 2px solid #cbd5e1;
+  border-left: 2px solid theme("borderColor.slate.300");
   padding-left: 0.75rem;
-  color: #475569;
+  color: theme("textColor.slate.600");
 }
 .rich-text-content hr {
   border: none;
-  border-top: 1px solid #e2e8f0;
+  border-top: 1px solid theme("borderColor.slate.200");
 }
 .rich-text-content > * + * {
   margin-top: 0.5rem;
@@ -224,17 +233,17 @@ h4 {
 }
 .rich-text-content table {
   border-collapse: collapse;
-  border: 1px solid #cbd5e1;
+  border: 1px solid theme("borderColor.slate.300");
 }
 .rich-text-content th,
 .rich-text-content td {
   position: relative;
   min-width: 4rem;
-  border: 1px solid #cbd5e1;
+  border: 1px solid theme("borderColor.slate.300");
   padding: 0.25rem 0.5rem;
 }
 .rich-text-content th {
-  background: #f8fafc;
+  background: theme("backgroundColor.slate.50");
   text-align: left;
   font-weight: 500;
 }
@@ -251,8 +260,8 @@ h4 {
   content: "";
   position: absolute;
   inset: 0;
-  /* brand-500 at 14% - rgba rather than color-mix(), which old tablets lack */
-  background-color: rgba(59, 79, 217, 0.14);
+  /* 0.14, not 14%: Chrome 64 can't read a percentage alpha */
+  background-color: theme("backgroundColor.brand.500 / 0.14");
   pointer-events: none;
 }
 
@@ -275,8 +284,8 @@ h4 {
   }
   .responsive-table tr {
     display: block;
-    background: #fff;
-    border: 1px solid #e2e8f0;
+    background: theme("backgroundColor.white");
+    border: 1px solid theme("borderColor.slate.200");
     border-radius: 8px;
     margin-bottom: 0.75rem;
   }
@@ -286,7 +295,7 @@ h4 {
   .responsive-table td {
     display: block;
     padding: 0.625rem 1rem;
-    border-bottom: 1px solid #f1f5f9;
+    border-bottom: 1px solid theme("borderColor.slate.100");
   }
   .responsive-table td:last-child {
     border-bottom: none;
@@ -304,7 +313,7 @@ h4 {
     font-weight: 600;
     letter-spacing: 0.05em;
     text-transform: uppercase;
-    color: #64748b;
+    color: theme("textColor.slate.500");
   }
 
   /*
@@ -339,7 +348,7 @@ h4 {
     width: 2.5rem;
     height: 0.25rem;
     border-radius: 9999px;
-    background-color: #e2e8f0;
+    background-color: theme("backgroundColor.slate.200");
   }
 }
 

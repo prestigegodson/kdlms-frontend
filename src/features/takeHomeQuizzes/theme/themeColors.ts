@@ -60,24 +60,45 @@ export function textOn(background: string): string {
   return contrast(background, WHITE) >= contrast(background, "#0f172a") ? WHITE : "#0f172a";
 }
 
-/** The `--color-brand-*` stops a themed quiz overrides, so every existing brand-coloured control follows the accent. */
+/**
+ * The brand variables a themed quiz overrides, so every existing brand-coloured control follows the accent:
+ * the ones behind the Tailwind classes (`bg-brand-500`, `text-brand-600`...) and the plain `--color-brand-*`.
+ */
 export function brandRamp(accent: string): Record<string, string> {
   const base = readableAccent(accent);
-  return {
-    "--color-brand-50": mix(base, WHITE, 0.92),
-    "--color-brand-100": mix(base, WHITE, 0.82),
-    "--color-brand-200": mix(base, WHITE, 0.62),
-    "--color-brand-400": mix(base, WHITE, 0.2),
-    "--color-brand-500": base,
-    "--color-brand-600": mix(base, BLACK, 0.18),
-    "--color-brand-800": mix(base, BLACK, 0.55),
+  const stops = {
+    50: mix(base, WHITE, 0.92),
+    100: mix(base, WHITE, 0.82),
+    200: mix(base, WHITE, 0.62),
+    300: mix(base, WHITE, 0.42),
+    400: mix(base, WHITE, 0.2),
+    500: base,
+    600: mix(base, BLACK, 0.18),
+    700: mix(base, BLACK, 0.36),
+    800: mix(base, BLACK, 0.55),
   };
+  const vars: Record<string, string> = {};
+  for (const [stop, hex] of Object.entries(stops)) {
+    vars[`--color-brand-${stop}`] = hex;
+    for (const role of ["bg", "text", "border"]) {
+      vars[`--${role}-brand-${stop}`] = toRgb(hex).join(", ");
+    }
+  }
+  return vars;
 }
 
-export const CARD_RADIUS_PX: Record<ThemeCardRadius, number> = { NONE: 0, SMALL: 8, MEDIUM: 16, LARGE: 28 };
+export const CARD_RADIUS_PX: Record<ThemeCardRadius, number> = {
+  NONE: 0,
+  SMALL: 8,
+  MEDIUM: 16,
+  LARGE: 28,
+};
 
 /** The page background, as CSS - an image background also needs its URL, resolved by the caller. */
-export function backgroundCss(style: QuizThemeStyle, imageUrl: string | null): Record<string, string> {
+export function backgroundCss(
+  style: QuizThemeStyle,
+  imageUrl: string | null,
+): Record<string, string> {
   if (style.backgroundKind === "GRADIENT" && style.backgroundColor2) {
     return {
       backgroundColor: style.backgroundColor,

@@ -32,21 +32,46 @@ describe("themeColors", () => {
     expect(contrast(ramp["--color-brand-600"], "#ffffff")).toBeGreaterThan(AA_TEXT_CONTRAST);
   });
 
+  it("overrides the variables behind the brand classes at every stop", () => {
+    const ramp = brandRamp("#3b4fd9");
+    for (const role of ["bg", "text", "border"]) {
+      expect(ramp[`--${role}-brand-500`]).toBe("59, 79, 217");
+      for (const stop of [50, 100, 200, 300, 400, 600, 700, 800]) {
+        expect(ramp[`--${role}-brand-${stop}`]).toMatch(/^\d+, \d+, \d+$/);
+      }
+    }
+  });
+
   it("renders each background kind", () => {
     expect(backgroundCss(DEFAULT_THEME_STYLE, null)).toEqual({ backgroundColor: "#eef1fc" });
     expect(
-      backgroundCss({ ...DEFAULT_THEME_STYLE, backgroundKind: "GRADIENT", backgroundColor2: "#000000", gradientAngle: 90 }, null)
-        .backgroundImage,
+      backgroundCss(
+        {
+          ...DEFAULT_THEME_STYLE,
+          backgroundKind: "GRADIENT",
+          backgroundColor2: "#000000",
+          gradientAngle: 90,
+        },
+        null,
+      ).backgroundImage,
     ).toBe("linear-gradient(90deg, #eef1fc, #000000)");
     const image = backgroundCss(
-      { ...DEFAULT_THEME_STYLE, backgroundKind: "IMAGE", backgroundImageFileId: "f1", backgroundImageFit: "TILE" },
+      {
+        ...DEFAULT_THEME_STYLE,
+        backgroundKind: "IMAGE",
+        backgroundImageFileId: "f1",
+        backgroundImageFit: "TILE",
+      },
       "blob:x",
     );
     expect(image.backgroundImage).toBe('url("blob:x")');
     expect(image.backgroundRepeat).toBe("repeat");
     // Until the image URL resolves, the fallback colour shows.
     expect(
-      backgroundCss({ ...DEFAULT_THEME_STYLE, backgroundKind: "IMAGE", backgroundImageFileId: "f1" }, null),
+      backgroundCss(
+        { ...DEFAULT_THEME_STYLE, backgroundKind: "IMAGE", backgroundImageFileId: "f1" },
+        null,
+      ),
     ).toEqual({ backgroundColor: "#eef1fc" });
   });
 });
