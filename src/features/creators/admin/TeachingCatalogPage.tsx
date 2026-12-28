@@ -40,6 +40,7 @@ import {
 } from "@/components/ui/Table";
 import { TableSkeleton } from "@/components/ui/TableSkeleton";
 import { Tabs } from "@/components/ui/Tabs";
+import { ExamSubjectsModal } from "@/features/creators/admin/ExamSubjectsModal";
 import { formatLongDate, instantToLocalDate } from "@/utils/date";
 
 const PAGE_SIZE = 20;
@@ -53,10 +54,16 @@ type State =
 
 type Dialog =
   | { kind: "add"; itemKind: CatalogKind }
-  | { kind: "rename" | "merge" | "reject" | "retire"; item: CatalogItem };
+  | { kind: "rename" | "subjects" | "merge" | "reject" | "retire"; item: CatalogItem };
 
 const NOUN: Record<CatalogKind, string> = { SUBJECT: "subject", EXAM: "exam" };
 const KIND_LABEL: Record<CatalogKind, string> = { SUBJECT: "Subject", EXAM: "Exam" };
+
+function subjectCount({ subjects }: CatalogItem): string {
+  if (subjects.length === 0) return "Any subject";
+  const optional = subjects.filter((subject) => subject.optional).length;
+  return optional === 0 ? `${subjects.length}` : `${subjects.length} (${optional} optional)`;
+}
 
 /** The subjects and exams tutors pick from, and the ones they've suggested. */
 export function TeachingCatalogPage() {
@@ -129,7 +136,18 @@ export function TeachingCatalogPage() {
     };
     switch (item.status) {
       case "ACTIVE":
-        return [rename, { label: "Retire", onSelect: () => setDialog({ kind: "retire", item }) }];
+        return [
+          ...(item.kind === "EXAM"
+            ? [
+                {
+                  label: "Set subjects",
+                  onSelect: () => setDialog({ kind: "subjects", item }),
+                },
+              ]
+            : []),
+          rename,
+          { label: "Retire", onSelect: () => setDialog({ kind: "retire", item }) },
+        ];
       case "RETIRED":
         return [
           rename,
@@ -194,7 +212,7 @@ export function TeachingCatalogPage() {
       {error && <Alert variant="error">{error}</Alert>}
       {state.kind === "loading" && (
         <Card className="p-0">
-          <TableSkeleton columns={3} />
+          <TableSkeleton columns={tab === "EXAM" ? 4 : 3} />
         </Card>
       )}
       {state.kind === "error" && <Alert variant="error">{state.message}</Alert>}
@@ -217,6 +235,7 @@ export function TeachingCatalogPage() {
                 <TableRow>
                   <TableHeaderCell>Name</TableHeaderCell>
                   {suggestions && <TableHeaderCell>Type</TableHeaderCell>}
+                  {tab === "EXAM" && <TableHeaderCell>Subjects</TableHeaderCell>}
                   <TableHeaderCell>{suggestions ? "Suggested" : "Added"}</TableHeaderCell>
                   <TableHeaderCell>
                     <span className="sr-only">Actions</span>
@@ -234,6 +253,7 @@ export function TeachingCatalogPage() {
                         <Badge>{KIND_LABEL[item.kind]}</Badge>
                       </TableCell>
                     )}
+                    {tab === "EXAM" && <TableCell label="Subjects">{subjectCount(item)}</TableCell>}
                     <TableCell label={suggestions ? "Suggested" : "Added"}>
                       {formatLongDate(instantToLocalDate(item.createdAt))}
                     </TableCell>
@@ -265,6 +285,9 @@ export function TeachingCatalogPage() {
           onSaved={reload}
           onClose={() => setDialog(null)}
         />
+      )}
+      {dialog?.kind === "subjects" && (
+        <ExamSubjectsModal exam={dialog.item} onSaved={reload} onClose={() => setDialog(null)} />
       )}
       {dialog?.kind === "merge" && (
         <MergeModal item={dialog.item} onMerged={reloadWithout} onClose={() => setDialog(null)} />

@@ -74,7 +74,11 @@ export interface TeachingInput {
 export interface TutorFilters {
   /** Every active subject, by name. */
   subjects: { id: string; name: string }[];
-  exams: { id: string; name: string }[];
+  /**
+   * `subjectIds` are the subjects the exam is limited to; empty means any.
+   * `compulsorySubjectIds` are those of them that aren't optional.
+   */
+  exams: { id: string; name: string; subjectIds: string[]; compulsorySubjectIds: string[] }[];
   /** ISO codes of the countries listed tutors teach in person in. */
   countries: string[];
 }
@@ -102,6 +106,13 @@ export function getTutorFilters(): Promise<TutorFilters> {
 export interface CatalogItem extends TeachingItem {
   kind: CatalogKind;
   createdAt: string;
+  /** The subjects an exam covers, including retired ones; empty means any. */
+  subjects: (TeachingItem & { optional: boolean })[];
+}
+
+export interface ExamSubjectInput {
+  id: string;
+  optional: boolean;
 }
 
 const CATALOG = "/api/v1/admin/teaching-catalog";
@@ -126,6 +137,14 @@ export function renameCatalogItem(id: string, name: string): Promise<CatalogItem
   return apiFetch<CatalogItem>(`${CATALOG}/${id}`, {
     method: "PUT",
     body: JSON.stringify({ name }),
+  });
+}
+
+/** Replaces the subjects an exam covers; none lets tutors choose any. */
+export function setExamSubjects(id: string, subjects: ExamSubjectInput[]): Promise<CatalogItem> {
+  return apiFetch<CatalogItem>(`${CATALOG}/${id}/subjects`, {
+    method: "PUT",
+    body: JSON.stringify({ subjects }),
   });
 }
 

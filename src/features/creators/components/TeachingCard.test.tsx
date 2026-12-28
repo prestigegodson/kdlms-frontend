@@ -60,7 +60,7 @@ describe("TeachingCard", () => {
         { id: "s1", name: "Physics" },
         { id: "s2", name: "French" },
       ],
-      exams: [{ id: "e1", name: "JAMB" }],
+      exams: [{ id: "e1", name: "JAMB", subjectIds: [], compulsorySubjectIds: [] }],
       countries: [],
     });
   });
@@ -155,6 +155,71 @@ describe("TeachingCard", () => {
 
     const jamb = screen.getByRole("group", { name: "JAMB" });
     expect(within(jamb).queryByText("Pending")).not.toBeInTheDocument();
+  });
+
+  it("offers only the subjects an exam covers, keeping those already added", async () => {
+    vi.mocked(teachingApi.getMyTeaching).mockResolvedValue({
+      ...EMPTY,
+      exams: [{ exam: JAMB, subjects: [PHYSICS] }],
+    });
+    vi.mocked(teachingApi.getTutorFilters).mockResolvedValue({
+      subjects: [
+        { id: "s1", name: "Physics" },
+        { id: "s2", name: "French" },
+        { id: "s3", name: "Biology" },
+      ],
+      exams: [{ id: "e1", name: "JAMB", subjectIds: ["s2"], compulsorySubjectIds: ["s2"] }],
+      countries: [],
+    });
+    render(<TeachingCard profile={PROFILE} />);
+
+    const jamb = await screen.findByRole("group", { name: "JAMB" });
+    expect(within(jamb).getByText("Physics")).toBeInTheDocument();
+    expect(within(jamb).queryByRole("button", { name: "Suggest a subject" })).toBeNull();
+    const search = within(jamb).getByRole("combobox");
+    await userEvent.click(search);
+    expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["French"]);
+    await userEvent.type(search, "bio");
+    expect(within(jamb).getByRole("status")).toHaveTextContent(/^No matching subjects\.$/);
+  });
+
+  it("starts an added exam with its compulsory subjects, which can be removed", async () => {
+    vi.mocked(teachingApi.getTutorFilters).mockResolvedValue({
+      subjects: [
+        { id: "s1", name: "Physics" },
+        { id: "s2", name: "French" },
+      ],
+      exams: [{ id: "e1", name: "JAMB", subjectIds: ["s1", "s2"], compulsorySubjectIds: ["s2"] }],
+      countries: [],
+    });
+    render(<TeachingCard profile={PROFILE} />);
+
+    await userEvent.click(await screen.findByRole("combobox", { name: "Add an exam" }));
+    await userEvent.click(screen.getByRole("option", { name: "JAMB" }));
+    const jamb = screen.getByRole("group", { name: "JAMB" });
+    expect(within(jamb).queryByText("Physics")).not.toBeInTheDocument();
+    await userEvent.click(within(jamb).getByRole("combobox"));
+    await userEvent.click(screen.getByRole("option", { name: "Physics" }));
+    await userEvent.click(within(jamb).getByRole("button", { name: "Remove French from JAMB" }));
+
+    await save();
+    expect(teachingApi.updateMyTeaching).toHaveBeenCalledWith({
+      ...EMPTY,
+      exams: [{ exam: { id: "e1" }, subjects: [{ id: "s1" }] }],
+    });
+  });
+
+  it("offers every subject for an exam with none set", async () => {
+    vi.mocked(teachingApi.getMyTeaching).mockResolvedValue({
+      ...EMPTY,
+      exams: [{ exam: JAMB, subjects: [] }],
+    });
+    render(<TeachingCard profile={PROFILE} />);
+
+    const jamb = await screen.findByRole("group", { name: "JAMB" });
+    await userEvent.click(within(jamb).getByRole("combobox"));
+    expect(screen.getAllByRole("option")).toHaveLength(2);
+    expect(within(jamb).getByRole("button", { name: "Suggest a subject" })).toBeInTheDocument();
   });
 
   it("explains why listing can't be turned on, and allows it once it can", async () => {

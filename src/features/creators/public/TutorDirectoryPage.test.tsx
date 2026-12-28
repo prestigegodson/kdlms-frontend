@@ -83,7 +83,7 @@ describe("TutorDirectoryPage", () => {
         { id: "s1", name: "Maths" },
         { id: "s2", name: "Mathematics" },
       ],
-      exams: [{ id: "e1", name: "JAMB" }],
+      exams: [{ id: "e1", name: "JAMB", subjectIds: [], compulsorySubjectIds: [] }],
       countries: ["NG"],
     });
   });

@@ -14,6 +14,7 @@ function item(overrides: Partial<CatalogItem> = {}): CatalogItem {
     name: "Physics",
     status: "ACTIVE",
     createdAt: "2026-12-01T10:00:00Z",
+    subjects: [],
     ...overrides,
   };
 }
@@ -89,7 +90,7 @@ describe("TeachingCatalogPage", () => {
   it("merges a suggestion into an active item of the same kind", async () => {
     vi.mocked(teachingApi.getTutorFilters).mockResolvedValue({
       subjects: [{ id: "s1", name: "Physics" }],
-      exams: [{ id: "e1", name: "JAMB" }],
+      exams: [{ id: "e1", name: "JAMB", subjectIds: [], compulsorySubjectIds: [] }],
       countries: [],
     });
     await openSuggestions();
@@ -100,6 +101,92 @@ describe("TeachingCatalogPage", () => {
     await userEvent.selectOptions(screen.getByLabelText("Merge into"), "Physics");
     await userEvent.click(screen.getByRole("button", { name: "Merge" }));
     expect(teachingApi.mergeSuggestion).toHaveBeenCalledWith("p1", "s1");
+  });
+
+  it("sets the subjects an exam covers, keeping a retired one", async () => {
+    vi.mocked(teachingApi.getTutorFilters).mockResolvedValue({
+      subjects: [
+        { id: "s1", name: "Physics" },
+        { id: "s2", name: "French" },
+      ],
+      exams: [],
+      countries: [],
+    });
+    const jamb = item({
+      id: "e1",
+      kind: "EXAM",
+      name: "JAMB",
+      subjects: [
+        { id: "s1", name: "Physics", status: "ACTIVE", optional: true },
+        { id: "s9", name: "Latin", status: "RETIRED", optional: false },
+      ],
+    });
+    const ielts = item({ id: "e2", kind: "EXAM", name: "IELTS" });
+    vi.mocked(teachingApi.listCatalogItems).mockResolvedValue(page([jamb, ielts]));
+    vi.mocked(teachingApi.setExamSubjects).mockRejectedValueOnce({}).mockResolvedValue(jamb);
+    render(<TeachingCatalogPage />);
+    await userEvent.click(screen.getByRole("tab", { name: "Exams" }));
+    expect(await screen.findByText("Any subject")).toBeInTheDocument();
+    expect(screen.getByText("2 (1 optional)")).toBeInTheDocument();
+
+    await choose("JAMB", "Set subjects");
+    expect(await screen.findByRole("checkbox", { name: "Physics" })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: /^Latin ?Retired$/ })).toBeChecked();
+    await userEvent.click(screen.getByRole("checkbox", { name: "Physics" }));
+    expect(screen.queryByRole("checkbox", { name: "Physics is optional" })).toBeNull();
+    await userEvent.click(screen.getByRole("checkbox", { name: "Physics" }));
+    expect(screen.getByRole("checkbox", { name: "Physics is optional" })).not.toBeChecked();
+    await userEvent.click(screen.getByRole("checkbox", { name: "French" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "French is optional" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Couldn't save the subjects.")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(teachingApi.setExamSubjects).toHaveBeenLastCalledWith("e1", [
+      { id: "s9", optional: false },
+      { id: "s1", optional: false },
+      { id: "s2", optional: true },
+    ]);
+  });
+
+  it("searches an exam's subjects, keeping the ticked ones it hides", async () => {
+    vi.mocked(teachingApi.getTutorFilters).mockResolvedValue({
+      subjects: [
+        { id: "s1", name: "Physics" },
+        { id: "s2", name: "French" },
+      ],
+      exams: [],
+      countries: [],
+    });
+    const jamb = item({
+      id: "e1",
+      kind: "EXAM",
+      name: "JAMB",
+      subjects: [{ id: "s1", name: "Physics", status: "ACTIVE", optional: true }],
+    });
+    vi.mocked(teachingApi.listCatalogItems).mockResolvedValue(page([jamb]));
+    vi.mocked(teachingApi.setExamSubjects).mockResolvedValue(jamb);
+    render(<TeachingCatalogPage />);
+    await userEvent.click(screen.getByRole("tab", { name: "Exams" }));
+    await choose("JAMB", "Set subjects");
+
+    const search = await screen.findByRole("searchbox", { name: "Search subjects" });
+    await userEvent.type(search, "zzz");
+    expect(await screen.findByText("No matching subjects.")).toBeInTheDocument();
+
+    await userEvent.clear(search);
+    await userEvent.type(search, "FREN{Enter}");
+    expect(teachingApi.setExamSubjects).not.toHaveBeenCalled();
+    await userEvent.click(await screen.findByRole("checkbox", { name: "French" }));
+    expect(screen.queryByRole("checkbox", { name: "Physics" })).not.toBeInTheDocument();
+    expect(screen.getByText("2 selected")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(teachingApi.setExamSubjects).toHaveBeenCalledWith("e1", [
+      { id: "s1", optional: true },
+      { id: "s2", optional: false },
+    ]);
   });
 
   it("steps back a page when the last item on it is retired", async () => {

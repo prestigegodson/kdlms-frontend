@@ -13,6 +13,8 @@ interface TeachingItemPickerProps {
   /** Already added, so not offered again. */
   chosen: ItemDraft[];
   onAdd: (item: ItemDraft) => void;
+  /** Off when only the listed options are accepted. */
+  allowSuggest?: boolean;
 }
 
 /** Searches the list for a subject or exam to add, or suggests one that isn't on it. */
@@ -23,6 +25,7 @@ export function TeachingItemPicker({
   options,
   chosen,
   onAdd,
+  allowSuggest = true,
 }: TeachingItemPickerProps) {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
@@ -190,20 +193,24 @@ export function TeachingItemPicker({
             )}
           </div>
         </FormField>
-        <Button
-          type="button"
-          variant="ghost"
-          onClick={() => {
-            setName(query);
-            setSuggesting(true);
-          }}
-        >
-          Suggest {noun === "exam" ? "an exam" : "a subject"}
-        </Button>
+        {allowSuggest && (
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => {
+              setName(query);
+              setSuggesting(true);
+            }}
+          >
+            Suggest {noun === "exam" ? "an exam" : "a subject"}
+          </Button>
+        )}
       </div>
       <p role="status" className="text-sm text-slate-500">
         {search && matches.length === 0 && (
-          <span className="mt-1 block">No matching {noun}s. You can suggest it instead.</span>
+          <span className="mt-1 block">
+            No matching {noun}s.{allowSuggest && " You can suggest it instead."}
+          </span>
         )}
       </p>
     </div>

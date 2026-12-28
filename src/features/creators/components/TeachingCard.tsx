@@ -61,6 +61,10 @@ interface Draft {
 interface Choices {
   subjects: ItemDraft[];
   exams: ItemDraft[];
+  /** The subjects each exam is limited to, by exam id; empty means any. */
+  examSubjectIds: Record<string, string[]>;
+  /** The subjects an exam starts with when it is added, by exam id. */
+  compulsorySubjectIds: Record<string, string[]>;
 }
 
 type LoadState =
@@ -151,14 +155,24 @@ export function TeachingCard({ profile }: { profile: CreatorProfile }) {
     Promise.all([getMyTeaching(), getTutorFilters()])
       .then(([details, filters]) => {
         if (cancelled) return;
-        const active = (item: { id: string; name: string }): ItemDraft => ({
-          ...item,
+        const active = ({ id, name }: { id: string; name: string }): ItemDraft => ({
+          id,
+          name,
           status: "ACTIVE",
         });
         setState({
           kind: "loaded",
           draft: toDraft(details),
-          choices: { subjects: filters.subjects.map(active), exams: filters.exams.map(active) },
+          choices: {
+            subjects: filters.subjects.map(active),
+            exams: filters.exams.map(active),
+            examSubjectIds: Object.fromEntries(
+              filters.exams.map((exam) => [exam.id, exam.subjectIds]),
+            ),
+            compulsorySubjectIds: Object.fromEntries(
+              filters.exams.map((exam) => [exam.id, exam.compulsorySubjectIds]),
+            ),
+          },
         });
       })
       .catch((caught: unknown) => {
@@ -230,6 +244,14 @@ export function TeachingCard({ profile }: { profile: CreatorProfile }) {
       patch({
         exams: exams.map((entry, i) => (i === index ? { ...entry, subjects: next } : entry)),
       });
+    }
+
+    function addExam(item: ItemDraft) {
+      const compulsory = (item.id !== null && choices.compulsorySubjectIds[item.id]) || [];
+      const initial = choices.subjects
+        .filter(({ id }) => id !== null && compulsory.includes(id))
+        .slice(0, MAX_SUBJECTS);
+      patch({ exams: [...exams, { item, subjects: initial }] });
     }
 
     return (
@@ -305,68 +327,76 @@ export function TeachingCard({ profile }: { profile: CreatorProfile }) {
                 Add the subjects you prepare students in, or none for an exam such as IELTS.
               </p>
             </div>
-            {exams.map(({ item, subjects: examSubjects }, index) => (
-              <div
-                key={item.id ?? item.name}
-                role="group"
-                aria-label={item.name}
-                className="space-y-3 rounded-lg border border-slate-200 p-3"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex min-w-0 flex-wrap items-center gap-2">
-                    <span className="break-words text-sm font-medium text-slate-900">
-                      {item.name}
-                    </span>
-                    <StatusBadge item={item} />
+            {exams.map(({ item, subjects: examSubjects }, index) => {
+              const covered = (item.id !== null && choices.examSubjectIds[item.id]) || [];
+              return (
+                <div
+                  key={item.id ?? item.name}
+                  role="group"
+                  aria-label={item.name}
+                  className="space-y-3 rounded-lg border border-slate-200 p-3"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex min-w-0 flex-wrap items-center gap-2">
+                      <span className="break-words text-sm font-medium text-slate-900">
+                        {item.name}
+                      </span>
+                      <StatusBadge item={item} />
+                    </div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      aria-label={`Remove ${item.name}`}
+                      onClick={() => patch({ exams: exams.filter((_, i) => i !== index) })}
+                    >
+                      Remove
+                    </Button>
                   </div>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    aria-label={`Remove ${item.name}`}
-                    onClick={() => patch({ exams: exams.filter((_, i) => i !== index) })}
-                  >
-                    Remove
-                  </Button>
-                </div>
-                {examSubjects.length > 0 && (
-                  <ul className="flex flex-wrap gap-2">
-                    {examSubjects.map((subject) => (
-                      <li
-                        key={subject.id ?? subject.name}
-                        className="flex items-center gap-1.5 rounded-full bg-slate-100 pl-3 text-sm text-slate-700"
-                      >
-                        {subject.name}
-                        <StatusBadge item={subject} />
-                        <button
-                          type="button"
-                          aria-label={`Remove ${subject.name} from ${item.name}`}
-                          className="flex h-8 w-8 items-center justify-center rounded-full text-slate-500 hover:bg-slate-200 mobile:h-11 mobile:w-11"
-                          onClick={() =>
-                            updateExam(
-                              index,
-                              examSubjects.filter((other) => other !== subject),
-                            )
-                          }
+                  {examSubjects.length > 0 && (
+                    <ul className="flex flex-wrap gap-2">
+                      {examSubjects.map((subject) => (
+                        <li
+                          key={subject.id ?? subject.name}
+                          className="flex items-center gap-1.5 rounded-full bg-slate-100 pl-3 text-sm text-slate-700"
                         >
-                          <X className="h-4 w-4" aria-hidden="true" />
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                {examSubjects.length < MAX_SUBJECTS && (
-                  <TeachingItemPicker
-                    id={`teaching-exam-${index}-subject`}
-                    label={`Add a subject for ${item.name}`}
-                    noun="subject"
-                    options={subjectOptions}
-                    chosen={examSubjects}
-                    onAdd={(subject) => updateExam(index, [...examSubjects, subject])}
-                  />
-                )}
-              </div>
-            ))}
+                          {subject.name}
+                          <StatusBadge item={subject} />
+                          <button
+                            type="button"
+                            aria-label={`Remove ${subject.name} from ${item.name}`}
+                            className="flex h-8 w-8 items-center justify-center rounded-full text-slate-500 hover:bg-slate-200 mobile:h-11 mobile:w-11"
+                            onClick={() =>
+                              updateExam(
+                                index,
+                                examSubjects.filter((other) => other !== subject),
+                              )
+                            }
+                          >
+                            <X className="h-4 w-4" aria-hidden="true" />
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {examSubjects.length < MAX_SUBJECTS && (
+                    <TeachingItemPicker
+                      id={`teaching-exam-${index}-subject`}
+                      label={`Add a subject for ${item.name}`}
+                      noun="subject"
+                      options={
+                        covered.length === 0
+                          ? subjectOptions
+                          : choices.subjects.filter(({ id }) => id !== null && covered.includes(id))
+                      }
+                      allowSuggest={covered.length === 0}
+                      chosen={examSubjects}
+                      onAdd={(subject) => updateExam(index, [...examSubjects, subject])}
+                    />
+                  )}
+                </div>
+              );
+            })}
             {exams.length < MAX_EXAMS && (
               <TeachingItemPicker
                 id="teaching-exam"
@@ -374,7 +404,7 @@ export function TeachingCard({ profile }: { profile: CreatorProfile }) {
                 noun="exam"
                 options={choices.exams}
                 chosen={exams.map((exam) => exam.item)}
-                onAdd={(item) => patch({ exams: [...exams, { item, subjects: [] }] })}
+                onAdd={addExam}
               />
             )}
           </section>
