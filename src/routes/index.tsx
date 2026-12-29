@@ -143,6 +143,8 @@ import { StaffAttendancePage } from "@/features/staffAttendance/StaffAttendanceP
 import { InsightSettingsPage } from "@/features/insights/InsightSettingsPage";
 import { InsightsPage } from "@/features/insights/InsightsPage";
 import { StudentInsightPage } from "@/features/insights/StudentInsightPage";
+import { MockExamPackagesPage } from "@/features/mockExams/admin/MockExamPackagesPage";
+import { MockExamPaymentPage } from "@/features/mockExams/MockExamPaymentPage";
 import { LearnerMockExamsPage } from "@/features/mockExams/LearnerMockExamsPage";
 import { MockExamsSignupPage } from "@/features/mockExams/MockExamsSignupPage";
 import { QuestionPoolPage } from "@/features/mockExams/admin/QuestionPoolPage";
@@ -261,6 +263,7 @@ export const routes: RouteObject[] = [
           { path: "teaching-catalog", element: <TeachingCatalogPage /> },
           { path: "teaching-catalog/:subjectId/topics", element: <SubjectTopicsPage /> },
           { path: "mock-exams", element: <QuestionPoolPage /> },
+          { path: "mock-exams/packages", element: <MockExamPackagesPage /> },
           { path: "mock-exams/questions/new", element: <MockExamQuestionRoute /> },
           { path: "mock-exams/questions/:questionId", element: <MockExamQuestionRoute /> },
           { path: "mock-exams/passages/new", element: <MockExamPassageRoute /> },
@@ -679,6 +682,8 @@ export const routes: RouteObject[] = [
           { path: "resources", element: <ClassResourcesPage audience="LEARNER" /> },
           { path: "resources/:classId/:resourceId", element: <ClassResourceDetailPage audience="LEARNER" /> },
           { path: "mock-exams", element: <LearnerMockExamsPage /> },
+          // Paystack sends the browser back here after checkout.
+          { path: "mock-exams/payment", element: <MockExamPaymentPage /> },
         ],
       },
       { path: "*", element: <NotFoundPage /> },

@@ -1,9 +1,10 @@
 import { ClipboardList } from "lucide-react";
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import { getErrorMessage } from "@/api/client";
 import { listExams, type MockExamCatalogExam } from "@/api/mockExams";
 import { Alert } from "@/components/ui/Alert";
+import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { FormField } from "@/components/ui/FormField";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -28,6 +29,7 @@ type State =
 
 /** KDLMS's own questions, passages and mock exams, one exam and subject at a time. The choice lives in the URL. */
 export function QuestionPoolPage() {
+  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const [state, setState] = useState<State>({ kind: "loading" });
 
@@ -73,6 +75,11 @@ export function QuestionPoolPage() {
       <PageHeader
         title="Mock Exams"
         description="Mock exams and the questions they are drawn from, kept by exam and subject."
+        actions={
+          <Button variant="secondary" onClick={() => void navigate("/admin/mock-exams/packages")}>
+            Packages
+          </Button>
+        }
       />
       {state.kind === "loading" && <Skeleton className="h-16 w-full max-w-2xl" />}
       {state.kind === "error" && <Alert variant="error">{state.message}</Alert>}

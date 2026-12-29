@@ -1,10 +1,12 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import * as mockExamPaymentsApi from "@/api/mockExamPayments";
 import * as billingApi from "@/api/subscriptionBilling";
 import { EMPTY_PAGE, payment } from "./fixtures";
 import { PaymentTransactionsPage } from "./PaymentTransactionsPage";
 
+vi.mock("@/api/mockExamPayments");
 vi.mock("@/api/subscriptionBilling");
 
 describe("PaymentTransactionsPage", () => {
@@ -30,5 +32,35 @@ describe("PaymentTransactionsPage", () => {
 
     expect(billingApi.listAdminPaymentTransactions).toHaveBeenLastCalledWith("FAILED", 0, 20);
     expect(await screen.findByText("No payments have this status.")).toBeInTheDocument();
+  });
+
+  it("lists learners' mock exam payments on their own tab", async () => {
+    vi.mocked(billingApi.listAdminPaymentTransactions).mockResolvedValue(EMPTY_PAGE);
+    vi.mocked(mockExamPaymentsApi.listAdminMockExamPayments).mockResolvedValue({
+      ...EMPTY_PAGE,
+      content: [
+        {
+          id: "t1",
+          reference: "KDM-1",
+          status: "SUCCESS",
+          packageName: "Science",
+          billingCycle: "ANNUAL",
+          currency: "NGN",
+          amountMinor: 150_000,
+          createdAt: "2027-01-10T10:00:00Z",
+          learnerName: "Olu Ade",
+          learnerEmail: "olu@learner.example",
+        },
+      ],
+      totalElements: 1,
+      totalPages: 1,
+    });
+    render(<PaymentTransactionsPage />);
+    await userEvent.click(screen.getByRole("tab", { name: "Mock exams" }));
+
+    expect(await screen.findByText("Olu Ade")).toBeInTheDocument();
+    expect(screen.getByText("olu@learner.example")).toBeInTheDocument();
+    expect(screen.getByText("One year")).toBeInTheDocument();
+    expect(mockExamPaymentsApi.listAdminMockExamPayments).toHaveBeenCalledWith("", 0, 20);
   });
 });

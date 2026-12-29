@@ -1,4 +1,5 @@
 import { apiFetch } from "@/api/client";
+import type { BillingCycle, PackagePrice, PackageStatus } from "@/api/packages";
 import type { Page } from "@/api/types";
 
 /** KDLMS's own mock exams, set up by system admins. */
@@ -348,4 +349,92 @@ export function getTopicAvailability(
   return apiFetch<TopicAvailability>(
     `${MOCK_EXAMS}/topic-availability?${new URLSearchParams({ examId, subjectId })}`,
   );
+}
+
+/** Mirror backend mockexam.domain.MockExamPackage. */
+export const MAX_PACKAGE_NAME = 80;
+export const MAX_PACKAGE_DESCRIPTION = 500;
+
+/** Mirrors backend ManageMockExamPackagesUseCase.PackageView. The description is left out when there is none. */
+export interface MockExamPackage {
+  id: string;
+  name: string;
+  description?: string;
+  /** By name, retired exams included. */
+  exams: { id: string; name: string }[];
+  prices: PackagePrice[];
+  status: PackageStatus;
+}
+
+/** Mirrors backend AdminMockExamPackagesController.PackageRequest. */
+export interface MockExamPackageInput {
+  name: string;
+  description: string;
+  examIds: string[];
+  prices: PackagePrice[];
+}
+
+/** Active and retired, by name. */
+export function listMockExamPackages(page = 0, size = 20): Promise<Page<MockExamPackage>> {
+  const params = new URLSearchParams({ page: String(page), size: String(size) });
+  return apiFetch<Page<MockExamPackage>>(`${MOCK_EXAMS}/packages?${params}`);
+}
+
+export function createMockExamPackage(input: MockExamPackageInput): Promise<MockExamPackage> {
+  return apiFetch<MockExamPackage>(`${MOCK_EXAMS}/packages`, {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+/** Removing an exam is refused while anyone is subscribed. */
+export function editMockExamPackage(
+  id: string,
+  input: MockExamPackageInput,
+): Promise<MockExamPackage> {
+  return apiFetch<MockExamPackage>(`${MOCK_EXAMS}/packages/${id}`, {
+    method: "PUT",
+    body: JSON.stringify(input),
+  });
+}
+
+export function retireMockExamPackage(id: string): Promise<void> {
+  return apiFetch<void>(`${MOCK_EXAMS}/packages/${id}/retire`, { method: "POST" });
+}
+
+export function reactivateMockExamPackage(id: string): Promise<void> {
+  return apiFetch<void>(`${MOCK_EXAMS}/packages/${id}/reactivate`, { method: "POST" });
+}
+
+/** A package on sale, as a learner sees it. Mirrors backend MyMockExamPackagesUseCase.PackageOffer. */
+export interface MockExamPackageOffer {
+  id: string;
+  name: string;
+  description?: string;
+  exams: string[];
+  prices: PackagePrice[];
+  /** The last day of access, left out unless the learner has it now. */
+  subscribedUntil?: string;
+}
+
+export function listMyMockExamPackages(): Promise<MockExamPackageOffer[]> {
+  return apiFetch<MockExamPackageOffer[]>("/api/v1/me/mock-exam-packages");
+}
+
+/** Mirrors backend MyMockExamPackagesUseCase.SubscriptionView. */
+export interface MockExamSubscription {
+  id: string;
+  packageId: string;
+  packageName: string;
+  exams: string[];
+  billingCycle: BillingCycle;
+  startDate: string;
+  /** The last day of access. */
+  endDate: string;
+  live: boolean;
+}
+
+/** The learner's own, live and ended, the latest end date first. */
+export function listMyMockExamSubscriptions(): Promise<MockExamSubscription[]> {
+  return apiFetch<MockExamSubscription[]>("/api/v1/me/mock-exam-subscriptions");
 }

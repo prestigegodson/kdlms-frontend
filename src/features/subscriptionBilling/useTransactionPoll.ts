@@ -1,25 +1,33 @@
 import { useEffect, useState } from "react";
 import { getErrorMessage } from "@/api/client";
-import { getPaymentTransaction, type PaymentTransactionView } from "@/api/subscriptionBilling";
+import type { PaymentTransactionStatus } from "@/api/subscriptionBilling";
 
 export const POLL_INTERVAL_MS = 3000;
 /** How long the callback page waits for Paystack's webhook before saying it's still processing. */
 export const POLL_TIMEOUT_MS = 2 * 60 * 1000;
 
-export type TransactionPollState =
-  | { kind: "polling"; transaction: PaymentTransactionView | null }
-  | { kind: "settled"; transaction: PaymentTransactionView }
-  | { kind: "timeout"; transaction: PaymentTransactionView | null }
+interface Payment {
+  status: PaymentTransactionStatus;
+}
+
+export type TransactionPollState<T extends Payment> =
+  | { kind: "polling"; transaction: T | null }
+  | { kind: "settled"; transaction: T }
+  | { kind: "timeout"; transaction: T | null }
   | { kind: "error"; message: string };
 
 /**
  * Polls one payment until it leaves PENDING (creators.md §6.1) - the `useBillExport` chained
  * `setTimeout` shape, never `setInterval`. Reading the payment never grants anything: the plan is
  * only ever granted by the verified webhook on the server, which this just waits for. Gives up
- * after {@link POLL_TIMEOUT_MS} without treating that as a failure.
+ * after {@link POLL_TIMEOUT_MS} without treating that as a failure. `fetchPayment` must be the same
+ * function on every render.
  */
-export function useTransactionPoll(reference: string | null): TransactionPollState {
-  const [state, setState] = useState<TransactionPollState>(
+export function useTransactionPoll<T extends Payment>(
+  reference: string | null,
+  fetchPayment: (reference: string) => Promise<T>,
+): TransactionPollState<T> {
+  const [state, setState] = useState<TransactionPollState<T>>(
     reference
       ? { kind: "polling", transaction: null }
       : { kind: "error", message: "No payment reference." },
@@ -33,7 +41,7 @@ export function useTransactionPoll(reference: string | null): TransactionPollSta
 
     async function poll() {
       try {
-        const transaction = await getPaymentTransaction(reference as string);
+        const transaction = await fetchPayment(reference as string);
         if (cancelled) return;
         if (transaction.status !== "PENDING") {
           setState({ kind: "settled", transaction });
@@ -59,7 +67,7 @@ export function useTransactionPoll(reference: string | null): TransactionPollSta
       cancelled = true;
       if (timeoutId) clearTimeout(timeoutId);
     };
-  }, [reference]);
+  }, [reference, fetchPayment]);
 
   return state;
 }

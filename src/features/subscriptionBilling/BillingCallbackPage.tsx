@@ -1,5 +1,6 @@
 import { CheckCircle2, Clock, XCircle } from "lucide-react";
 import { Link, useSearchParams } from "react-router";
+import { getPaymentTransaction } from "@/api/subscriptionBilling";
 import { Alert } from "@/components/ui/Alert";
 import { Card } from "@/components/ui/Card";
 import { Spinner } from "@/components/ui/Spinner";
@@ -15,7 +16,7 @@ export function BillingCallbackPage() {
   const [params] = useSearchParams();
   // Paystack appends both `reference` and `trxref` (the same value).
   const reference = params.get("reference") ?? params.get("trxref");
-  const state = useTransactionPoll(reference);
+  const state = useTransactionPoll(reference, getPaymentTransaction);
   const backLink = (
     <Link className="text-sm font-medium text-brand-500 hover:text-brand-600" to="/billing">
       Back to Plan &amp; billing

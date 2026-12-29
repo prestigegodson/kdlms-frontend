@@ -2,10 +2,11 @@ import { type FormEvent, type ReactNode, useState } from "react";
 import type {
   BillingCycle,
   PackageAudience,
-  PackagePrice,
   PackageView,
   SavePackageRequest,
 } from "@/api/packages";
+import { blankPrices, type CyclePrices, pricesIn } from "../priceInputs";
+import { PriceFieldset } from "./PriceFieldset";
 import { ApiError } from "@/api/client";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
@@ -14,7 +15,7 @@ import { FormField } from "@/components/ui/FormField";
 import { Input } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
 import { Select } from "@/components/ui/Select";
-import { fromMinor, SUPPORTED_CURRENCIES, type SupportedCurrency, toMinor } from "@/utils/currency";
+import { fromMinor } from "@/utils/currency";
 
 interface PackageFormModalProps {
   title: string;
@@ -26,8 +27,6 @@ interface PackageFormModalProps {
   onSaved: () => void;
 }
 
-type PriceInputs = Record<SupportedCurrency, string>;
-type CyclePrices = Record<BillingCycle, PriceInputs>;
 type LimitKey =
   | "maxClasses"
   | "maxStudentsPerClass"
@@ -52,10 +51,6 @@ const CYCLES: { cycle: BillingCycle; label: string }[] = [
   { cycle: "ANNUAL", label: "Annual" },
 ];
 
-function blankPrices(): PriceInputs {
-  return Object.fromEntries(SUPPORTED_CURRENCIES.map((currency) => [currency, ""])) as PriceInputs;
-}
-
 function initialPrices(initial?: PackageView): CyclePrices {
   const inputs: CyclePrices = { MONTHLY: blankPrices(), ANNUAL: blankPrices() };
   for (const price of initial?.prices ?? []) {
@@ -64,15 +59,6 @@ function initialPrices(initial?: PackageView): CyclePrices {
     );
   }
   return inputs;
-}
-
-/** Every filled-in price for `cycle`; a blank currency simply isn't offered. */
-function pricesIn(inputs: PriceInputs, cycle: BillingCycle): PackagePrice[] {
-  return SUPPORTED_CURRENCIES.filter((currency) => inputs[currency].trim() !== "").map((currency) => ({
-    currency,
-    billingCycle: cycle,
-    amountMinor: toMinor(Number(inputs[currency])),
-  }));
 }
 
 function initialLimits(initial?: PackageView): Record<LimitKey, string> {
@@ -532,38 +518,6 @@ export function PackageFormModal({ title, audience, initial, onClose, onSubmit, 
         </div>
       </form>
     </Modal>
-  );
-}
-
-interface PriceFieldsetProps {
-  idPrefix: string;
-  legend: string;
-  help: string;
-  values: PriceInputs;
-  onChange: (currency: SupportedCurrency, value: string) => void;
-}
-
-function PriceFieldset({ idPrefix, legend, help, values, onChange }: PriceFieldsetProps) {
-  return (
-    <fieldset className="space-y-2">
-      <legend className="text-sm font-medium text-slate-700">{legend}</legend>
-      <p className="text-xs text-slate-500">{help}</p>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        {SUPPORTED_CURRENCIES.map((currency) => (
-          <FormField key={currency} label={currency} htmlFor={`${idPrefix}-${currency}`}>
-            <Input
-              id={`${idPrefix}-${currency}`}
-              type="number"
-              min="0"
-              step="0.01"
-              inputMode="decimal"
-              value={values[currency]}
-              onChange={(event) => onChange(currency, event.target.value)}
-            />
-          </FormField>
-        ))}
-      </div>
-    </fieldset>
   );
 }
 
