@@ -1,0 +1,338 @@
+import { type FormEvent, useEffect, useState } from "react";
+import { useNavigate, useParams, useSearchParams } from "react-router";
+import { getErrorMessage } from "@/api/client";
+import {
+  createQuestion,
+  editQuestion,
+  getPassage,
+  getQuestion,
+  listExams,
+  listPassages,
+  listTopics,
+  MAX_MOCK_EXAM_IMAGES,
+  type MockQuestion,
+  type MockQuestionInput,
+  type MockQuestionType,
+} from "@/api/mockExams";
+import { RichTextField } from "@/components/richText/RichTextField";
+import { Alert } from "@/components/ui/Alert";
+import { Button } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
+import { FormField } from "@/components/ui/FormField";
+import { Input } from "@/components/ui/Input";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { Select } from "@/components/ui/Select";
+import { Skeleton } from "@/components/ui/Skeleton";
+import { ChoiceOptionsField } from "@/features/takeHomeQuizzes/components/ChoiceOptionsField";
+import { FillInTheGapField } from "@/features/takeHomeQuizzes/components/FillInTheGapField";
+import {
+  blankQuestion,
+  type EditableQuestion,
+  QUESTION_TYPE_LABELS,
+  toQuestionCommand,
+} from "@/features/takeHomeQuizzes/editableQuestion";
+import { pairName, poolLink } from "./poolLinks";
+import { MOCK_QUESTION_TYPES } from "./questionTypes";
+
+/** The most the server returns at once. An older passage is still reached from the passage list. */
+const PASSAGE_CHOICES = 200;
+
+interface Choice {
+  id: string;
+  name: string;
+}
+
+interface Loaded {
+  examId: string;
+  subjectId: string;
+  pair?: string;
+  question: EditableQuestion;
+  topicId: string;
+  passageId: string;
+  topics: Choice[];
+  passages: Choice[];
+}
+
+type State =
+  { kind: "loading" } | { kind: "loaded"; editor: Loaded } | { kind: "error"; message: string };
+
+function toEditable(question: MockQuestion): EditableQuestion {
+  return {
+    ...blankQuestion(),
+    id: question.id,
+    questionType: question.type,
+    prompt: question.prompt,
+    points: String(question.points),
+    options: question.options.map((option) => ({ ...option, key: option.id })),
+    answerKeys: question.acceptedAnswers.map((expectedAnswer) => ({
+      key: crypto.randomUUID(),
+      id: null,
+      expectedAnswer,
+    })),
+  };
+}
+
+function toInput(
+  question: EditableQuestion,
+  topicId: string,
+  passageId: string,
+): MockQuestionInput {
+  const command = toQuestionCommand(question);
+  return {
+    topicId: topicId || null,
+    passageId: passageId || null,
+    type: question.questionType as MockQuestionType,
+    // An untouched editor holds "", which the server would refuse without saying what is missing.
+    prompt: command.prompt || "<p></p>",
+    points: command.points,
+    options: command.options,
+    acceptedAnswers: command.answerKeys.map((key) => key.expectedAnswer),
+  };
+}
+
+/** Puts a question's own topic or passage first when it isn't among those offered. */
+function withCurrent(choices: Choice[], current: Choice | null): Choice[] {
+  return !current || choices.some(({ id }) => id === current.id) ? choices : [current, ...choices];
+}
+
+/** Null when a new question's exam and subject can't be used. */
+async function loadEditor(
+  questionId: string | undefined,
+  newExamId: string,
+  newSubjectId: string,
+  newPassageId: string,
+): Promise<Loaded | null> {
+  const [exams, saved] = await Promise.all([
+    listExams(),
+    questionId ? getQuestion(questionId) : null,
+  ]);
+  const examId = saved?.examId ?? newExamId;
+  const subjectId = saved?.subjectId ?? newSubjectId;
+  const pair = pairName(exams, examId, subjectId);
+  if (!saved && !pair) return null;
+
+  const passageId = saved ? (saved.passageId ?? "") : newPassageId;
+  const [topics, passages, newPassage] = await Promise.all([
+    // A retired subject's topics can't be listed, but its questions can still be corrected.
+    pair ? listTopics(subjectId).then((subject) => subject.topics) : [],
+    listPassages(examId, subjectId, 0, PASSAGE_CHOICES),
+    newPassageId && !saved ? getPassage(newPassageId) : null,
+  ]);
+  const passageTitle = saved?.passageTitle ?? newPassage?.title ?? "";
+  return {
+    examId,
+    subjectId,
+    pair,
+    question: saved ? toEditable(saved) : blankQuestion(),
+    topicId: saved?.topicId ?? "",
+    passageId,
+    topics: withCurrent(
+      topics.filter((topic) => topic.status === "ACTIVE"),
+      saved?.topicId
+        ? { id: saved.topicId, name: `${saved.topicName ?? "Topic"}${pair ? " (retired)" : ""}` }
+        : null,
+    ),
+    passages: withCurrent(
+      passages.content.map(({ id, title }) => ({ id, name: title })),
+      passageId ? { id: passageId, name: passageTitle } : null,
+    ),
+  };
+}
+
+/** Adds a question to the exam and subject in the URL, or edits an existing one. */
+export function QuestionEditorPage() {
+  const { questionId } = useParams();
+  const [params] = useSearchParams();
+  const examId = params.get("exam") ?? "";
+  const subjectId = params.get("subject") ?? "";
+  const passageId = params.get("passage") ?? "";
+  const [state, setState] = useState<State>({ kind: "loading" });
+
+  useEffect(() => {
+    let cancelled = false;
+    loadEditor(questionId, examId, subjectId, passageId)
+      .then((editor) => {
+        if (cancelled) return;
+        setState(
+          editor
+            ? { kind: "loaded", editor }
+            : { kind: "error", message: "Choose an exam and a subject it covers first." },
+        );
+      })
+      .catch((caught: unknown) => {
+        if (!cancelled) {
+          setState({
+            kind: "error",
+            message: getErrorMessage(caught, "Failed to load the question"),
+          });
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [questionId, examId, subjectId, passageId]);
+
+  const editor = state.kind === "loaded" ? state.editor : null;
+
+  return (
+    <div className="max-w-4xl space-y-6">
+      <PageHeader
+        title={questionId ? "Edit question" : "Add question"}
+        description={editor?.pair}
+        backTo={editor ? poolLink(editor.examId, editor.subjectId) : "/admin/mock-exams"}
+        backLabel="Back to questions"
+      />
+      {state.kind === "loading" && <Skeleton className="h-64 w-full" />}
+      {state.kind === "error" && <Alert variant="error">{state.message}</Alert>}
+      {editor && <QuestionForm key={editor.question.key} questionId={questionId} editor={editor} />}
+    </div>
+  );
+}
+
+function QuestionForm({ questionId, editor }: { questionId?: string; editor: Loaded }) {
+  const navigate = useNavigate();
+  const [question, setQuestion] = useState(editor.question);
+  const [topicId, setTopicId] = useState(editor.topicId);
+  const [passageId, setPassageId] = useState(editor.passageId);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const list = poolLink(editor.examId, editor.subjectId);
+
+  function update(patch: Partial<EditableQuestion>) {
+    setQuestion((current) => ({ ...current, ...patch }));
+  }
+
+  /** Options carry over between the two choice types; a single choice keeps only its first correct one. */
+  function changeType(questionType: MockQuestionType) {
+    if (questionType === "FILL_IN_THE_GAP") {
+      update({ questionType, options: [] });
+      return;
+    }
+    const options = question.options.length > 0 ? question.options : blankQuestion().options;
+    const firstCorrect = options.findIndex((option) => option.correct);
+    update({
+      questionType,
+      answerKeys: [],
+      options:
+        questionType === "SINGLE_CHOICE"
+          ? options.map((option, index) => ({ ...option, correct: index === firstCorrect }))
+          : options,
+    });
+  }
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setSaving(true);
+    setError(null);
+    try {
+      const input = toInput(question, topicId, passageId);
+      await (questionId
+        ? editQuestion(questionId, input)
+        : createQuestion(editor.examId, editor.subjectId, input));
+      void navigate(list);
+    } catch (caught) {
+      setError(getErrorMessage(caught, "Couldn't save the question."));
+      setSaving(false);
+    }
+  }
+
+  return (
+    <form onSubmit={submit} className="space-y-4">
+      <Card className="space-y-4">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <FormField label="Question type" htmlFor="question-type">
+            <Select
+              id="question-type"
+              value={question.questionType}
+              onChange={(event) => changeType(event.target.value as MockQuestionType)}
+            >
+              {MOCK_QUESTION_TYPES.map((type) => (
+                <option key={type} value={type}>
+                  {QUESTION_TYPE_LABELS[type]}
+                </option>
+              ))}
+            </Select>
+          </FormField>
+          <FormField label="Points" htmlFor="question-points">
+            <Input
+              id="question-points"
+              type="number"
+              required
+              min={0.01}
+              max={999.99}
+              step={0.01}
+              value={question.points}
+              onChange={(event) => update({ points: event.target.value })}
+            />
+          </FormField>
+          <FormField label="Topic (optional)" htmlFor="question-topic">
+            <Select
+              id="question-topic"
+              value={topicId}
+              onChange={(event) => setTopicId(event.target.value)}
+            >
+              <option value="">No topic</option>
+              {editor.topics.map(({ id, name }) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+            </Select>
+          </FormField>
+          <FormField label="Passage (optional)" htmlFor="question-passage">
+            <Select
+              id="question-passage"
+              value={passageId}
+              onChange={(event) => setPassageId(event.target.value)}
+            >
+              <option value="">No passage</option>
+              {editor.passages.map(({ id, name }) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+            </Select>
+          </FormField>
+        </div>
+        <FormField label="Question" htmlFor="question-prompt">
+          <RichTextField
+            id="question-prompt"
+            value={question.prompt}
+            onChange={(prompt) => update({ prompt })}
+            allowImages
+            allowTables
+            maxImages={MAX_MOCK_EXAM_IMAGES}
+            ariaLabel="Question"
+          />
+        </FormField>
+        {question.questionType === "FILL_IN_THE_GAP" ? (
+          <FillInTheGapField
+            answerKeys={question.answerKeys}
+            onChange={(answerKeys) => update({ answerKeys })}
+          />
+        ) : (
+          <ChoiceOptionsField
+            questionType={question.questionType as "SINGLE_CHOICE" | "MULTI_CHOICE"}
+            options={question.options}
+            onChange={(options) => update({ options })}
+            groupName={question.key}
+          />
+        )}
+      </Card>
+      {error && <Alert variant="error">{error}</Alert>}
+      <div className="flex justify-end gap-2">
+        <Button
+          type="button"
+          variant="secondary"
+          disabled={saving}
+          onClick={() => void navigate(list)}
+        >
+          Cancel
+        </Button>
+        <Button type="submit" loading={saving}>
+          Save
+        </Button>
+      </div>
+    </form>
+  );
+}

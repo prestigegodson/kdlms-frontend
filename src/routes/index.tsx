@@ -127,6 +127,7 @@ import { BillingRoute } from "@/routes/BillingRoute";
 import { HomeRedirect } from "@/routes/HomeRedirect";
 import { InventoryRoute } from "@/routes/InventoryRoute";
 import { LessonNoteEditorRoute } from "@/routes/LessonNoteEditorRoute";
+import { MockExamPassageRoute, MockExamQuestionRoute } from "@/routes/MockExamEditorRoutes";
 import { NewsletterEditorRoute } from "@/routes/NewsletterEditorRoute";
 import { RequireRole } from "@/routes/RequireRole";
 import { TakeHomeQuizEditorRoute } from "@/routes/TakeHomeQuizEditorRoute";
@@ -138,6 +139,7 @@ import { StaffAttendancePage } from "@/features/staffAttendance/StaffAttendanceP
 import { InsightSettingsPage } from "@/features/insights/InsightSettingsPage";
 import { InsightsPage } from "@/features/insights/InsightsPage";
 import { StudentInsightPage } from "@/features/insights/StudentInsightPage";
+import { QuestionPoolPage } from "@/features/mockExams/admin/QuestionPoolPage";
 import { SubjectTopicsPage } from "@/features/mockExams/admin/SubjectTopicsPage";
 import { ClockInPage } from "@/features/staffAttendance/pages/ClockInPage";
 import { GatePage } from "@/features/staffAttendance/pages/GatePage";
@@ -250,6 +252,11 @@ export const routes: RouteObject[] = [
           { path: "tutors/:schoolId", element: <CreatorDetailPage /> },
           { path: "teaching-catalog", element: <TeachingCatalogPage /> },
           { path: "teaching-catalog/:subjectId/topics", element: <SubjectTopicsPage /> },
+          { path: "mock-exams", element: <QuestionPoolPage /> },
+          { path: "mock-exams/questions/new", element: <MockExamQuestionRoute /> },
+          { path: "mock-exams/questions/:questionId", element: <MockExamQuestionRoute /> },
+          { path: "mock-exams/passages/new", element: <MockExamPassageRoute /> },
+          { path: "mock-exams/passages/:passageId", element: <MockExamPassageRoute /> },
           { path: "creators/*", element: <RedirectOldCreatorUrl /> },
           { path: "packages", element: <PackagesPage /> },
           { path: "templates", element: <ResultTemplatesPage /> },

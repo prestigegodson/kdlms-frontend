@@ -1,0 +1,152 @@
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { createMemoryRouter, RouterProvider } from "react-router";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import * as api from "@/api/mockExams";
+import { QuestionPoolPage } from "./QuestionPoolPage";
+
+vi.mock("@/api/mockExams");
+
+const PHYSICS = { id: "s1", name: "Physics" };
+const CHEMISTRY = { id: "s2", name: "Chemistry" };
+
+function page<T>(content: T[], totalPages = 1, number = 0) {
+  return { content, totalElements: content.length, totalPages, number, size: 20 };
+}
+
+const QUESTION: api.MockQuestionSummary = {
+  id: "q1",
+  type: "SINGLE_CHOICE",
+  text: "Unit of force?",
+  points: 2,
+  topicName: "Mechanics",
+  hasPassage: true,
+  status: "ACTIVE",
+};
+
+function renderAt(search = "") {
+  const router = createMemoryRouter(
+    [
+      { path: "/admin/mock-exams", element: <QuestionPoolPage /> },
+      { path: "*", element: null },
+    ],
+    { initialEntries: [`/admin/mock-exams${search}`] },
+  );
+  render(<RouterProvider router={router} />);
+  return router;
+}
+
+async function choose(name: string, action: string) {
+  await userEvent.click(await screen.findByRole("button", { name: `Actions for ${name}` }));
+  await userEvent.click(screen.getByRole("menuitem", { name: action }));
+}
+
+describe("QuestionPoolPage", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(api.listExams).mockResolvedValue([
+      { id: "e1", name: "JAMB", subjects: [CHEMISTRY, PHYSICS] },
+      { id: "e2", name: "WAEC", subjects: [PHYSICS] },
+    ]);
+    vi.mocked(api.listTopics).mockResolvedValue({
+      subjectId: "s1",
+      subjectName: "Physics",
+      topics: [{ id: "t1", name: "Mechanics", status: "ACTIVE" }],
+    });
+    vi.mocked(api.listQuestions).mockResolvedValue(page([QUESTION]));
+    vi.mocked(api.listPassages).mockResolvedValue(
+      page([{ id: "p1", title: "Bees", questionCount: 3 }]),
+    );
+  });
+
+  it("lists nothing until an exam and a subject are chosen, and keeps the choice in the URL", async () => {
+    const router = renderAt();
+    expect(await screen.findByText("Choose an exam and a subject")).toBeInTheDocument();
+    expect(screen.getByLabelText("Subject")).toBeDisabled();
+
+    await userEvent.selectOptions(screen.getByLabelText("Exam"), "JAMB");
+    await userEvent.selectOptions(screen.getByLabelText("Subject"), "Physics");
+    expect(await screen.findByText("Unit of force?")).toBeInTheDocument();
+    expect(router.state.location.search).toBe("?exam=e1&subject=s1");
+
+    // WAEC covers Physics too, so it stays chosen; it doesn't cover Chemistry.
+    await userEvent.selectOptions(screen.getByLabelText("Exam"), "WAEC");
+    expect(router.state.location.search).toBe("?exam=e2&subject=s1");
+    await userEvent.selectOptions(screen.getByLabelText("Exam"), "JAMB");
+    await userEvent.selectOptions(screen.getByLabelText("Subject"), "Chemistry");
+    await userEvent.selectOptions(screen.getByLabelText("Exam"), "WAEC");
+    expect(router.state.location.search).toBe("?exam=e2");
+  });
+
+  it("filters on the server and returns to the first page", async () => {
+    vi.mocked(api.listQuestions).mockResolvedValue(page([QUESTION], 3));
+    renderAt("?exam=e1&subject=s1");
+    await userEvent.click(await screen.findByRole("button", { name: "Next page" }));
+    await waitFor(() => expect(api.listQuestions).toHaveBeenLastCalledWith(expect.anything(), 1));
+
+    await userEvent.selectOptions(screen.getByLabelText("Topic"), "Mechanics");
+    await userEvent.selectOptions(screen.getByLabelText("Type"), "Fill in the gap");
+    await userEvent.selectOptions(screen.getByLabelText("Status"), "Retired");
+    await userEvent.type(screen.getByLabelText("Search"), "force");
+    await waitFor(() =>
+      expect(api.listQuestions).toHaveBeenLastCalledWith(
+        {
+          examId: "e1",
+          subjectId: "s1",
+          topicId: "t1",
+          type: "FILL_IN_THE_GAP",
+          status: "RETIRED",
+          text: "force",
+        },
+        0,
+      ),
+    );
+  });
+
+  it("retires a question only after confirming", async () => {
+    renderAt("?exam=e1&subject=s1");
+    await choose("Unit of force?", "Retire");
+    expect(api.retireQuestion).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Retire" }));
+    expect(api.retireQuestion).toHaveBeenCalledWith("q1");
+    await waitFor(() => expect(api.listQuestions).toHaveBeenCalledTimes(2));
+  });
+
+  it("reactivates a retired question, showing a failure", async () => {
+    vi.mocked(api.listQuestions).mockResolvedValue(page([{ ...QUESTION, status: "RETIRED" }]));
+    vi.mocked(api.reactivateQuestion).mockRejectedValueOnce({});
+    renderAt("?exam=e1&subject=s1");
+    await choose("Unit of force?", "Reactivate");
+    expect(await screen.findByText("That action failed")).toBeInTheDocument();
+  });
+
+  it("opens the editors for the chosen exam and subject", async () => {
+    const router = renderAt("?exam=e1&subject=s1");
+    await userEvent.click(await screen.findByRole("button", { name: "Add question" }));
+    expect(router.state.location.pathname).toBe("/admin/mock-exams/questions/new");
+    expect(router.state.location.search).toBe("?exam=e1&subject=s1");
+  });
+
+  it("adds a question to a passage and deletes a passage after confirming", async () => {
+    vi.mocked(api.deletePassage).mockRejectedValueOnce({});
+    const router = renderAt("?exam=e1&subject=s1&tab=passages");
+    expect(await screen.findByText("Bees")).toBeInTheDocument();
+    await choose("Bees", "Delete");
+    await userEvent.click(screen.getByRole("button", { name: "Delete" }));
+    expect(api.deletePassage).toHaveBeenCalledWith("p1");
+    expect(await screen.findByText("That action failed")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    await choose("Bees", "Add question");
+    expect(router.state.location.search).toBe("?exam=e1&subject=s1&passage=p1");
+  });
+
+  it("shows when the exams or questions can't be loaded", async () => {
+    vi.mocked(api.listQuestions).mockRejectedValue({});
+    renderAt("?exam=e1&subject=s1");
+    expect(await screen.findByText("Failed to load the questions")).toBeInTheDocument();
+    vi.mocked(api.listExams).mockRejectedValue({});
+    renderAt();
+    expect(await screen.findByText("Failed to load the exams")).toBeInTheDocument();
+  });
+});
