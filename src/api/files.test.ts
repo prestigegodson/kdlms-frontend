@@ -58,6 +58,15 @@ describe("uploadMediaFile", () => {
     expect(onProgress).toHaveBeenLastCalledWith(1);
   });
 
+  it("sends the purpose of an upload that isn't learning media", async () => {
+    apiFetch.mockResolvedValueOnce(startedWith(1, 10)).mockResolvedValueOnce(stored);
+    putToPresignedUrl.mockResolvedValue('"etag"');
+    await uploadMediaFile(new File(["0123456789"], "clip.mp4", { type: "video/mp4" }), {
+      purpose: "MOCK_EXAM_VIDEO",
+    });
+    expect(bodyOf(0).purpose).toBe("MOCK_EXAM_VIDEO");
+  });
+
   it("refreshes an expired part URL and retries the part", async () => {
     vi.useFakeTimers();
     apiFetch

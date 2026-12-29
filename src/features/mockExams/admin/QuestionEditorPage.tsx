@@ -1,6 +1,7 @@
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 import { getErrorMessage } from "@/api/client";
+import { deleteFile } from "@/api/files";
 import {
   createQuestion,
   editQuestion,
@@ -31,6 +32,7 @@ import {
   QUESTION_TYPE_LABELS,
   toQuestionCommand,
 } from "@/features/takeHomeQuizzes/editableQuestion";
+import { ExplanationVideoField } from "./components/ExplanationVideoField";
 import { pairName, poolLink } from "./poolLinks";
 import { MOCK_QUESTION_TYPES } from "./questionTypes";
 
@@ -49,6 +51,8 @@ interface Loaded {
   question: EditableQuestion;
   topicId: string;
   passageId: string;
+  explanation: string;
+  videoFileId: string | null;
   topics: Choice[];
   passages: Choice[];
 }
@@ -76,6 +80,8 @@ function toInput(
   question: EditableQuestion,
   topicId: string,
   passageId: string,
+  explanation: string,
+  explanationVideoFileId: string | null,
 ): MockQuestionInput {
   const command = toQuestionCommand(question);
   return {
@@ -87,6 +93,8 @@ function toInput(
     points: command.points,
     options: command.options,
     acceptedAnswers: command.answerKeys.map((key) => key.expectedAnswer),
+    explanation,
+    explanationVideoFileId,
   };
 }
 
@@ -126,6 +134,8 @@ async function loadEditor(
     question: saved ? toEditable(saved) : blankQuestion(),
     topicId: saved?.topicId ?? "",
     passageId,
+    explanation: saved?.explanation ?? "",
+    videoFileId: saved?.explanationVideoFileId ?? null,
     topics: withCurrent(
       topics.filter((topic) => topic.status === "ACTIVE"),
       saved?.topicId
@@ -194,9 +204,27 @@ function QuestionForm({ questionId, editor }: { questionId?: string; editor: Loa
   const [question, setQuestion] = useState(editor.question);
   const [topicId, setTopicId] = useState(editor.topicId);
   const [passageId, setPassageId] = useState(editor.passageId);
+  const [explanation, setExplanation] = useState(editor.explanation);
+  const [videoFileId, setVideoFileId] = useState(editor.videoFileId);
+  const [uploading, setUploading] = useState(false);
+  // An uploaded video no question has yet. The server deletes a saved one once it is replaced.
+  const unsavedVideo = useRef<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const list = poolLink(editor.examId, editor.subjectId);
+
+  function discardUnsavedVideo() {
+    if (unsavedVideo.current) void deleteFile(unsavedVideo.current).catch(() => undefined);
+    unsavedVideo.current = null;
+  }
+
+  useEffect(() => discardUnsavedVideo, []);
+
+  function changeVideo(fileId: string | null) {
+    discardUnsavedVideo();
+    unsavedVideo.current = fileId;
+    setVideoFileId(fileId);
+  }
 
   function update(patch: Partial<EditableQuestion>) {
     setQuestion((current) => ({ ...current, ...patch }));
@@ -224,13 +252,17 @@ function QuestionForm({ questionId, editor }: { questionId?: string; editor: Loa
     event.preventDefault();
     setSaving(true);
     setError(null);
+    // Leaving while the save is under way must not delete the video it is saving.
+    const uploaded = unsavedVideo.current;
+    unsavedVideo.current = null;
     try {
-      const input = toInput(question, topicId, passageId);
+      const input = toInput(question, topicId, passageId, explanation, videoFileId);
       await (questionId
         ? editQuestion(questionId, input)
         : createQuestion(editor.examId, editor.subjectId, input));
       void navigate(list);
     } catch (caught) {
+      unsavedVideo.current = uploaded;
       setError(getErrorMessage(caught, "Couldn't save the question."));
       setSaving(false);
     }
@@ -319,6 +351,29 @@ function QuestionForm({ questionId, editor }: { questionId?: string; editor: Loa
           />
         )}
       </Card>
+      <Card className="space-y-4">
+        <div>
+          <h2 className="text-base font-semibold text-slate-900">Answer explanation (optional)</h2>
+          <p className="mt-0.5 text-sm text-slate-500">Learners see this after they submit.</p>
+        </div>
+        <FormField label="Explanation" htmlFor="question-explanation">
+          <RichTextField
+            id="question-explanation"
+            value={explanation}
+            onChange={setExplanation}
+            allowImages
+            allowTables
+            maxImages={MAX_MOCK_EXAM_IMAGES}
+            ariaLabel="Explanation"
+          />
+        </FormField>
+        <ExplanationVideoField
+          fileId={videoFileId}
+          onChange={changeVideo}
+          onUploadingChange={setUploading}
+          disabled={saving}
+        />
+      </Card>
       {error && <Alert variant="error">{error}</Alert>}
       <div className="flex justify-end gap-2">
         <Button
@@ -329,7 +384,7 @@ function QuestionForm({ questionId, editor }: { questionId?: string; editor: Loa
         >
           Cancel
         </Button>
-        <Button type="submit" loading={saving}>
+        <Button type="submit" loading={saving} disabled={uploading}>
           Save
         </Button>
       </div>

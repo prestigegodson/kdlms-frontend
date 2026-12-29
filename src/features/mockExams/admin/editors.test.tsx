@@ -2,11 +2,18 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import * as files from "@/api/files";
 import * as api from "@/api/mockExams";
 import { PassageEditorPage } from "./PassageEditorPage";
 import { QuestionEditorPage } from "./QuestionEditorPage";
 
 vi.mock("@/api/mockExams");
+vi.mock("@/api/files", async (importActual) => ({
+  ...(await importActual<typeof files>()),
+  uploadMediaFile: vi.fn(),
+  getFileMediaUrl: vi.fn(),
+  deleteFile: vi.fn(),
+}));
 
 // jsdom has no layout, which ProseMirror's caret handling asks for - see RichTextField.test.tsx.
 beforeAll(() => {
@@ -99,6 +106,8 @@ describe("QuestionEditorPage", () => {
       points: 1,
       options: [],
       acceptedAnswers: ["9.8"],
+      explanation: "<p></p>",
+      explanationVideoFileId: null,
     });
   });
 
@@ -120,6 +129,8 @@ describe("QuestionEditorPage", () => {
         { id: "o2", label: "<p>Joule</p>", correct: true },
       ],
       acceptedAnswers: [],
+      explanation: "<p></p>",
+      explanationVideoFileId: null,
     });
   });
 
@@ -153,6 +164,106 @@ describe("QuestionEditorPage", () => {
       await screen.findByText("Choose an exam and a subject it covers first."),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
+  });
+});
+
+describe("answer explanation", () => {
+  const mp4 = new File(["video"], "answer.mp4", { type: "video/mp4" });
+  const stored = (fileId: string) => ({
+    fileId,
+    fileName: "answer.mp4",
+    contentType: "video/mp4",
+    sizeBytes: 5,
+  });
+  const choose = async (file: File) =>
+    userEvent.upload(await screen.findByLabelText("Video file"), file, { applyAccept: false });
+
+  beforeEach(() => {
+    vi.mocked(api.getQuestion).mockResolvedValue({
+      ...SAVED,
+      explanation: "<p>Because</p>",
+      explanationVideoFileId: "v1",
+    });
+    vi.mocked(api.editQuestion).mockResolvedValue(SAVED);
+    vi.mocked(files.getFileMediaUrl).mockImplementation(async (fileId) => ({
+      url: `https://bucket/${fileId}`,
+      expiresAt: "2027-01-01T00:00:00Z",
+    }));
+    vi.mocked(files.deleteFile).mockResolvedValue(undefined);
+  });
+
+  it("replaces a saved video, which only the server deletes", async () => {
+    let finish: (file: files.StoredFileView) => void = () => {};
+    vi.mocked(files.uploadMediaFile).mockImplementation((_file, options) => {
+      options?.onProgress?.(0.4);
+      return new Promise((resolve) => (finish = resolve));
+    });
+    const router = renderAt("questions/q1");
+    expect(await screen.findByTitle("Answer explanation")).toHaveAttribute(
+      "src",
+      "https://bucket/v1",
+    );
+    await choose(mp4);
+    expect(vi.mocked(files.uploadMediaFile).mock.calls[0][1]?.purpose).toBe("MOCK_EXAM_VIDEO");
+    expect(await screen.findByText("Uploading 40%")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+
+    finish(stored("v2"));
+    await waitFor(() =>
+      expect(screen.getByTitle("Answer explanation")).toHaveAttribute("src", "https://bucket/v2"),
+    );
+    await save();
+    await waitFor(() => expect(router.state.location.pathname).toBe("/admin/mock-exams"));
+    expect(vi.mocked(api.editQuestion).mock.calls[0][1]).toMatchObject({
+      explanation: "<p>Because</p>",
+      explanationVideoFileId: "v2",
+    });
+    expect(files.deleteFile).not.toHaveBeenCalled();
+  });
+
+  it("removes a saved video", async () => {
+    renderAt("questions/q1");
+    await userEvent.click(await screen.findByRole("button", { name: "Remove video" }));
+    expect(screen.queryByTitle("Answer explanation")).not.toBeInTheDocument();
+    await save();
+    expect(vi.mocked(api.editQuestion).mock.calls[0][1].explanationVideoFileId).toBeNull();
+    expect(files.deleteFile).not.toHaveBeenCalled();
+  });
+
+  it("deletes an upload that is replaced or left without saving", async () => {
+    vi.mocked(files.uploadMediaFile)
+      .mockResolvedValueOnce(stored("v2"))
+      .mockResolvedValueOnce(stored("v3"));
+    vi.mocked(api.editQuestion).mockRejectedValue({});
+    renderAt("questions/q1");
+    await choose(mp4);
+    await waitFor(() => expect(files.getFileMediaUrl).toHaveBeenLastCalledWith("v2"));
+    await choose(mp4);
+    await waitFor(() => expect(files.deleteFile).toHaveBeenLastCalledWith("v2"));
+    await save();
+    expect(await screen.findByText("Couldn't save the question.")).toBeInTheDocument();
+    expect(files.deleteFile).toHaveBeenCalledTimes(1);
+
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(files.deleteFile).toHaveBeenLastCalledWith("v3"));
+    expect(files.deleteFile).toHaveBeenCalledTimes(2);
+  });
+
+  it("cancels an upload, and refuses another file type", async () => {
+    let signal: AbortSignal | undefined;
+    vi.mocked(files.uploadMediaFile).mockImplementation((_file, options) => {
+      signal = options?.signal;
+      return new Promise(() => {});
+    });
+    renderAt("questions/q1");
+    await choose(new File(["x"], "a.mov", { type: "video/quicktime" }));
+    expect(await screen.findByText("Choose an MP4 video.")).toBeInTheDocument();
+    expect(files.uploadMediaFile).not.toHaveBeenCalled();
+
+    await choose(mp4);
+    await userEvent.click(await screen.findByRole("button", { name: "Cancel upload" }));
+    expect(signal?.aborted).toBe(true);
+    expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
   });
 });
 

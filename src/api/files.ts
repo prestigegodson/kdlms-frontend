@@ -85,8 +85,11 @@ interface UploadedPart {
 export interface MediaUploadOptions {
   /** Called with the whole file's progress as a fraction from 0 to 1. */
   onProgress?: (fraction: number) => void;
-  /** Left out for learning audio/video. "WHITEBOARD" is a tutor's saved board: its PDF or board file. */
-  purpose?: "WHITEBOARD";
+  /**
+   * Left out for learning audio/video. "WHITEBOARD" is a tutor's saved board: its PDF or board file.
+   * "MOCK_EXAM_VIDEO" is a system admin's MP4 explaining a mock exam answer.
+   */
+  purpose?: "WHITEBOARD" | "MOCK_EXAM_VIDEO";
   /** Aborting cancels every in-flight part and discards the upload server-side. */
   signal?: AbortSignal;
 }

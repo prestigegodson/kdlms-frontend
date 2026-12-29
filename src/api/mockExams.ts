@@ -84,7 +84,7 @@ export interface MockQuestionOption {
   correct: boolean;
 }
 
-/** Mirrors backend ManageQuestionsUseCase.QuestionView. The topic and passage are left out when there is none. */
+/** Mirrors backend ManageQuestionsUseCase.QuestionView. The topic, passage and each part of the explanation are left out when there is none. */
 export interface MockQuestion {
   id: string;
   examId: string;
@@ -98,6 +98,8 @@ export interface MockQuestion {
   points: number;
   options: MockQuestionOption[];
   acceptedAnswers: string[];
+  explanation?: string;
+  explanationVideoFileId?: string;
   status: MockQuestionStatus;
 }
 
@@ -110,6 +112,8 @@ export interface MockQuestionInput {
   points: number;
   options: { id: string | null; label: string; correct: boolean }[];
   acceptedAnswers: string[];
+  explanation: string;
+  explanationVideoFileId: string | null;
 }
 
 export interface MockQuestionFilter {
