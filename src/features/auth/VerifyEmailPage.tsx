@@ -1,26 +1,31 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router";
-import { confirmEmailVerification } from "@/api/auth";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
+import { confirmEmailVerification, VERIFICATION_SIGN_IN_REQUIRED } from "@/api/auth";
 import { ApiError } from "@/api/client";
+import { can } from "@/auth/permissions";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { Spinner } from "@/components/ui/Spinner";
 import { AuthLayout } from "@/features/auth/AuthLayout";
 import { homePathForRole } from "@/routes/roleHome";
-import { useAuthStore } from "@/stores/authStore";
+import { type AuthenticatedUser, useAuthStore } from "@/stores/authStore";
 
-type Status = { kind: "verifying" } | { kind: "done" } | { kind: "error"; message: string };
+type Status = { kind: "verifying" } | { kind: "done" } | { kind: "signInRequired"; message: string } | { kind: "error"; message: string };
 
 /**
  * Lands from the link in the verification email ({appBaseUrl}/verify-email?token=...). Confirms
  * the token as soon as the page opens, then - if this browser is signed in - refreshes the
  * session so the token's email-unverified gate drops and the portal's banner clears.
+ * A learner's link only counts while signed in to that account (anyone can sign up with someone
+ * else's email), so a signed-out learner is sent to sign in and brought back here.
  */
 export function VerifyEmailPage() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const token = searchParams.get("token") ?? "";
   const user = useAuthStore((state) => state.user);
+  const hydrated = useAuthStore((state) => state.hydrated);
   const refreshSession = useAuthStore((state) => state.refreshSession);
   const [status, setStatus] = useState<Status>(
     token ? { kind: "verifying" } : { kind: "error", message: "This verification link is incomplete." },
@@ -29,26 +34,30 @@ export function VerifyEmailPage() {
   const attempted = useRef(false);
 
   useEffect(() => {
-    if (!token || attempted.current) {
+    if (!token || !hydrated || attempted.current) {
       return;
     }
     attempted.current = true;
-    confirmEmailVerification(token)
+    confirmEmailVerification(token, isLearner(useAuthStore.getState().user))
       .then(async () => {
         if (useAuthStore.getState().refreshToken) {
           await refreshSession();
         }
         setStatus({ kind: "done" });
       })
-      .catch((error: unknown) =>
+      .catch((error: unknown) => {
+        if (error instanceof ApiError && error.problem?.type === VERIFICATION_SIGN_IN_REQUIRED) {
+          setStatus({ kind: "signInRequired", message: error.message });
+          return;
+        }
         setStatus({
           kind: "error",
           message: error instanceof ApiError ? error.message : "This verification link is invalid or has expired.",
-        }),
-      );
-  }, [token, refreshSession]);
+        });
+      });
+  }, [token, hydrated, refreshSession]);
 
-  const continuePath = user ? homePathForRole(user.role) : "/login";
+  const continuePath = !user ? "/login" : isLearner(user) ? "/learner/mock-exams" : homePathForRole(user.role);
 
   return (
     <AuthLayout title="Verify your email">
@@ -64,7 +73,23 @@ export function VerifyEmailPage() {
             {status.message} Sign in and use "Resend email" on the banner to get a fresh link.
           </Alert>
         )}
-        {status.kind !== "verifying" && (
+        {status.kind === "signInRequired" && (
+          <>
+            <Alert variant="info">{status.message}</Alert>
+            <Button
+              className="w-full"
+              onClick={() =>
+                navigate("/login", {
+                  replace: true,
+                  state: { from: { pathname: location.pathname, search: location.search } },
+                })
+              }
+            >
+              Sign in to finish verifying
+            </Button>
+          </>
+        )}
+        {(status.kind === "done" || status.kind === "error") && (
           <Button className="w-full" onClick={() => navigate(continuePath, { replace: true })}>
             {user ? "Continue" : "Go to sign in"}
           </Button>
@@ -77,4 +102,8 @@ export function VerifyEmailPage() {
       </div>
     </AuthLayout>
   );
+}
+
+function isLearner(user: AuthenticatedUser | null): boolean {
+  return can.viewLearnerPortal(user?.role);
 }

@@ -8,7 +8,7 @@ import { useAuthStore } from "@/stores/authStore";
 type ResendState = { kind: "idle" } | { kind: "sending" } | { kind: "sent" } | { kind: "error"; message: string };
 
 /**
- * The creator portal's "verify your email" prompt - shown while the signed-in creator's email is
+ * The tutor and learner portals' "verify your email" prompt - shown while the signed-in user's email is
  * unverified (an undefined flag counts as verified), since every write is refused server-side
  * until they follow the link (403 email-unverified). Offers a resend; the backend enforces a
  * short cooldown between emails.

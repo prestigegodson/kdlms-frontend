@@ -415,6 +415,11 @@ export const can = {
     return role === "LEARNER";
   },
 
+  /** The learner portal's Mock exams page - the LEARNER only. */
+  viewMockExams(role: Role | undefined): boolean {
+    return role === "LEARNER";
+  },
+
   /**
    * The guardian portal's Online classes item (creators.md Phase C5) - a GUARDIAN who follows a
    * learner in an education creator's classes (`/api/v1/me/features`' `onlineClasses`).

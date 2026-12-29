@@ -78,7 +78,7 @@ export function login(identifier: string, password: string, subdomain?: string |
 }
 
 /** What a Google sign-in is for - mirrors the backend's GoogleAuthenticationUseCase.Intent. */
-export type GoogleSignInIntent = "LOGIN" | "CREATOR_SIGNUP" | "ACCEPT_INVITE";
+export type GoogleSignInIntent = "LOGIN" | "CREATOR_SIGNUP" | "LEARNER_SIGNUP" | "ACCEPT_INVITE";
 
 /**
  * Exchanges a Google Identity Services ID token for a KDLMS session. A LOGIN
@@ -193,16 +193,22 @@ export function stopImpersonation(): Promise<void> {
   return apiFetch<void>("/api/v1/auth/impersonation/stop", { method: "POST" });
 }
 
-/** Public - the token comes from the emailed /verify-email link. Refresh the session afterward to clear the gate. */
-export function confirmEmailVerification(token: string): Promise<void> {
+/** A learner's verification link opened without being signed in to that account - the link stays usable. */
+export const VERIFICATION_SIGN_IN_REQUIRED = "https://kdlms.com/problems/verification-sign-in-required";
+
+/**
+ * The token comes from the emailed /verify-email link. Refresh the session afterward to clear the
+ * gate. A learner must confirm `asSignedInUser`; a tutor's link works signed out too.
+ */
+export function confirmEmailVerification(token: string, asSignedInUser = false): Promise<void> {
   return apiFetch<void>("/api/v1/auth/email-verification/confirm", {
     method: "POST",
-    authenticated: false,
+    authenticated: asSignedInUser,
     body: JSON.stringify({ token }),
   });
 }
 
-/** Re-sends the signed-in creator's verification email. 429 inside the resend cooldown. */
+/** Re-sends the signed-in creator's or learner's verification email. 429 inside the resend cooldown. */
 export function resendEmailVerification(): Promise<{ token?: string }> {
   return apiFetch<{ token?: string }>("/api/v1/auth/email-verification/resend", { method: "POST" });
 }

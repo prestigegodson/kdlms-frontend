@@ -1,7 +1,15 @@
-import { BookOpen, ClipboardCheck, MessageSquare, NotebookPen, Presentation } from "lucide-react";
+import {
+  BookOpen,
+  ClipboardCheck,
+  GraduationCap,
+  MessageSquare,
+  NotebookPen,
+  Presentation,
+} from "lucide-react";
 import { useEffect } from "react";
 import { can } from "@/auth/permissions";
 import { ParticipantNounProvider } from "@/components/ParticipantNoun";
+import { VerifyEmailBanner } from "@/features/creators/components/VerifyEmailBanner";
 import { type NavItem, PortalShell } from "@/layouts/PortalShell";
 import { useClassMessagesUnreadStore } from "@/stores/classMessagesUnreadStore";
 
@@ -48,6 +56,12 @@ const NAV_ITEMS: NavItem[] = [
     // Overflow-only: the tab bar's four primary seats are taken (creators.md Phase C14).
     visible: () => can.viewClassResources("LEARNER", true),
   },
+  {
+    label: "Mock exams",
+    href: "/learner/mock-exams",
+    icon: GraduationCap,
+    visible: () => can.viewMockExams("LEARNER"),
+  },
 ];
 
 export function LearnerLayout() {
@@ -60,7 +74,7 @@ export function LearnerLayout() {
 
   return (
     <ParticipantNounProvider noun="learner">
-      <PortalShell portalName="Learner" navItems={NAV_ITEMS} />
+      <PortalShell portalName="Learner" navItems={NAV_ITEMS} banner={<VerifyEmailBanner />} />
     </ParticipantNounProvider>
   );
 }

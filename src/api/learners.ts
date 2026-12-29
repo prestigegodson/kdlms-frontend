@@ -129,3 +129,21 @@ export function enrollLearners(classId: string, learnerIds: string[]): Promise<C
 export function unenrollLearner(classId: string, learnerId: string): Promise<void> {
   return apiFetch<void>(`/api/v1/virtual-classes/${classId}/enrollments/${learnerId}`, { method: "DELETE" });
 }
+
+export interface RegisterLearnerRequest {
+  email: string;
+  password: string;
+  firstName: string;
+  lastName: string;
+  /** The Turnstile widget's token - required only while the CAPTCHA is on. */
+  captchaToken: string | null;
+}
+
+/** Public learner sign-up - the new learner then signs in through the ordinary login. */
+export function registerLearner(request: RegisterLearnerRequest): Promise<{ userId: string }> {
+  return apiFetch<{ userId: string }>("/api/v1/public/learners/register", {
+    method: "POST",
+    authenticated: false,
+    body: JSON.stringify(request),
+  });
+}

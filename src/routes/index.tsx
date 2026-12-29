@@ -143,6 +143,8 @@ import { StaffAttendancePage } from "@/features/staffAttendance/StaffAttendanceP
 import { InsightSettingsPage } from "@/features/insights/InsightSettingsPage";
 import { InsightsPage } from "@/features/insights/InsightsPage";
 import { StudentInsightPage } from "@/features/insights/StudentInsightPage";
+import { LearnerMockExamsPage } from "@/features/mockExams/LearnerMockExamsPage";
+import { MockExamsSignupPage } from "@/features/mockExams/MockExamsSignupPage";
 import { QuestionPoolPage } from "@/features/mockExams/admin/QuestionPoolPage";
 import { SubjectTopicsPage } from "@/features/mockExams/admin/SubjectTopicsPage";
 import { ClockInPage } from "@/features/staffAttendance/pages/ClockInPage";
@@ -193,6 +195,8 @@ export const routes: RouteObject[] = [
       { path: "tutor/complete-profile", element: <CompleteProfilePage /> },
       { path: "creators/signup", element: <RedirectOldCreatorUrl /> },
       { path: "creator/*", element: <RedirectOldCreatorUrl /> },
+      // Public learner sign-up - deliberately not linked from anywhere until learners can take a mock.
+      { path: "mock-exams", element: <MockExamsSignupPage /> },
       { path: "verify-email", element: <VerifyEmailPage /> },
       { path: "unsubscribe", element: <UnsubscribePage /> },
       { path: "invite/:token", element: <InviteAcceptPage /> },
@@ -674,6 +678,7 @@ export const routes: RouteObject[] = [
           { path: "quizzes/:classId/:quizId", element: <LearnerClassQuizPage /> },
           { path: "resources", element: <ClassResourcesPage audience="LEARNER" /> },
           { path: "resources/:classId/:resourceId", element: <ClassResourceDetailPage audience="LEARNER" /> },
+          { path: "mock-exams", element: <LearnerMockExamsPage /> },
         ],
       },
       { path: "*", element: <NotFoundPage /> },
