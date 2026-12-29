@@ -361,6 +361,7 @@ export function QuestionEditor({
           value={question.prompt}
           onChange={(prompt) => updateAt(index, { prompt })}
           allowImages
+          allowTables
           disabled={disabled}
           ariaLabel={`Question ${index + 1} prompt`}
         />

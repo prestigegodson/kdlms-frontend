@@ -186,3 +186,19 @@ describe("QuestionEditor duplicating", () => {
     expect(screen.getByRole("button", { name: "Duplicate question 2" })).toBeInTheDocument();
   });
 });
+
+describe("QuestionEditor tables", () => {
+  it("offers tables in the prompt and the passage, but not in an option", async () => {
+    const user = userEvent.setup();
+    const stimulus = blankStimulus("PASSAGE");
+    render(
+      <Harness initial={[question("q1", "<p>One</p>", { stimulusKey: stimulus.key })]} initialStimuli={[stimulus]} />,
+    );
+    const insertButtons = screen.getAllByRole("button", { name: "Insert table" });
+    expect(insertButtons).toHaveLength(2);
+
+    await user.click(insertButtons[1]);
+
+    expect(latest[0].prompt).toContain("<table");
+  });
+});

@@ -181,6 +181,7 @@ export function StimulusSectionHeader({
             value={stimulus.body}
             onChange={(body) => onChange({ body })}
             allowImages
+            allowTables
             maxImages={MAX_IMAGES_PER_STIMULUS}
             disabled={textDisabled}
             ariaLabel={`${name} text`}

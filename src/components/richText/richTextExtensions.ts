@@ -31,8 +31,8 @@ export const LINK_PROTOCOLS = /^(https?:\/\/|mailto:)/i;
  * `QuizImage` is an inline atom node that lives inside the option's one
  * paragraph. {@code allowHeadings}/{@code allowTables}/{@code
  * allowBlockMath}/{@code allowBlockquote} (Phase 16G) are the lesson note
- * document editor's own widened vocabulary - each stays off by default so
- * a quiz's prompt/option fields are unaffected.
+ * document editor's own widened vocabulary - each stays off by default. A
+ * quiz prompt or passage turns on only {@code allowTables}; an option none.
  */
 export function richTextExtensions({
   allowLists,

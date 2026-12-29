@@ -46,8 +46,8 @@ export interface RichTextToolbarProps {
  * (Phase 16G) added four more gated groups on top of the take-home-quiz
  * editor's original set - headings, tables, displayed maths, and
  * blockquote/rule. Every new group stays off by default (`allowHeadings`
- * etc. default `false` in `richTextExtensions`), so a quiz's prompt/option
- * fields render exactly the toolbar they always have.
+ * etc. default `false` in `richTextExtensions`); a quiz prompt or passage
+ * turns on only the tables.
  */
 export function RichTextToolbar({
   editor,

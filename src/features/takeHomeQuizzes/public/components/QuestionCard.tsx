@@ -84,7 +84,7 @@ export function QuestionCard({ question, answer, answered, onChange, renderImage
   }
 
   return (
-    <fieldset className="rounded-card border border-slate-200 bg-white p-4 sm:p-6">
+    <fieldset className="min-w-0 rounded-card border border-slate-200 bg-white p-4 sm:p-6">
       <legend className="float-left flex w-full items-start justify-between gap-3 text-left">
         <span className="flex min-w-0 items-start gap-3">
           <span
