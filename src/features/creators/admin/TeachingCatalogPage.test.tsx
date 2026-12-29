@@ -1,5 +1,6 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { createMemoryRouter, RouterProvider } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as teachingApi from "@/api/teaching";
 import type { CatalogItem } from "@/api/teaching";
@@ -25,6 +26,18 @@ function page(content: CatalogItem[], totalPages = 1) {
   return { content, totalElements: content.length, totalPages, number: 0, size: 20 };
 }
 
+function renderPage() {
+  const router = createMemoryRouter(
+    [
+      { path: "/admin/teaching-catalog", element: <TeachingCatalogPage /> },
+      { path: "*", element: null },
+    ],
+    { initialEntries: ["/admin/teaching-catalog"] },
+  );
+  render(<RouterProvider router={router} />);
+  return router;
+}
+
 async function choose(name: string, action: string) {
   await userEvent.click(await screen.findByRole("button", { name: `Actions for ${name}` }));
   await userEvent.click(screen.getByRole("menuitem", { name: action }));
@@ -32,7 +45,7 @@ async function choose(name: string, action: string) {
 
 async function openSuggestions() {
   vi.mocked(teachingApi.listCatalogItems).mockResolvedValue(page([LATIN]));
-  render(<TeachingCatalogPage />);
+  renderPage();
   await userEvent.click(screen.getByRole("tab", { name: "Suggestions" }));
 }
 
@@ -43,7 +56,7 @@ describe("TeachingCatalogPage", () => {
   });
 
   it("lists by kind and status", async () => {
-    render(<TeachingCatalogPage />);
+    renderPage();
     expect(await screen.findByText("Physics")).toBeInTheDocument();
     expect(teachingApi.listCatalogItems).toHaveBeenLastCalledWith("SUBJECT", "ACTIVE", 0, 20);
 
@@ -57,7 +70,7 @@ describe("TeachingCatalogPage", () => {
 
   it("adds a subject, showing why a name is refused", async () => {
     vi.mocked(teachingApi.addCatalogItem).mockRejectedValueOnce({}).mockResolvedValue(item());
-    render(<TeachingCatalogPage />);
+    renderPage();
 
     await userEvent.click(screen.getByRole("button", { name: "Add subject" }));
     await userEvent.type(screen.getByLabelText("Name"), "Latin");
@@ -68,6 +81,24 @@ describe("TeachingCatalogPage", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(teachingApi.addCatalogItem).toHaveBeenLastCalledWith("SUBJECT", "Latin");
     expect(teachingApi.listCatalogItems).toHaveBeenCalledTimes(2);
+  });
+
+  it("opens an active subject's topics", async () => {
+    const router = renderPage();
+    await choose("Physics", "Topics");
+    expect(router.state.location.pathname).toBe("/admin/teaching-catalog/s1/topics");
+  });
+
+  it.each([
+    ["an exam", item({ kind: "EXAM" })],
+    ["a retired subject", item({ status: "RETIRED" })],
+    ["a suggestion", item({ status: "PENDING" })],
+  ])("offers no topics for %s", async (_what, other) => {
+    vi.mocked(teachingApi.listCatalogItems).mockResolvedValue(page([other]));
+    renderPage();
+    await userEvent.click(await screen.findByRole("button", { name: "Actions for Physics" }));
+    expect(screen.getByRole("menuitem", { name: "Rename" })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Topics" })).not.toBeInTheDocument();
   });
 
   it("approves a suggestion", async () => {
@@ -124,7 +155,7 @@ describe("TeachingCatalogPage", () => {
     const ielts = item({ id: "e2", kind: "EXAM", name: "IELTS" });
     vi.mocked(teachingApi.listCatalogItems).mockResolvedValue(page([jamb, ielts]));
     vi.mocked(teachingApi.setExamSubjects).mockRejectedValueOnce({}).mockResolvedValue(jamb);
-    render(<TeachingCatalogPage />);
+    renderPage();
     await userEvent.click(screen.getByRole("tab", { name: "Exams" }));
     expect(await screen.findByText("Any subject")).toBeInTheDocument();
     expect(screen.getByText("2 (1 optional)")).toBeInTheDocument();
@@ -167,7 +198,7 @@ describe("TeachingCatalogPage", () => {
     });
     vi.mocked(teachingApi.listCatalogItems).mockResolvedValue(page([jamb]));
     vi.mocked(teachingApi.setExamSubjects).mockResolvedValue(jamb);
-    render(<TeachingCatalogPage />);
+    renderPage();
     await userEvent.click(screen.getByRole("tab", { name: "Exams" }));
     await choose("JAMB", "Set subjects");
 
@@ -193,7 +224,7 @@ describe("TeachingCatalogPage", () => {
     vi.mocked(teachingApi.listCatalogItems).mockImplementation((_kind, _status, index = 0) =>
       Promise.resolve({ ...page([item()], 2), number: index, totalElements: 21 }),
     );
-    render(<TeachingCatalogPage />);
+    renderPage();
     await userEvent.click(await screen.findByRole("button", { name: /next/i }));
     await waitFor(() =>
       expect(teachingApi.listCatalogItems).toHaveBeenLastCalledWith("SUBJECT", "ACTIVE", 1, 20),

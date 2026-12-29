@@ -138,6 +138,7 @@ import { StaffAttendancePage } from "@/features/staffAttendance/StaffAttendanceP
 import { InsightSettingsPage } from "@/features/insights/InsightSettingsPage";
 import { InsightsPage } from "@/features/insights/InsightsPage";
 import { StudentInsightPage } from "@/features/insights/StudentInsightPage";
+import { SubjectTopicsPage } from "@/features/mockExams/admin/SubjectTopicsPage";
 import { ClockInPage } from "@/features/staffAttendance/pages/ClockInPage";
 import { GatePage } from "@/features/staffAttendance/pages/GatePage";
 import { StaffDetailPage } from "@/features/staffAttendance/pages/StaffDetailPage";
@@ -248,6 +249,7 @@ export const routes: RouteObject[] = [
           { path: "tutors", element: <CreatorsPage /> },
           { path: "tutors/:schoolId", element: <CreatorDetailPage /> },
           { path: "teaching-catalog", element: <TeachingCatalogPage /> },
+          { path: "teaching-catalog/:subjectId/topics", element: <SubjectTopicsPage /> },
           { path: "creators/*", element: <RedirectOldCreatorUrl /> },
           { path: "packages", element: <PackagesPage /> },
           { path: "templates", element: <ResultTemplatesPage /> },

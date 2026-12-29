@@ -1,5 +1,6 @@
 import { BookOpen, Plus } from "lucide-react";
 import { type FormEvent, useEffect, useState } from "react";
+import { useNavigate } from "react-router";
 import { getErrorMessage } from "@/api/client";
 import {
   addCatalogItem,
@@ -25,7 +26,6 @@ import { Card } from "@/components/ui/Card";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { FormField } from "@/components/ui/FormField";
-import { Input } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Pagination } from "@/components/ui/Pagination";
@@ -41,6 +41,7 @@ import {
 import { TableSkeleton } from "@/components/ui/TableSkeleton";
 import { Tabs } from "@/components/ui/Tabs";
 import { ExamSubjectsModal } from "@/features/creators/admin/ExamSubjectsModal";
+import { NameModal } from "@/features/creators/admin/NameModal";
 import { formatLongDate, instantToLocalDate } from "@/utils/date";
 
 const PAGE_SIZE = 20;
@@ -67,6 +68,7 @@ function subjectCount({ subjects }: CatalogItem): string {
 
 /** The subjects and exams tutors pick from, and the ones they've suggested. */
 export function TeachingCatalogPage() {
+  const navigate = useNavigate();
   const [tab, setTab] = useState<Tab>("SUBJECT");
   const [listStatus, setListStatus] = useState<CatalogStatus>("ACTIVE");
   const [pageIndex, setPageIndex] = useState(0);
@@ -144,7 +146,12 @@ export function TeachingCatalogPage() {
                   onSelect: () => setDialog({ kind: "subjects", item }),
                 },
               ]
-            : []),
+            : [
+                {
+                  label: "Topics",
+                  onSelect: () => void navigate(`/admin/teaching-catalog/${item.id}/topics`),
+                },
+              ]),
           rename,
           { label: "Retire", onSelect: () => setDialog({ kind: "retire", item }) },
         ];
@@ -272,6 +279,7 @@ export function TeachingCatalogPage() {
       {dialog?.kind === "add" && (
         <NameModal
           title={`Add ${NOUN[dialog.itemKind]}`}
+          maxLength={MAX_CATALOG_NAME}
           onSave={(name) => addCatalogItem(dialog.itemKind, name)}
           onSaved={reload}
           onClose={() => setDialog(null)}
@@ -281,6 +289,7 @@ export function TeachingCatalogPage() {
         <NameModal
           title={`Rename ${dialog.item.name}`}
           initialName={dialog.item.name}
+          maxLength={MAX_CATALOG_NAME}
           onSave={(name) => renameCatalogItem(dialog.item.id, name)}
           onSaved={reload}
           onClose={() => setDialog(null)}
@@ -318,59 +327,6 @@ export function TeachingCatalogPage() {
         />
       )}
     </div>
-  );
-}
-
-interface NameModalProps {
-  title: string;
-  initialName?: string;
-  onSave: (name: string) => Promise<unknown>;
-  onSaved: () => void;
-  onClose: () => void;
-}
-
-function NameModal({ title, initialName = "", onSave, onSaved, onClose }: NameModalProps) {
-  const [name, setName] = useState(initialName);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    setSaving(true);
-    setError(null);
-    try {
-      await onSave(name.trim());
-      onSaved();
-    } catch (caught) {
-      setError(getErrorMessage(caught, "Couldn't save the name."));
-      setSaving(false);
-    }
-  }
-
-  return (
-    <Modal open onClose={onClose} title={title} size="md">
-      <form onSubmit={submit} className="space-y-4">
-        <FormField label="Name" htmlFor="catalog-name">
-          <Input
-            id="catalog-name"
-            required
-            minLength={2}
-            maxLength={MAX_CATALOG_NAME}
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-          />
-        </FormField>
-        {error && <Alert variant="error">{error}</Alert>}
-        <div className="flex justify-end gap-2">
-          <Button type="button" variant="secondary" onClick={onClose} disabled={saving}>
-            Cancel
-          </Button>
-          <Button type="submit" loading={saving}>
-            Save
-          </Button>
-        </div>
-      </form>
-    </Modal>
   );
 }
 
