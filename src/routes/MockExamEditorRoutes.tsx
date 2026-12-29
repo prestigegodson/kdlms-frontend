@@ -12,6 +12,11 @@ const PassageEditorPage = lazy(() =>
     default: module.PassageEditorPage,
   })),
 );
+const MockEditorPage = lazy(() =>
+  import("@/features/mockExams/admin/MockEditorPage").then((module) => ({
+    default: module.MockEditorPage,
+  })),
+);
 
 function EditorSuspense({ children }: { children: ReactNode }) {
   return (
@@ -39,6 +44,14 @@ export function MockExamPassageRoute() {
   return (
     <EditorSuspense>
       <PassageEditorPage />
+    </EditorSuspense>
+  );
+}
+
+export function MockExamMockRoute() {
+  return (
+    <EditorSuspense>
+      <MockEditorPage />
     </EditorSuspense>
   );
 }

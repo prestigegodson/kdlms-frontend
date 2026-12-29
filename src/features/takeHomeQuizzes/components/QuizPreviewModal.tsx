@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Eye } from "lucide-react";
 import { downloadFile } from "@/api/files";
 import type { AnswerCommand, PublicAnswerView, QuizAttemptView } from "@/api/publicTakeHomeQuiz";
@@ -26,6 +26,8 @@ import { useObjectUrl } from "@/hooks/useObjectUrl";
 import { useParticipantNoun } from "@/components/ParticipantNoun";
 
 export interface QuizPreviewModalProps {
+  /** The dialog's own title. */
+  heading?: string;
   title: string;
   instructions: string;
   timed: boolean;
@@ -39,6 +41,8 @@ export interface QuizPreviewModalProps {
   theme: QuizThemeStyle | null;
   /** True when the editor's theme choice isn't saved yet, so the preview still wears the old one. */
   themeUnsaved?: boolean;
+  /** Shown beside "Close preview". */
+  extraAction?: ReactNode;
   onClose: () => void;
 }
 
@@ -82,6 +86,7 @@ function PreviewQuestionImage({ fileId, alt, size }: { fileId: string; alt: stri
  * (`preview/previewQuiz.ts`). Built from the editor's current questions, saved or not.
  */
 export function QuizPreviewModal({
+  heading = "Preview quiz",
   title,
   instructions,
   timed,
@@ -92,6 +97,7 @@ export function QuizPreviewModal({
   stimuli = [],
   theme,
   themeUnsaved = false,
+  extraAction,
   onClose,
 }: QuizPreviewModalProps) {
   const { singular, plural } = useParticipantNoun();
@@ -139,7 +145,7 @@ export function QuizPreviewModal({
   const renderReviewImage = (fileId: string, alt: string) => <AuthenticatedRichImage fileId={fileId} alt={alt} />;
 
   return (
-    <Modal open onClose={onClose} title="Preview quiz" size="xxl">
+    <Modal open onClose={onClose} title={heading} size="xxl">
       <div className="space-y-4">
         <Alert variant="info">
           <span className="flex items-center gap-2">
@@ -216,6 +222,7 @@ export function QuizPreviewModal({
               Start over
             </Button>
           )}
+          {extraAction}
           <Button variant="secondary" onClick={onClose}>
             Close preview
           </Button>

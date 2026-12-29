@@ -1,13 +1,13 @@
 import type { MockExamCatalogExam } from "@/api/mockExams";
 
-export type PoolTab = "questions" | "passages";
+export type PoolTab = "questions" | "passages" | "mocks";
 
 const POOL = "/admin/mock-exams";
 
 /** The pool page showing one exam and subject, so an editor can return to the list it came from. */
 export function poolLink(examId: string, subjectId: string, tab: PoolTab = "questions"): string {
   const params = new URLSearchParams({ exam: examId, subject: subjectId });
-  if (tab === "passages") params.set("tab", tab);
+  if (tab !== "questions") params.set("tab", tab);
   return `${POOL}?${params}`;
 }
 
@@ -21,6 +21,11 @@ export function newPassageLink(examId: string, subjectId: string): string {
   return `${POOL}/passages/new?${new URLSearchParams({ exam: examId, subject: subjectId })}`;
 }
 
+export function newMockLink(examId: string, subjectId: string): string {
+  return `${POOL}/mocks/new?${new URLSearchParams({ exam: examId, subject: subjectId })}`;
+}
+
+export const mockLink = (id: string) => `${POOL}/mocks/${id}`;
 export const questionLink = (id: string) => `${POOL}/questions/${id}`;
 export const passageLink = (id: string) => `${POOL}/passages/${id}`;
 

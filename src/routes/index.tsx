@@ -127,7 +127,11 @@ import { BillingRoute } from "@/routes/BillingRoute";
 import { HomeRedirect } from "@/routes/HomeRedirect";
 import { InventoryRoute } from "@/routes/InventoryRoute";
 import { LessonNoteEditorRoute } from "@/routes/LessonNoteEditorRoute";
-import { MockExamPassageRoute, MockExamQuestionRoute } from "@/routes/MockExamEditorRoutes";
+import {
+  MockExamMockRoute,
+  MockExamPassageRoute,
+  MockExamQuestionRoute,
+} from "@/routes/MockExamEditorRoutes";
 import { NewsletterEditorRoute } from "@/routes/NewsletterEditorRoute";
 import { RequireRole } from "@/routes/RequireRole";
 import { TakeHomeQuizEditorRoute } from "@/routes/TakeHomeQuizEditorRoute";
@@ -257,6 +261,8 @@ export const routes: RouteObject[] = [
           { path: "mock-exams/questions/:questionId", element: <MockExamQuestionRoute /> },
           { path: "mock-exams/passages/new", element: <MockExamPassageRoute /> },
           { path: "mock-exams/passages/:passageId", element: <MockExamPassageRoute /> },
+          { path: "mock-exams/mocks/new", element: <MockExamMockRoute /> },
+          { path: "mock-exams/mocks/:mockId", element: <MockExamMockRoute /> },
           { path: "creators/*", element: <RedirectOldCreatorUrl /> },
           { path: "packages", element: <PackagesPage /> },
           { path: "templates", element: <ResultTemplatesPage /> },

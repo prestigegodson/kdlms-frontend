@@ -11,7 +11,6 @@ import {
   listPassages,
   listTopics,
   MAX_MOCK_EXAM_IMAGES,
-  type MockQuestion,
   type MockQuestionInput,
   type MockQuestionType,
 } from "@/api/mockExams";
@@ -33,6 +32,7 @@ import {
   toQuestionCommand,
 } from "@/features/takeHomeQuizzes/editableQuestion";
 import { ExplanationVideoField } from "./components/ExplanationVideoField";
+import { toEditable } from "./editableMockQuestion";
 import { pairName, poolLink } from "./poolLinks";
 import { MOCK_QUESTION_TYPES } from "./questionTypes";
 
@@ -59,22 +59,6 @@ interface Loaded {
 
 type State =
   { kind: "loading" } | { kind: "loaded"; editor: Loaded } | { kind: "error"; message: string };
-
-function toEditable(question: MockQuestion): EditableQuestion {
-  return {
-    ...blankQuestion(),
-    id: question.id,
-    questionType: question.type,
-    prompt: question.prompt,
-    points: String(question.points),
-    options: question.options.map((option) => ({ ...option, key: option.id })),
-    answerKeys: question.acceptedAnswers.map((expectedAnswer) => ({
-      key: crypto.randomUUID(),
-      id: null,
-      expectedAnswer,
-    })),
-  };
-}
 
 function toInput(
   question: EditableQuestion,

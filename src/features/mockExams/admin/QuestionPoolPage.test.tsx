@@ -141,6 +141,37 @@ describe("QuestionPoolPage", () => {
     expect(router.state.location.search).toBe("?exam=e1&subject=s1&passage=p1");
   });
 
+  it("publishes a mock, showing why it can't, and unpublishes one after confirming", async () => {
+    const mock = {
+      id: "m1",
+      title: "Mock 1",
+      durationMinutes: 60,
+      questionCount: 40,
+      status: "DRAFT" as api.MockExamStatus,
+    };
+    vi.mocked(api.listMocks).mockResolvedValue(page([mock]));
+    vi.mocked(api.publishMock).mockRejectedValueOnce({}).mockResolvedValue(undefined);
+    const router = renderAt("?exam=e1&subject=s1");
+    await userEvent.click(await screen.findByRole("tab", { name: "Mocks" }));
+    expect(router.state.location.search).toBe("?exam=e1&subject=s1&tab=mocks");
+    expect(await screen.findByText("Draft")).toBeInTheDocument();
+    await choose("Mock 1", "Publish");
+    expect(await screen.findByText("Couldn't publish Mock 1.")).toBeInTheDocument();
+
+    vi.mocked(api.listMocks).mockResolvedValue(page([{ ...mock, status: "PUBLISHED" }]));
+    await choose("Mock 1", "Publish");
+    expect(await screen.findByText("Published")).toBeInTheDocument();
+    expect(screen.queryByText("Couldn't publish Mock 1.")).not.toBeInTheDocument();
+
+    await choose("Mock 1", "Unpublish");
+    expect(api.unpublishMock).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Unpublish" }));
+    expect(api.unpublishMock).toHaveBeenCalledWith("m1");
+
+    await userEvent.click(await screen.findByRole("button", { name: "Add mock exam" }));
+    expect(router.state.location.pathname).toBe("/admin/mock-exams/mocks/new");
+  });
+
   it("shows when the exams or questions can't be loaded", async () => {
     vi.mocked(api.listQuestions).mockRejectedValue({});
     renderAt("?exam=e1&subject=s1");

@@ -10,16 +10,23 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { Select } from "@/components/ui/Select";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { Tabs } from "@/components/ui/Tabs";
+import { MocksPanel } from "./components/MocksPanel";
 import { PassagesPanel } from "./components/PassagesPanel";
 import { QuestionsPanel } from "./components/QuestionsPanel";
 import type { PoolTab } from "./poolLinks";
+
+const TABS: { value: PoolTab; label: string }[] = [
+  { value: "questions", label: "Questions" },
+  { value: "passages", label: "Passages" },
+  { value: "mocks", label: "Mocks" },
+];
 
 type State =
   | { kind: "loading" }
   | { kind: "loaded"; exams: MockExamCatalogExam[] }
   | { kind: "error"; message: string };
 
-/** KDLMS's own questions and passages, one exam and subject at a time. The choice lives in the URL. */
+/** KDLMS's own questions, passages and mock exams, one exam and subject at a time. The choice lives in the URL. */
 export function QuestionPoolPage() {
   const [params, setParams] = useSearchParams();
   const [state, setState] = useState<State>({ kind: "loading" });
@@ -43,13 +50,13 @@ export function QuestionPoolPage() {
   const exams = state.kind === "loaded" ? state.exams : [];
   const exam = exams.find(({ id }) => id === params.get("exam"));
   const subject = exam?.subjects.find(({ id }) => id === params.get("subject"));
-  const tab: PoolTab = params.get("tab") === "passages" ? "passages" : "questions";
+  const tab = TABS.find(({ value }) => value === params.get("tab"))?.value ?? "questions";
 
   function show(examId: string, subjectId: string, nextTab: PoolTab) {
     const next = new URLSearchParams();
     if (examId) next.set("exam", examId);
     if (subjectId) next.set("subject", subjectId);
-    if (nextTab === "passages") next.set("tab", nextTab);
+    if (nextTab !== "questions") next.set("tab", nextTab);
     setParams(next, { replace: true });
   }
 
@@ -65,7 +72,7 @@ export function QuestionPoolPage() {
     <div className="space-y-6">
       <PageHeader
         title="Mock Exams"
-        description="The questions mock exams are drawn from, kept by exam and subject."
+        description="Mock exams and the questions they are drawn from, kept by exam and subject."
       />
       {state.kind === "loading" && <Skeleton className="h-16 w-full max-w-2xl" />}
       {state.kind === "error" && <Alert variant="error">{state.message}</Alert>}
@@ -115,23 +122,24 @@ export function QuestionPoolPage() {
             ariaLabel="Question pool"
             value={tab}
             onChange={(next) => show(exam.id, subject.id, next)}
-            items={[
-              { value: "questions", label: "Questions" },
-              { value: "passages", label: "Passages" },
-            ]}
+            items={TABS}
           />
-          {tab === "questions" ? (
+          {tab === "questions" && (
             <QuestionsPanel
               key={`${exam.id}/${subject.id}`}
               examId={exam.id}
               subjectId={subject.id}
             />
-          ) : (
+          )}
+          {tab === "passages" && (
             <PassagesPanel
               key={`${exam.id}/${subject.id}`}
               examId={exam.id}
               subjectId={subject.id}
             />
+          )}
+          {tab === "mocks" && (
+            <MocksPanel key={`${exam.id}/${subject.id}`} examId={exam.id} subjectId={subject.id} />
           )}
         </>
       )}

@@ -237,3 +237,115 @@ export function editPassage(id: string, title: string, body: string): Promise<Mo
 export function deletePassage(id: string): Promise<void> {
   return apiFetch<void>(`${MOCK_EXAMS}/passages/${id}`, { method: "DELETE" });
 }
+
+/** Mirror backend mockexam.domain.MockExam. */
+export const MAX_MOCK_TITLE = 150;
+export const MAX_MOCK_INSTRUCTIONS = 2000;
+export const MAX_MOCK_MINUTES = 300;
+export const MAX_MOCK_QUESTIONS = 200;
+
+export type MockExamStatus = "DRAFT" | "PUBLISHED";
+
+/** Mirrors backend ManageMockExamsUseCase.MockExamSummaryView. */
+export interface MockExamSummary {
+  id: string;
+  title: string;
+  durationMinutes: number;
+  questionCount: number;
+  status: MockExamStatus;
+}
+
+/** Mirrors backend AdminMockExamsController.MockExamRequest. */
+export interface MockExamInput {
+  title: string;
+  instructions: string;
+  durationMinutes: number;
+  questionCount: number;
+  /** The least number of questions from each topic. The rest are drawn from the whole pool. */
+  topics: { topicId: string; questionCount: number }[];
+}
+
+/** Mirrors backend ManageMockExamsUseCase.MockExamView. The instructions are left out when there are none. */
+export interface MockExam extends Omit<MockExamInput, "instructions"> {
+  id: string;
+  examId: string;
+  subjectId: string;
+  instructions?: string;
+  status: MockExamStatus;
+}
+
+/** Newest first. */
+export function listMocks(
+  examId: string,
+  subjectId: string,
+  page = 0,
+  size = 20,
+): Promise<Page<MockExamSummary>> {
+  const params = new URLSearchParams({
+    examId,
+    subjectId,
+    page: String(page),
+    size: String(size),
+  });
+  return apiFetch<Page<MockExamSummary>>(`${MOCK_EXAMS}/mocks?${params}`);
+}
+
+export function getMock(id: string): Promise<MockExam> {
+  return apiFetch<MockExam>(`${MOCK_EXAMS}/mocks/${id}`);
+}
+
+export function createMock(
+  examId: string,
+  subjectId: string,
+  mock: MockExamInput,
+): Promise<MockExam> {
+  return apiFetch<MockExam>(`${MOCK_EXAMS}/mocks`, {
+    method: "POST",
+    body: JSON.stringify({ examId, subjectId, mock }),
+  });
+}
+
+export function editMock(id: string, mock: MockExamInput): Promise<MockExam> {
+  return apiFetch<MockExam>(`${MOCK_EXAMS}/mocks/${id}`, {
+    method: "PUT",
+    body: JSON.stringify(mock),
+  });
+}
+
+/** Refused while the pool has too few active questions. */
+export function publishMock(id: string): Promise<void> {
+  return apiFetch<void>(`${MOCK_EXAMS}/mocks/${id}/publish`, { method: "POST" });
+}
+
+export function unpublishMock(id: string): Promise<void> {
+  return apiFetch<void>(`${MOCK_EXAMS}/mocks/${id}/unpublish`, { method: "POST" });
+}
+
+/** Mirrors backend ManageMockExamsUseCase.SamplePaperView. */
+export interface SamplePaper {
+  /** In the order they are asked. */
+  questions: MockQuestion[];
+  passages: MockPassage[];
+}
+
+/** Draws a new paper each time. */
+export function drawSample(id: string): Promise<SamplePaper> {
+  return apiFetch<SamplePaper>(`${MOCK_EXAMS}/mocks/${id}/sample`);
+}
+
+/** Active questions of one exam and subject. Mirrors backend ManageMockExamsUseCase.TopicAvailabilityView. */
+export interface TopicAvailability {
+  /** Includes questions without a topic. */
+  total: number;
+  /** Active and retired topics, by name. */
+  topics: { topicId: string; name: string; status: TopicStatus; available: number }[];
+}
+
+export function getTopicAvailability(
+  examId: string,
+  subjectId: string,
+): Promise<TopicAvailability> {
+  return apiFetch<TopicAvailability>(
+    `${MOCK_EXAMS}/topic-availability?${new URLSearchParams({ examId, subjectId })}`,
+  );
+}
