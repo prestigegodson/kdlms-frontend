@@ -939,6 +939,7 @@ const GRANTABLE_FEATURES: GrantableFeatureOption[] = [
   { feature: "STUDENT_LOGINS", label: "Student logins", packageFlag: "studentLogins", audiences: ["SCHOOL"] },
   { feature: "STAFF_ATTENDANCE", label: "Staff clock-in", packageFlag: "staffAttendance", audiences: ["SCHOOL"] },
   { feature: "STUDENT_INSIGHTS", label: "Student insights", packageFlag: "studentInsights", audiences: ["SCHOOL"] },
+  { feature: "NEWSLETTERS", label: "Newsletters", packageFlag: "newsletters", audiences: ["SCHOOL"] },
   { feature: "AI_REMARKS", label: "AI remarks", packageFlag: "aiRemarks", audiences: ["SCHOOL"] },
   { feature: "AI_AGENT", label: "AI Agent", packageFlag: "aiAgent", audiences: ["SCHOOL", "CREATOR"] },
   { feature: "GUARDIAN_ACCESS", label: "Guardian access", packageFlag: "guardianAccess", audiences: ["CREATOR"] },

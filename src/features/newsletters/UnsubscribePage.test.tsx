@@ -23,10 +23,12 @@ describe("UnsubscribePage", () => {
     vi.mocked(api.getUnsubscribeStatus).mockResolvedValue({
       maskedEmail: "a***@example.com",
       unsubscribed: false,
+      schoolName: null,
     });
     vi.mocked(api.confirmUnsubscribe).mockResolvedValue({
       maskedEmail: "a***@example.com",
       unsubscribed: true,
+      schoolName: null,
     });
     renderAt("/unsubscribe?token=abc.def");
 
@@ -44,11 +46,23 @@ describe("UnsubscribePage", () => {
     vi.mocked(api.getUnsubscribeStatus).mockResolvedValue({
       maskedEmail: "a***@example.com",
       unsubscribed: true,
+      schoolName: null,
     });
     renderAt("/unsubscribe?token=abc.def");
 
     expect(await screen.findByText(/won't get KDLMS newsletters any more/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Unsubscribe" })).not.toBeInTheDocument();
+  });
+
+  it("names the school whose newsletters are being stopped", async () => {
+    vi.mocked(api.getUnsubscribeStatus).mockResolvedValue({
+      maskedEmail: "a***@example.com",
+      unsubscribed: false,
+      schoolName: "Greenwood",
+    });
+    renderAt("/unsubscribe?token=abc.def");
+
+    expect(await screen.findByText(/Stop sending Greenwood newsletters to/)).toBeInTheDocument();
   });
 
   it("explains an invalid or missing link", async () => {

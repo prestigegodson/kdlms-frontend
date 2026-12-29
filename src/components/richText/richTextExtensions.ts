@@ -6,6 +6,9 @@ import { TableKit } from "@tiptap/extension-table";
 import StarterKit from "@tiptap/starter-kit";
 import { QuizImage } from "@/components/richText/quizImageNode";
 
+/** The only links a rich-text field may hold. */
+export const LINK_PROTOCOLS = /^(https?:\/\/|mailto:)/i;
+
 /**
  * The one extension list every rich-text field in the codebase is built
  * from - deliberately a tiny, closed vocabulary rather than StarterKit's
@@ -13,9 +16,9 @@ import { QuizImage } from "@/components/richText/quizImageNode";
  * backend sanitizer would strip (`takehomequiz.domain.QuizRichText` for a
  * quiz prompt/option, `lessonnote.domain.LessonNoteRichText` for a lesson
  * note's document-mode body - see the latter's Javadoc for the exact tag
- * list this mirrors). `link` and `codeBlock` are disabled outright:
- * nothing in this editor should ever be able to produce an `<a href>`, and
- * a lesson plan has no use for a code block. `bold` maps to `<strong>`,
+ * list this mirrors). `codeBlock` is disabled outright: a lesson plan has no
+ * use for one. `link` is off unless `allowLinks` - only a school newsletter
+ * turns it on (and `allowMath` off, since an inbox can't render KaTeX). `bold` maps to `<strong>`,
  * `italic` to `<em>`, `strike` to `<s>`, `underline` to `<u>`, `code` to
  * `<code>`, the list trio to `<ul>`/`<ol>`/`<li>`, and `hardBreak` to
  * `<br>` - every one matching the backend safelist tag for tag.
@@ -38,6 +41,8 @@ export function richTextExtensions({
   allowTables = false,
   allowBlockMath = false,
   allowBlockquote = false,
+  allowLinks = false,
+  allowMath = true,
   onMathClick,
   onBlockMathClick,
 }: {
@@ -47,6 +52,8 @@ export function richTextExtensions({
   allowTables?: boolean;
   allowBlockMath?: boolean;
   allowBlockquote?: boolean;
+  allowLinks?: boolean;
+  allowMath?: boolean;
   /** Wired to `InlineMath`'s own click handler so `RichTextField`'s maths dialog can reopen pre-filled for an existing expression - omitted entirely by `RichContent`, which never edits anything. */
   onMathClick?: (latex: string, pos: number) => void;
   /** Same as `onMathClick`, for a displayed (`block-math`) expression - independent since the two are separate toolbar actions. */
@@ -54,7 +61,15 @@ export function richTextExtensions({
 }) {
   const extensions: Extensions = [
     StarterKit.configure({
-      link: false,
+      link: allowLinks
+        ? {
+            openOnClick: false,
+            // Autolink also makes the mark swallow whatever is typed after a link.
+            autolink: false,
+            defaultProtocol: "https",
+            isAllowedUri: (url, { defaultValidate }) => LINK_PROTOCOLS.test(url) && defaultValidate(url),
+          }
+        : false,
       codeBlock: false,
       heading: allowHeadings ? { levels: [2, 3, 4] } : false,
       blockquote: allowBlockquote ? {} : false,
@@ -65,11 +80,15 @@ export function richTextExtensions({
     }),
     Subscript,
     Superscript,
-    InlineMath.configure({
-      katexOptions: { throwOnError: false, trust: false, strict: "ignore" },
-      onClick: onMathClick ? (node, pos) => onMathClick(node.attrs.latex as string, pos) : undefined,
-    }),
   ];
+  if (allowMath) {
+    extensions.push(
+      InlineMath.configure({
+        katexOptions: { throwOnError: false, trust: false, strict: "ignore" },
+        onClick: onMathClick ? (node, pos) => onMathClick(node.attrs.latex as string, pos) : undefined,
+      }),
+    );
+  }
   if (allowBlockMath) {
     extensions.push(
       BlockMath.configure({

@@ -297,6 +297,7 @@ function StaffFormModal({ initial, defaultBranchId, selectsBranch, onClose, onSa
   const [firstName, setFirstName] = useState(initial?.firstName ?? "");
   const [lastName, setLastName] = useState(initial?.lastName ?? "");
   const [phone, setPhone] = useState(initial?.phone ?? "");
+  const [email, setEmail] = useState(initial?.email ?? "");
   const [category, setCategory] = useState<StaffCategory>(initial?.category ?? "CLEANER");
   const [jobTitle, setJobTitle] = useState(initial?.jobTitle ?? "");
   const [branchId, setBranchId] = useState(initial?.branchId ?? defaultBranchId ?? selectedBranchId ?? "");
@@ -312,6 +313,7 @@ function StaffFormModal({ initial, defaultBranchId, selectsBranch, onClose, onSa
       firstName,
       lastName,
       phone: phone || undefined,
+      email: email.trim() || undefined,
       category,
       jobTitle: jobTitle || undefined,
     };
@@ -355,9 +357,14 @@ function StaffFormModal({ initial, defaultBranchId, selectsBranch, onClose, onSa
             <Input id="staff-job-title" maxLength={100} value={jobTitle} onChange={(e) => setJobTitle(e.target.value)} />
           </FormField>
         </div>
-        <FormField label="Phone (optional)" htmlFor="staff-phone">
-          <Input id="staff-phone" type="tel" maxLength={30} value={phone} onChange={(e) => setPhone(e.target.value)} />
-        </FormField>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <FormField label="Phone (optional)" htmlFor="staff-phone">
+            <Input id="staff-phone" type="tel" maxLength={30} value={phone} onChange={(e) => setPhone(e.target.value)} />
+          </FormField>
+          <FormField label="Email (optional)" htmlFor="staff-email" description="For school newsletters.">
+            <Input id="staff-email" type="email" maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} />
+          </FormField>
+        </div>
         {selectsBranch && (
           <FormField label="Branch" htmlFor="staff-branch">
             <Select id="staff-branch" required value={branchId} onChange={(e) => setBranchId(e.target.value)}>

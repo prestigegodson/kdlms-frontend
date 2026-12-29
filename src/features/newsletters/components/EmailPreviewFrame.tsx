@@ -1,5 +1,7 @@
 import { Monitor, Smartphone } from "lucide-react";
 import { useEffect, useState } from "react";
+import type { NewsletterBodyFormat } from "@/api/newsletters";
+import { richTextIsBlank } from "@/components/richText/richTextIsBlank";
 import { previewHtml } from "../newsletterContent";
 
 type Width = "desktop" | "mobile";
@@ -10,23 +12,37 @@ interface EmailPreviewFrameProps {
   html: string;
   subject: string;
   preheader: string;
+  bodyFormat: NewsletterBodyFormat;
+  /** The sending school; absent for a platform newsletter. */
+  schoolName?: string;
 }
 
 /**
- * The live preview of a pasted newsletter: an inbox line (subject + preview text) above the email
+ * The live preview of a newsletter: an inbox line (subject + preview text) above the email
  * rendered in a sandboxed `srcDoc` iframe - the `reporting` ReportPreviewFrame idiom, so the
  * email's own `<style>` can't leak into the page and none of its scripts (already stripped
  * server-side) could run. Re-renders a beat after typing pauses, so a large paste doesn't reload
  * the frame on every keystroke. Desktop/mobile widths show how the layout reflows.
  */
-export function EmailPreviewFrame({ html, subject, preheader }: EmailPreviewFrameProps) {
+export function EmailPreviewFrame({
+  html,
+  subject,
+  preheader,
+  bodyFormat,
+  schoolName,
+}: EmailPreviewFrameProps) {
   const [width, setWidth] = useState<Width>("desktop");
-  const [rendered, setRendered] = useState(() => previewHtml(html));
+  const [rendered, setRendered] = useState(() => previewHtml(html, { bodyFormat, schoolName }));
 
   useEffect(() => {
-    const timeout = setTimeout(() => setRendered(previewHtml(html)), 300);
+    const timeout = setTimeout(
+      () => setRendered(previewHtml(html, { bodyFormat, schoolName })),
+      300,
+    );
     return () => clearTimeout(timeout);
-  }, [html]);
+  }, [html, bodyFormat, schoolName]);
+
+  const hasContent = bodyFormat === "RICH_TEXT" ? !richTextIsBlank(html) : html.trim() !== "";
 
   return (
     <div className="flex h-full flex-col overflow-hidden rounded-panel border border-slate-200 bg-slate-100">
@@ -64,7 +80,7 @@ export function EmailPreviewFrame({ html, subject, preheader }: EmailPreviewFram
         </div>
       </div>
       <div className="flex min-h-[480px] flex-1 justify-center overflow-auto overscroll-contain p-3 sm:p-4">
-        {html.trim() ? (
+        {hasContent ? (
           <iframe
             title="Newsletter preview"
             srcDoc={rendered}
@@ -74,7 +90,9 @@ export function EmailPreviewFrame({ html, subject, preheader }: EmailPreviewFram
           />
         ) : (
           <p className="self-center text-center text-sm text-slate-500">
-            Paste your newsletter's HTML to see it here.
+            {bodyFormat === "RICH_TEXT"
+              ? "Write your newsletter to see it here."
+              : "Paste your newsletter's HTML to see it here."}
           </p>
         )}
       </div>

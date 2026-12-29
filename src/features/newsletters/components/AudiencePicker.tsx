@@ -1,10 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { getErrorMessage } from "@/api/client";
 import {
   type AudiencePreview,
   MAX_CUSTOM_EMAILS,
   type NewsletterAudience,
-  previewAudience,
   type SchoolStatusFilter,
 } from "@/api/newsletters";
 import { listPackages, type PackageView } from "@/api/packages";
@@ -16,6 +14,8 @@ import { Spinner } from "@/components/ui/Spinner";
 import { Switch } from "@/components/ui/Switch";
 import { Textarea } from "@/components/ui/Textarea";
 import { extractEmails, parseEmailList } from "../newsletterContent";
+import { AudienceCount } from "./AudienceCount";
+import { useAudiencePreview } from "./useAudiencePreview";
 
 const SCHOOL_STATUSES: Array<{ value: SchoolStatusFilter; label: string }> = [
   { value: "ACTIVE", label: "Active" },
@@ -48,10 +48,7 @@ export function AudiencePicker({ value, onChange, onPreview, disabled }: Audienc
   const [schools, setSchools] = useState<SchoolView[] | null>(null);
   const [schoolQuery, setSchoolQuery] = useState("");
   const [pickSchools, setPickSchools] = useState(value.schoolIds.length > 0);
-  const [preview, setPreview] = useState<AudiencePreview | null>(null);
-  const [previewError, setPreviewError] = useState<string | null>(null);
-  const [counting, setCounting] = useState(false);
-  const [showSample, setShowSample] = useState(false);
+  const count = useAudiencePreview("platform", value, onPreview);
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -66,35 +63,6 @@ export function AudiencePicker({ value, onChange, onPreview, disabled }: Audienc
       .then((page) => setSchools(page.content))
       .catch(() => setSchools([]));
   }, [pickSchools, schools]);
-
-  const audienceKey = JSON.stringify(value);
-  useEffect(() => {
-    let cancelled = false;
-    const timeout = setTimeout(() => {
-      setCounting(true);
-      previewAudience(JSON.parse(audienceKey) as NewsletterAudience)
-        .then((result) => {
-          if (cancelled) return;
-          setPreview(result);
-          setPreviewError(null);
-          onPreview?.(result);
-        })
-        .catch((caught: unknown) => {
-          if (cancelled) return;
-          setPreview(null);
-          setPreviewError(getErrorMessage(caught, "Couldn't count the recipients."));
-          onPreview?.(null);
-        })
-        .finally(() => {
-          if (!cancelled) setCounting(false);
-        });
-    }, 500);
-    return () => {
-      cancelled = true;
-      clearTimeout(timeout);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- re-count only when the audience itself changes
-  }, [audienceKey]);
 
   function update(patch: Partial<NewsletterAudience>) {
     onChange({ ...value, ...patch });
@@ -285,53 +253,14 @@ export function AudiencePicker({ value, onChange, onPreview, disabled }: Audienc
         </p>
       )}
 
-      <div className="rounded-panel bg-slate-50 px-4 py-3 text-sm" aria-live="polite">
-        {previewError ? (
-          <p className="text-red-700">{previewError}</p>
-        ) : preview === null ? (
-          <p className="flex items-center gap-2 text-slate-500">
-            <Spinner /> Counting recipients…
-          </p>
-        ) : (
-          <>
-            <p className="flex items-center gap-2 font-medium text-slate-900">
-              {preview.total.toLocaleString()} {preview.total === 1 ? "recipient" : "recipients"}
-              {counting && <Spinner />}
-            </p>
-            <p className="mt-0.5 text-xs text-slate-500">
-              {[
-                value.schoolAdmins && `${preview.schoolAdmins} school admins`,
-                value.creators && `${preview.creators} tutors`,
-                preview.customEmails > 0 && `${preview.customEmails} other addresses`,
-                preview.duplicates > 0 && `${preview.duplicates} duplicates removed`,
-                preview.suppressed > 0 && `${preview.suppressed} unsubscribed, left out`,
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            </p>
-            {preview.sample.length > 0 && (
-              <button
-                type="button"
-                onClick={() => setShowSample((open) => !open)}
-                className="mt-1 text-xs text-brand-600 hover:text-brand-700 mobile:min-h-11"
-              >
-                {showSample ? "Hide sample" : "Show sample"}
-              </button>
-            )}
-            {showSample && (
-              <ul className="mt-2 space-y-1 text-xs text-slate-600">
-                {preview.sample.map((recipient) => (
-                  <li key={recipient.email} className="break-all">
-                    {recipient.email}
-                    {recipient.name ? ` - ${recipient.name}` : ""}
-                    {recipient.schoolName ? ` (${recipient.schoolName})` : ""}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </>
-        )}
-      </div>
+      <AudienceCount
+        state={count}
+        parts={(preview) => [
+          value.schoolAdmins && `${preview.schoolAdmins} school admins`,
+          value.creators && `${preview.creators} tutors`,
+          preview.customEmails > 0 && `${preview.customEmails} other addresses`,
+        ]}
+      />
     </div>
   );
 }

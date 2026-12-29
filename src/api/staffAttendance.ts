@@ -47,6 +47,8 @@ export interface StaffRowView {
   category: StaffCategory | null;
   jobTitle: string | null;
   phone: string | null;
+  /** Non-academic staff only - where the school's newsletters reach them. */
+  email: string | null;
   branchId: string | null;
   devicePin: number | null;
   /** "HH:mm:ss" - a personal shift overriding the branch hours. */
@@ -64,6 +66,7 @@ export interface SaveStaffRequest {
   firstName: string;
   lastName: string;
   phone?: string;
+  email?: string;
   category: StaffCategory;
   jobTitle?: string;
 }

@@ -15,7 +15,7 @@ function page(content: api.NewsletterSummaryView[]) {
 function renderPage() {
   render(
     <MemoryRouter>
-      <NewslettersPage />
+      <NewslettersPage scope="platform" />
     </MemoryRouter>,
   );
 }
@@ -44,7 +44,23 @@ describe("NewslettersPage", () => {
     expect(screen.getByText("Sent one")).toBeInTheDocument();
     expect(screen.getByText("9 / 10")).toBeInTheDocument();
     expect(screen.getByText("(1 failed)")).toBeInTheDocument();
-    expect(api.listNewsletters).toHaveBeenCalledWith("", 0, 20);
+    expect(api.listNewsletters).toHaveBeenCalledWith("platform", "", 0, 20);
+  });
+
+  it("keeps a school admin inside their own school's newsletters", async () => {
+    vi.mocked(api.listNewsletters).mockResolvedValue(page([]));
+    render(
+      <MemoryRouter>
+        <NewslettersPage scope="school" />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText("No newsletters")).toBeInTheDocument();
+    expect(api.listNewsletters).toHaveBeenCalledWith("school", "", 0, 20);
+    expect(screen.getByRole("link", { name: "Unsubscribed" })).toHaveAttribute(
+      "href",
+      "/school/newsletters/unsubscribed",
+    );
   });
 
   it("filters by status", async () => {
@@ -54,6 +70,6 @@ describe("NewslettersPage", () => {
 
     await userEvent.click(screen.getByRole("tab", { name: "Scheduled" }));
 
-    expect(api.listNewsletters).toHaveBeenLastCalledWith("SCHEDULED", 0, 20);
+    expect(api.listNewsletters).toHaveBeenLastCalledWith("platform", "SCHEDULED", 0, 20);
   });
 });

@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { describeAudience, extractEmails, parseEmailList, previewHtml } from "./newsletterContent";
+import {
+  DEFAULT_AUDIENCE,
+  describeAudience,
+  extractEmails,
+  parseEmailList,
+  previewHtml,
+} from "./newsletterContent";
 
 describe("previewHtml", () => {
   it("fills merge tags with sample values and adds the unsubscribe footer when the body has none", () => {
@@ -14,6 +20,20 @@ describe("previewHtml", () => {
 
     expect(html).not.toContain("because you use KDLMS");
     expect(html).toContain('href="#unsubscribe"');
+  });
+});
+
+describe("previewHtml for a school", () => {
+  it("wraps rich text in the school's layout and footer, escaping its name", () => {
+    const html = previewHtml("<p>Hi {{name}} of {{school_name}}</p>", {
+      bodyFormat: "RICH_TEXT",
+      schoolName: "Green & Wood",
+    });
+
+    expect(html).toContain(
+      'font-weight:bold">Green &amp; Wood</div><p>Hi Ada Obi of Green &amp; Wood</p>',
+    );
+    expect(html).toContain("because you're connected to Green &amp; Wood");
   });
 });
 
@@ -36,6 +56,12 @@ describe("extractEmails", () => {
 });
 
 describe("describeAudience", () => {
+  it("names a school's groups", () => {
+    expect(
+      describeAudience({ ...DEFAULT_AUDIENCE.school, schoolGroups: ["ADMINS", "GUARDIANS"] }),
+    ).toBe("Guardians · Admins");
+  });
+
   it("summarises the chosen segments", () => {
     expect(
       describeAudience({
@@ -45,6 +71,7 @@ describe("describeAudience", () => {
         schoolIds: [],
         creators: true,
         customEmails: ["a@example.com"],
+        schoolGroups: [],
       }),
     ).toBe("School admins (filtered) · Tutors · 1 custom email");
   });

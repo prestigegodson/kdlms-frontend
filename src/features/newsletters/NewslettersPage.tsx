@@ -4,6 +4,7 @@ import { Link, useNavigate } from "react-router";
 import { getErrorMessage } from "@/api/client";
 import {
   listNewsletters,
+  type NewsletterScope,
   type NewsletterStatus,
   type NewsletterSummaryView,
 } from "@/api/newsletters";
@@ -28,6 +29,7 @@ import { Tabs } from "@/components/ui/Tabs";
 import { formatInstant } from "@/utils/date";
 import {
   describeAudience,
+  NEWSLETTERS_PATH,
   NEWSLETTER_STATUS_LABEL,
   NEWSLETTER_STATUS_VARIANT,
 } from "./newsletterContent";
@@ -56,8 +58,9 @@ function whenText(newsletter: NewsletterSummaryView): string {
   }
 }
 
-/** The system admin's newsletters to school admins, creators and other addresses - newest first. */
-export function NewslettersPage() {
+/** One sender's newsletters, newest first - the platform's for a system admin, or a school's own. */
+export function NewslettersPage({ scope }: { scope: NewsletterScope }) {
+  const basePath = NEWSLETTERS_PATH[scope];
   const navigate = useNavigate();
   const [filter, setFilter] = useState<Filter>("ALL");
   const [pageIndex, setPageIndex] = useState(0);
@@ -65,7 +68,7 @@ export function NewslettersPage() {
 
   useEffect(() => {
     let cancelled = false;
-    listNewsletters(filter === "ALL" ? "" : filter, pageIndex, PAGE_SIZE)
+    listNewsletters(scope, filter === "ALL" ? "" : filter, pageIndex, PAGE_SIZE)
       .then((page) => {
         if (!cancelled) setState({ kind: "loaded", page });
       })
@@ -79,22 +82,26 @@ export function NewslettersPage() {
     return () => {
       cancelled = true;
     };
-  }, [filter, pageIndex]);
+  }, [scope, filter, pageIndex]);
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Newsletters"
-        description="Email school admins, tutors and anyone else on your list."
+        description={
+          scope === "school"
+            ? "Email your guardians, teachers and staff."
+            : "Email school admins, tutors and anyone else on your list."
+        }
         actions={
           <div className="flex flex-wrap gap-2">
             <Link
-              to="/admin/newsletters/unsubscribed"
+              to={`${basePath}/unsubscribed`}
               className="inline-flex items-center px-1 text-sm text-slate-600 hover:text-slate-900 mobile:min-h-11"
             >
               Unsubscribed
             </Link>
-            <Button onClick={() => navigate("/admin/newsletters/new")}>New newsletter</Button>
+            <Button onClick={() => navigate(`${basePath}/new`)}>New newsletter</Button>
           </div>
         }
       />
@@ -144,7 +151,7 @@ export function NewslettersPage() {
               </TableHead>
               <TableBody>
                 {state.page.content.map((newsletter) => (
-                  <TableRow key={newsletter.id} to={`/admin/newsletters/${newsletter.id}`}>
+                  <TableRow key={newsletter.id} to={`${basePath}/${newsletter.id}`}>
                     <TableCell label="Subject">
                       <span className="font-medium text-slate-900">{newsletter.subject}</span>
                       <p className="text-xs text-slate-500">

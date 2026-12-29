@@ -37,6 +37,7 @@ export function plan(overrides: Partial<PackageView> = {}): PackageView {
     aiRemarks: false,
     aiAgent: false,
     aiAgentMessageLimit: 0,
+    newsletters: false,
     status: "ACTIVE",
     ...overrides,
   };

@@ -8,6 +8,7 @@ import {
   Heading4,
   ImageIcon,
   Italic,
+  Link as LinkIcon,
   List,
   ListOrdered,
   Minus as MinusIcon,
@@ -31,7 +32,10 @@ export interface RichTextToolbarProps {
   allowTables: boolean;
   allowBlockMath: boolean;
   allowBlockquote: boolean;
+  allowLinks: boolean;
+  allowMath: boolean;
   uploading: boolean;
+  onLinkClick: () => void;
   onInsertImageClick: () => void;
   onInsertMathClick: () => void;
   onInsertBlockMathClick: () => void;
@@ -53,7 +57,10 @@ export function RichTextToolbar({
   allowTables,
   allowBlockMath,
   allowBlockquote,
+  allowLinks,
+  allowMath,
   uploading,
+  onLinkClick,
   onInsertImageClick,
   onInsertMathClick,
   onInsertBlockMathClick,
@@ -127,9 +134,16 @@ export function RichTextToolbar({
         </>
       )}
 
-      <ToolbarButton label="Insert maths" onClick={onInsertMathClick}>
-        <Sigma className="h-4 w-4" aria-hidden="true" />
-      </ToolbarButton>
+      {allowLinks && (
+        <ToolbarButton label="Link" active={editor.isActive("link")} onClick={onLinkClick}>
+          <LinkIcon className="h-4 w-4" aria-hidden="true" />
+        </ToolbarButton>
+      )}
+      {allowMath && (
+        <ToolbarButton label="Insert maths" onClick={onInsertMathClick}>
+          <Sigma className="h-4 w-4" aria-hidden="true" />
+        </ToolbarButton>
+      )}
       {allowBlockMath && (
         <ToolbarButton label="Insert displayed maths" onClick={onInsertBlockMathClick}>
           <SigmaSquare className="h-4 w-4" aria-hidden="true" />

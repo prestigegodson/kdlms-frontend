@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { ApiError } from "@/api/client";
 import { MAX_IMAGE_UPLOAD_BYTES, MAX_IMAGE_UPLOAD_LABEL, uploadFile } from "@/api/files";
 import { Alert } from "@/components/ui/Alert";
+import { LinkDialog } from "@/components/richText/LinkDialog";
 import { MathDialog } from "@/components/richText/MathDialog";
 import { PastedImageUpload } from "@/components/richText/pastedImageUpload";
 import { richTextExtensions } from "@/components/richText/richTextExtensions";
@@ -21,6 +22,10 @@ interface RichTextFieldProps {
   allowTables?: boolean;
   allowBlockMath?: boolean;
   allowBlockquote?: boolean;
+  /** Web and email links - a school newsletter only; every other field's sanitizer strips them. */
+  allowLinks?: boolean;
+  /** Off for a newsletter - an inbox can't render KaTeX. */
+  allowMath?: boolean;
   /** Total images this field may hold across every paste and every image-button insert combined - required whenever `allowImages` is on. */
   maxImages?: number;
   disabled?: boolean;
@@ -59,6 +64,8 @@ export function RichTextField({
   allowTables = false,
   allowBlockMath = false,
   allowBlockquote = false,
+  allowLinks = false,
+  allowMath = true,
   maxImages,
   disabled = false,
   ariaLabel,
@@ -68,6 +75,7 @@ export function RichTextField({
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [pasteStatus, setPasteStatus] = useState<{ uploading: number } | null>(null);
   const [droppedImageCount, setDroppedImageCount] = useState(0);
+  const [linkDialogOpen, setLinkDialogOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const editor = useEditor(
@@ -80,6 +88,8 @@ export function RichTextField({
           allowTables,
           allowBlockMath,
           allowBlockquote,
+          allowLinks,
+          allowMath,
           onMathClick: (latex, pos) => setMathDialog({ open: true, latex, pos, target: "inline" }),
           onBlockMathClick: (latex, pos) => setMathDialog({ open: true, latex, pos, target: "block" }),
         }),
@@ -113,7 +123,7 @@ export function RichTextField({
     },
     // Recreated only when the field's shape changes - see richTextExtensions.ts's
     // note on why a fresh onMathClick closure each render is still safe here.
-    [singleLine, allowImages, allowHeadings, allowTables, allowBlockMath, allowBlockquote],
+    [singleLine, allowImages, allowHeadings, allowTables, allowBlockMath, allowBlockquote, allowLinks, allowMath],
   );
 
   // Keeps the editor in sync with an externally-driven `value` (loading a
@@ -154,6 +164,26 @@ export function RichTextField({
     setMathDialog(CLOSED_MATH_DIALOG);
   }
 
+  /** `null` removes the link under the cursor. With nothing selected, the address becomes the text. */
+  function submitLink(href: string | null) {
+    if (!editor) return;
+    const chain = editor.chain().focus().extendMarkRange("link");
+    if (href === null) {
+      chain.unsetLink().run();
+    } else if (editor.state.selection.empty && !editor.isActive("link")) {
+      chain
+        .insertContent({
+          type: "text",
+          text: href.replace(/^mailto:/i, ""),
+          marks: [{ type: "link", attrs: { href } }],
+        })
+        .run();
+    } else {
+      chain.setLink({ href }).run();
+    }
+    setLinkDialogOpen(false);
+  }
+
   async function handleImageSelected(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     event.target.value = "";
@@ -185,6 +215,9 @@ export function RichTextField({
           allowTables={allowTables}
           allowBlockMath={allowBlockMath}
           allowBlockquote={allowBlockquote}
+          allowLinks={allowLinks}
+          allowMath={allowMath}
+          onLinkClick={() => setLinkDialogOpen(true)}
           uploading={uploading}
           onInsertImageClick={() => fileInputRef.current?.click()}
           onInsertMathClick={() => setMathDialog({ open: true, latex: "", pos: null, target: "inline" })}
@@ -233,6 +266,13 @@ export function RichTextField({
         onSubmit={submitMath}
         onClose={() => setMathDialog(CLOSED_MATH_DIALOG)}
       />
+      {linkDialogOpen && (
+        <LinkDialog
+          initialHref={(editor.getAttributes("link").href as string | undefined) ?? ""}
+          onSubmit={submitLink}
+          onClose={() => setLinkDialogOpen(false)}
+        />
+      )}
     </div>
   );
 }

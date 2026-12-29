@@ -1,5 +1,11 @@
 import type { ComponentProps } from "react";
-import type { NewsletterAudience, NewsletterStatus } from "@/api/newsletters";
+import type {
+  NewsletterAudience,
+  NewsletterBodyFormat,
+  NewsletterScope,
+  NewsletterStatus,
+  SchoolRecipientGroup,
+} from "@/api/newsletters";
 import type { Badge } from "@/components/ui/Badge";
 
 type BadgeVariant = NonNullable<ComponentProps<typeof Badge>["variant"]>;
@@ -31,26 +37,74 @@ export const MERGE_TAGS: Array<{ tag: string; label: string; sample: string }> =
 
 const UNSUBSCRIBE_TAG = "{{unsubscribe_url}}";
 
+/** Where each sender's newsletter screens live. */
+export const NEWSLETTERS_PATH: Record<NewsletterScope, string> = {
+  platform: "/admin/newsletters",
+  school: "/school/newsletters",
+};
+
+export const SCHOOL_GROUPS: Array<{ value: SchoolRecipientGroup; label: string; hint: string }> = [
+  { value: "GUARDIANS", label: "Guardians", hint: "Guardians of current students." },
+  { value: "TEACHERS", label: "Teachers", hint: "Every active teacher account." },
+  { value: "ADMINS", label: "Admins", hint: "School and branch admins." },
+  {
+    value: "NON_TEACHING_STAFF",
+    label: "Non-teaching staff",
+    hint: "Inventory managers, and staff under Staff & clock-in who have an email.",
+  },
+];
+
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+/** Mirrors the backend's NewsletterHtml.wrapInLayout - keep the two alike. */
+function wrapInLayout(html: string, senderName: string): string {
+  return (
+    '<html><body style="margin:0;padding:24px 12px;background-color:#f1f5f9">' +
+    '<div style="margin:0 auto;max-width:600px;padding:32px 24px;background-color:#ffffff;' +
+    "border-radius:8px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:24px;" +
+    'color:#1e293b"><div style="margin:0 0 24px;padding:0 0 16px;border-bottom:1px solid #e2e8f0;' +
+    `font-size:18px;font-weight:bold">${escapeHtml(senderName)}</div>${html}</div></body></html>`
+  );
+}
+
+interface PreviewOptions {
+  bodyFormat?: NewsletterBodyFormat;
+  /** The sending school; absent for a platform newsletter. */
+  schoolName?: string;
+}
+
 /**
  * The HTML exactly as the preview pane shows it: merge tags filled with sample values, and - as
  * the backend's NewsletterHtml.forSending does - the compliance footer appended when the body has
  * no unsubscribe link of its own, so the admin sees what recipients will get. (The hidden
  * preheader is shown beside the subject in the preview's inbox line instead.)
  */
-export function previewHtml(html: string): string {
-  let result = html;
+export function previewHtml(
+  html: string,
+  { bodyFormat = "HTML", schoolName }: PreviewOptions = {},
+): string {
+  let result = bodyFormat === "RICH_TEXT" ? wrapInLayout(html, schoolName ?? "KDLMS") : html;
   if (!html.includes(UNSUBSCRIBE_TAG)) {
     const footer =
       '<div style="margin:24px auto 0;max-width:600px;padding:16px;text-align:center;' +
       'font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:18px;color:#64748b">' +
-      "You're receiving this email because you use KDLMS. " +
+      (schoolName
+        ? `You're receiving this email because you're connected to ${escapeHtml(schoolName)}. `
+        : "You're receiving this email because you use KDLMS. ") +
       `<a href="${UNSUBSCRIBE_TAG}" style="color:#64748b;text-decoration:underline">Unsubscribe</a></div>`;
     result = /<\/body>/i.test(result)
-      ? result.replace(/<\/body>/i, `${footer}</body>`)
+      ? result.replace(/<\/body>/i, () => `${footer}</body>`)
       : result + footer;
   }
   for (const { tag, sample } of MERGE_TAGS) {
-    result = result.split(tag).join(sample);
+    const value = tag === "{{school_name}}" && schoolName ? escapeHtml(schoolName) : sample;
+    result = result.split(tag).join(value);
   }
   return result;
 }
@@ -92,14 +146,29 @@ export function describeAudience(audience: NewsletterAudience): string {
       `${audience.customEmails.length} custom ${audience.customEmails.length === 1 ? "email" : "emails"}`,
     );
   }
+  for (const group of SCHOOL_GROUPS) {
+    if (audience.schoolGroups.includes(group.value)) parts.push(group.label);
+  }
   return parts.length > 0 ? parts.join(" · ") : "No audience yet";
 }
 
-export const DEFAULT_AUDIENCE: NewsletterAudience = {
-  schoolAdmins: true,
-  schoolStatuses: ["ACTIVE"],
-  packageIds: [],
-  schoolIds: [],
-  creators: false,
-  customEmails: [],
+export const DEFAULT_AUDIENCE: Record<NewsletterScope, NewsletterAudience> = {
+  platform: {
+    schoolAdmins: true,
+    schoolStatuses: ["ACTIVE"],
+    packageIds: [],
+    schoolIds: [],
+    creators: false,
+    customEmails: [],
+    schoolGroups: [],
+  },
+  school: {
+    schoolAdmins: false,
+    schoolStatuses: [],
+    packageIds: [],
+    schoolIds: [],
+    creators: false,
+    customEmails: [],
+    schoolGroups: ["GUARDIANS"],
+  },
 };

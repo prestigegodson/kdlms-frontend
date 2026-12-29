@@ -6,6 +6,7 @@ export function newsletter(overrides: Partial<NewsletterView> = {}): NewsletterV
     subject: "October news",
     preheader: "What's new",
     htmlBody: "<html><body><p>Hello {{name}}</p></body></html>",
+    bodyFormat: "HTML",
     audience: {
       schoolAdmins: true,
       schoolStatuses: ["ACTIVE"],
@@ -13,6 +14,7 @@ export function newsletter(overrides: Partial<NewsletterView> = {}): NewsletterV
       schoolIds: [],
       creators: false,
       customEmails: [],
+      schoolGroups: [],
     },
     status: "DRAFT",
     scheduledAt: null,
@@ -37,6 +39,8 @@ export function audiencePreview(overrides: Partial<AudiencePreview> = {}): Audie
     suppressed: 2,
     total: 40,
     sample: [],
+    schoolGroups: {},
+    withoutEmail: 0,
     ...overrides,
   };
 }

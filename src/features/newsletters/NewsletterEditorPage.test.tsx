@@ -15,8 +15,11 @@ function renderAt(path: string) {
   render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
-        <Route path="/admin/newsletters/new" element={<NewsletterEditorPage />} />
-        <Route path="/admin/newsletters/:newsletterId" element={<NewsletterEditorPage />} />
+        <Route path="/admin/newsletters/new" element={<NewsletterEditorPage scope="platform" />} />
+        <Route
+          path="/admin/newsletters/:newsletterId"
+          element={<NewsletterEditorPage scope="platform" />}
+        />
         <Route path="/admin/newsletters" element={<p>list</p>} />
       </Routes>
     </MemoryRouter>,
@@ -73,8 +76,9 @@ describe("NewsletterEditorPage", () => {
     expect(within(dialog).getByText(/It will go to 40 people/)).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole("button", { name: "Send now" }));
 
-    await waitFor(() => expect(api.sendNewsletterNow).toHaveBeenCalledWith("n1"));
+    await waitFor(() => expect(api.sendNewsletterNow).toHaveBeenCalledWith("platform", "n1"));
     expect(api.createNewsletter).toHaveBeenCalledWith(
+      "platform",
       expect.objectContaining({ subject: "October news", htmlBody: "<p>Hello</p>" }),
     );
     expect(await screen.findByText("Sending has started.")).toBeInTheDocument();
@@ -103,7 +107,7 @@ describe("NewsletterEditorPage", () => {
     );
 
     await waitFor(() =>
-      expect(api.scheduleNewsletter).toHaveBeenCalledWith("n1", expect.any(String)),
+      expect(api.scheduleNewsletter).toHaveBeenCalledWith("platform", "n1", expect.any(String)),
     );
     // Nothing changed since loading, so nothing is re-saved first.
     expect(api.updateNewsletter).not.toHaveBeenCalled();
@@ -123,7 +127,7 @@ describe("NewsletterEditorPage", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Unschedule" }));
 
-    expect(api.unscheduleNewsletter).toHaveBeenCalledWith("n1");
+    expect(api.unscheduleNewsletter).toHaveBeenCalledWith("platform", "n1");
     expect(await screen.findByRole("button", { name: "Send now" })).toBeInTheDocument();
     expect(screen.getByLabelText("Subject")).toBeEnabled();
   });

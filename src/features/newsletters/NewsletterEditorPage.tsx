@@ -9,6 +9,8 @@ import {
   duplicateNewsletter,
   getNewsletter,
   type NewsletterAudience,
+  type NewsletterBodyFormat,
+  type NewsletterScope,
   type NewsletterView,
   type SaveNewsletterRequest,
   scheduleNewsletter,
@@ -17,6 +19,8 @@ import {
   unscheduleNewsletter,
   updateNewsletter,
 } from "@/api/newsletters";
+import { RichTextField } from "@/components/richText/RichTextField";
+import { richTextIsBlank } from "@/components/richText/richTextIsBlank";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -28,38 +32,46 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { Spinner } from "@/components/ui/Spinner";
 import { Tabs } from "@/components/ui/Tabs";
 import { useAuthStore } from "@/stores/authStore";
+import { useSchoolBrandingStore } from "@/stores/schoolBrandingStore";
 import { formatInstant } from "@/utils/date";
 import { AudiencePicker } from "./components/AudiencePicker";
 import { EmailPreviewFrame } from "./components/EmailPreviewFrame";
 import { HtmlSourcePane } from "./components/HtmlSourcePane";
+import { toRichText } from "./components/newsletterRichText";
 import { ScheduleModal } from "./components/ScheduleModal";
+import { SchoolAudiencePicker } from "./components/SchoolAudiencePicker";
 import { TestSendModal } from "./components/TestSendModal";
 import {
   DEFAULT_AUDIENCE,
   NEWSLETTER_STATUS_LABEL,
   NEWSLETTER_STATUS_VARIANT,
+  NEWSLETTERS_PATH,
 } from "./newsletterContent";
 
-const BACK_TO = "/admin/newsletters";
 const SUBJECT_MAX = 200;
 const PREHEADER_MAX = 250;
 /** How often an in-flight send's progress is refreshed. */
 const SENDING_POLL_MS = 5000;
 
 type LoadState = { kind: "loading" } | { kind: "ready" } | { kind: "error"; message: string };
-type Dialog = "test" | "schedule" | "send" | "cancel" | "delete" | null;
+type Dialog = "format" | "test" | "schedule" | "send" | "cancel" | "delete" | null;
 type MobilePane = "compose" | "preview";
 
 /**
- * Writes, previews and sends one newsletter - `/admin/newsletters/new` for a fresh draft,
- * `/admin/newsletters/:newsletterId` afterwards. Only a draft is editable; a scheduled one can be
+ * Writes, previews and sends one newsletter, the platform's or a school's - `…/newsletters/new` for a
+ * fresh draft, `…/newsletters/:newsletterId` afterwards. A school writes formatted text or pastes
+ * HTML; the platform only pastes HTML. Only a draft is editable; a scheduled one can be
  * unscheduled back to a draft, and a sending/sent/cancelled one shows its delivery numbers. Every
  * send/schedule/test action saves the form first, so what goes out is always what's on screen.
  */
-export function NewsletterEditorPage() {
+export function NewsletterEditorPage({ scope }: { scope: NewsletterScope }) {
+  const isSchool = scope === "school";
+  const basePath = NEWSLETTERS_PATH[scope];
   const { newsletterId } = useParams<{ newsletterId: string }>();
   const navigate = useNavigate();
   const userEmail = useAuthStore((state) => state.user?.email ?? "");
+  const brandedName = useSchoolBrandingStore((state) => state.schoolName);
+  const schoolName = isSchool ? (brandedName ?? "Your school") : undefined;
 
   const [loadState, setLoadState] = useState<LoadState>(
     newsletterId ? { kind: "loading" } : { kind: "ready" },
@@ -68,7 +80,10 @@ export function NewsletterEditorPage() {
   const [subject, setSubject] = useState("");
   const [preheader, setPreheader] = useState("");
   const [htmlBody, setHtmlBody] = useState("");
-  const [audience, setAudience] = useState<NewsletterAudience>(DEFAULT_AUDIENCE);
+  const [bodyFormat, setBodyFormat] = useState<NewsletterBodyFormat>(
+    isSchool ? "RICH_TEXT" : "HTML",
+  );
+  const [audience, setAudience] = useState<NewsletterAudience>(DEFAULT_AUDIENCE[scope]);
   const [audiencePreview, setAudiencePreview] = useState<AudiencePreview | null>(null);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -82,6 +97,7 @@ export function NewsletterEditorPage() {
     setSubject(view.subject);
     setPreheader(view.preheader ?? "");
     setHtmlBody(view.htmlBody);
+    setBodyFormat(view.bodyFormat);
     setAudience(view.audience);
     setDirty(false);
   }
@@ -90,7 +106,7 @@ export function NewsletterEditorPage() {
     // After the first save of a new draft the URL gains its id - the page already holds it.
     if (!newsletterId || newsletter?.id === newsletterId) return;
     let cancelled = false;
-    getNewsletter(newsletterId)
+    getNewsletter(scope, newsletterId)
       .then((view) => {
         if (cancelled) return;
         adopt(view);
@@ -113,12 +129,12 @@ export function NewsletterEditorPage() {
   useEffect(() => {
     if (!sendingId) return;
     const interval = setInterval(() => {
-      getNewsletter(sendingId)
+      getNewsletter(scope, sendingId)
         .then((view) => setNewsletter(view))
         .catch(() => undefined);
     }, SENDING_POLL_MS);
     return () => clearInterval(interval);
-  }, [sendingId]);
+  }, [scope, sendingId]);
 
   const editable = newsletter === null || newsletter.status === "DRAFT";
 
@@ -130,18 +146,43 @@ export function NewsletterEditorPage() {
     };
   }
 
+  /** Carries the body over to the other mode; the editor keeps only the formatting it supports. */
+  function switchFormat() {
+    const next = bodyFormat === "HTML" ? "RICH_TEXT" : "HTML";
+    if (next === "RICH_TEXT") edit(setHtmlBody)(toRichText(htmlBody));
+    edit(setBodyFormat)(next);
+    setDialog(null);
+  }
+
+  function requestFormat(next: NewsletterBodyFormat) {
+    if (next === bodyFormat) return;
+    const blank = bodyFormat === "HTML" ? htmlBody.trim() === "" : richTextIsBlank(htmlBody);
+    if (blank) {
+      setHtmlBody("");
+      edit(setBodyFormat)(next);
+    } else {
+      openDialog("format");
+    }
+  }
+
   /** Creates or updates the draft from the form; returns the saved newsletter. */
   async function persist(): Promise<NewsletterView> {
     if (!subject.trim()) {
       throw new Error("Give the newsletter a subject first.");
     }
     if (newsletter && !dirty) return newsletter;
-    const request: SaveNewsletterRequest = { subject, preheader, htmlBody, audience };
+    const request: SaveNewsletterRequest = {
+      subject,
+      preheader,
+      htmlBody,
+      bodyFormat,
+      audience,
+    };
     const saved = newsletter
-      ? await updateNewsletter(newsletter.id, request)
-      : await createNewsletter(request);
+      ? await updateNewsletter(scope, newsletter.id, request)
+      : await createNewsletter(scope, request);
     adopt(saved);
-    if (!newsletter) navigate(`/admin/newsletters/${saved.id}`, { replace: true });
+    if (!newsletter) navigate(`${basePath}/${saved.id}`, { replace: true });
     return saved;
   }
 
@@ -185,7 +226,7 @@ export function NewsletterEditorPage() {
   if (loadState.kind !== "ready") {
     return (
       <div className="space-y-6">
-        <PageHeader title="Newsletter" backTo={BACK_TO} />
+        <PageHeader title="Newsletter" backTo={basePath} />
         {loadState.kind === "loading" ? (
           <div className="flex items-center gap-2 text-sm text-slate-500">
             <Spinner /> Loading…
@@ -199,16 +240,18 @@ export function NewsletterEditorPage() {
 
   const recipientCount = audiencePreview?.total ?? null;
 
+  const Picker = isSchool ? SchoolAudiencePicker : AudiencePicker;
+
   return (
     <div className="space-y-6">
       <PageHeader
         title={newsletter ? newsletter.subject : "New newsletter"}
         description={
           editable
-            ? "Paste your email's HTML, check the preview, choose who gets it, then send or schedule it."
+            ? `${isSchool ? "Write your newsletter" : "Paste your email's HTML"}, check the preview, choose who gets it, then send or schedule it.`
             : undefined
         }
-        backTo={BACK_TO}
+        backTo={basePath}
         actions={
           newsletter && (
             <Badge variant={NEWSLETTER_STATUS_VARIANT[newsletter.status]}>
@@ -226,15 +269,15 @@ export function NewsletterEditorPage() {
           newsletter={newsletter}
           onUnschedule={() =>
             void run(
-              () => unscheduleNewsletter(newsletter.id),
+              () => unscheduleNewsletter(scope, newsletter.id),
               "Unscheduled - it's a draft again, so you can edit it.",
             )
           }
           onCancel={() => openDialog("cancel")}
           onDuplicate={() =>
-            void duplicateNewsletter(newsletter.id)
+            void duplicateNewsletter(scope, newsletter.id)
               .then((copy) => {
-                navigate(`/admin/newsletters/${copy.id}`);
+                navigate(`${basePath}/${copy.id}`);
               })
               .catch((caught: unknown) =>
                 setActionError(getErrorMessage(caught, "Couldn't duplicate it.")),
@@ -252,7 +295,7 @@ export function NewsletterEditorPage() {
             maxLength={SUBJECT_MAX}
             disabled={!editable}
             onChange={(event) => edit(setSubject)(event.target.value)}
-            placeholder="What's new on KDLMS this month"
+            placeholder={isSchool ? "What's happening this term" : "What's new on KDLMS this month"}
           />
         </FormField>
         <FormField
@@ -276,7 +319,7 @@ export function NewsletterEditorPage() {
           value={mobilePane}
           onChange={setMobilePane}
           items={[
-            { value: "compose", label: "HTML" },
+            { value: "compose", label: isSchool ? "Compose" : "HTML" },
             { value: "preview", label: "Preview" },
           ]}
         />
@@ -284,23 +327,67 @@ export function NewsletterEditorPage() {
       <div className="grid gap-6 lg:grid-cols-2">
         <section
           className={mobilePane === "compose" ? "" : "hidden lg:block"}
-          aria-label="HTML source"
+          aria-label={isSchool ? "Newsletter content" : "HTML source"}
         >
           <Card>
-            <h2 className="mb-3 text-sm font-semibold text-slate-900">HTML</h2>
-            <HtmlSourcePane value={htmlBody} onChange={edit(setHtmlBody)} disabled={!editable} />
+            {isSchool && editable ? (
+              <div className="mb-3">
+                <Tabs<NewsletterBodyFormat>
+                  ariaLabel="How to write it"
+                  value={bodyFormat}
+                  onChange={requestFormat}
+                  items={[
+                    { value: "RICH_TEXT", label: "Write" },
+                    { value: "HTML", label: "HTML" },
+                  ]}
+                />
+              </div>
+            ) : (
+              <h2 className="mb-3 text-sm font-semibold text-slate-900">
+                {bodyFormat === "RICH_TEXT" ? "Content" : "HTML"}
+              </h2>
+            )}
+            {bodyFormat === "RICH_TEXT" ? (
+              <div className="space-y-2">
+                <RichTextField
+                  id="newsletter-body"
+                  ariaLabel="Newsletter content"
+                  value={htmlBody}
+                  onChange={edit(setHtmlBody)}
+                  allowHeadings
+                  allowBlockquote
+                  allowLinks
+                  allowMath={false}
+                  disabled={!editable}
+                />
+                {editable && (
+                  <p className="text-xs text-slate-500">
+                    Type <code>{"{{name}}"}</code> to greet each person by name. To add pictures,
+                    use HTML with images that are already online.
+                  </p>
+                )}
+              </div>
+            ) : (
+              <HtmlSourcePane value={htmlBody} onChange={edit(setHtmlBody)} disabled={!editable} />
+            )}
           </Card>
         </section>
         <section className={mobilePane === "preview" ? "" : "hidden lg:block"} aria-label="Preview">
           <div className="h-[640px] lg:sticky lg:top-4">
-            <EmailPreviewFrame html={htmlBody} subject={subject} preheader={preheader} />
+            <EmailPreviewFrame
+              html={htmlBody}
+              subject={subject}
+              preheader={preheader}
+              bodyFormat={bodyFormat}
+              schoolName={schoolName}
+            />
           </div>
         </section>
       </div>
 
       <Card>
         <h2 className="mb-4 text-sm font-semibold text-slate-900">Audience</h2>
-        <AudiencePicker
+        <Picker
           value={audience}
           onChange={edit(setAudience)}
           onPreview={setAudiencePreview}
@@ -333,13 +420,27 @@ export function NewsletterEditorPage() {
         </div>
       )}
 
+      {dialog === "format" && (
+        <ConfirmDialog
+          title={bodyFormat === "HTML" ? "Switch to the editor?" : "Switch to HTML?"}
+          message={
+            bodyFormat === "HTML"
+              ? "Your text and links are kept, but layout, colours and images from the HTML are lost."
+              : "Your newsletter becomes plain HTML, without the school name heading and layout added for you."
+          }
+          confirmLabel="Switch"
+          onConfirm={async () => switchFormat()}
+          onClose={() => setDialog(null)}
+        />
+      )}
       {dialog === "test" && (
         <TestSendModal
           defaultEmail={userEmail}
+          ownAddressOnly={isSchool}
           onClose={() => setDialog(null)}
           onSend={async (emails) => {
             const saved = await persist();
-            await sendTestNewsletter(saved.id, emails);
+            await sendTestNewsletter(scope, saved.id, emails);
           }}
         />
       )}
@@ -349,7 +450,7 @@ export function NewsletterEditorPage() {
           onClose={() => setDialog(null)}
           onSchedule={async (instant) => {
             const saved = await persist();
-            adopt(await scheduleNewsletter(saved.id, instant));
+            adopt(await scheduleNewsletter(scope, saved.id, instant));
             setDialog(null);
             setNotice(`Scheduled for ${formatInstant(instant)}.`);
           }}
@@ -366,7 +467,7 @@ export function NewsletterEditorPage() {
           confirmLabel="Send now"
           onConfirm={async () => {
             const saved = await persist();
-            adopt(await sendNewsletterNow(saved.id));
+            adopt(await sendNewsletterNow(scope, saved.id));
             setDialog(null);
             setNotice("Sending has started.");
           }}
@@ -384,7 +485,7 @@ export function NewsletterEditorPage() {
           confirmLabel={newsletter.status === "SENDING" ? "Stop sending" : "Cancel newsletter"}
           variant="danger"
           onConfirm={async () => {
-            adopt(await cancelNewsletter(newsletter.id));
+            adopt(await cancelNewsletter(scope, newsletter.id));
             setDialog(null);
             setNotice("Newsletter cancelled.");
           }}
@@ -402,8 +503,8 @@ export function NewsletterEditorPage() {
           confirmLabel="Delete"
           variant="danger"
           onConfirm={async () => {
-            await deleteNewsletter(newsletter.id);
-            navigate(BACK_TO);
+            await deleteNewsletter(scope, newsletter.id);
+            navigate(basePath);
           }}
           onClose={() => setDialog(null)}
         />

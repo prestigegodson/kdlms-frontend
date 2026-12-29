@@ -131,6 +131,7 @@ export function PackageFormModal({ title, audience, initial, onClose, onSubmit, 
   const [guardianAccess, setGuardianAccess] = useState(initial?.guardianAccess ?? false);
   const [platformVideo, setPlatformVideo] = useState(initial?.platformVideo ?? false);
   const [staffAttendance, setStaffAttendance] = useState(initial?.staffAttendance ?? false);
+  const [newsletters, setNewsletters] = useState(initial?.newsletters ?? false);
   const [studentInsights, setStudentInsights] = useState(initial?.studentInsights ?? false);
   const [aiRemarks, setAiRemarks] = useState(initial?.aiRemarks ?? false);
   const [aiAgent, setAiAgent] = useState(initial?.aiAgent ?? false);
@@ -196,6 +197,7 @@ export function PackageFormModal({ title, audience, initial, onClose, onSubmit, 
         aiRemarks: !isCreator && aiRemarks,
         aiAgent,
         aiAgentMessageLimit: aiAgent ? Number(aiAgentMessageLimit) : 0,
+        newsletters: !isCreator && newsletters,
       });
       onSaved();
     } catch (err) {
@@ -509,6 +511,14 @@ export function PackageFormModal({ title, audience, initial, onClose, onSubmit, 
             onChange={setStudentInsights}
             label="Student insights"
             help="Early warning on which students are slipping and why - falling averages, failing subjects, poor attendance, missed quizzes and unopened learning resources - refreshed every night."
+          />
+        )}
+        {!isCreator && (
+          <Flag
+            checked={newsletters}
+            onChange={setNewsletters}
+            label="Newsletters"
+            help="School admins can write, schedule and send newsletters to their own guardians, teachers, admins and non-teaching staff."
           />
         )}
 

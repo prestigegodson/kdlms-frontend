@@ -18,7 +18,8 @@ export type GrantableFeature =
   | "STAFF_ATTENDANCE"
   | "STUDENT_INSIGHTS"
   | "AI_REMARKS"
-  | "AI_AGENT";
+  | "AI_AGENT"
+  | "NEWSLETTERS";
 
 /**
  * Mirrors backend subscription.application.port.in.FeatureGrantView - one feature a system admin

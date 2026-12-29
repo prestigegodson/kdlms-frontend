@@ -15,6 +15,7 @@ import {
   Library,
   BookOpen,
   ListChecks,
+  Mail,
   MessageSquare,
   MonitorPlay,
   NotebookPen,
@@ -318,6 +319,17 @@ const NAV_ITEMS: NavItem[] = [
     roles: ["SCHOOL_ADMIN", "BRANCH_ADMIN"],
   },
   {
+    label: "Newsletters",
+    href: "/school/newsletters",
+    icon: Mail,
+    group: "Administration",
+    // SCHOOL_ADMIN on a package with newsletters - see auth/permissions.ts's manageSchoolNewsletters.
+    visible: () => {
+      const role = useAuthStore.getState().user?.role;
+      return can.manageSchoolNewsletters(role, useFeatureStore.getState().newsletters);
+    },
+  },
+  {
     label: "Fees & Bills",
     href: "/school/billing",
     icon: Receipt,
@@ -406,6 +418,7 @@ export function SchoolLayout() {
   useFeatureStore((state) => state.onDemandLearning);
   useFeatureStore((state) => state.staffAttendance);
   useFeatureStore((state) => state.studentInsights);
+  useFeatureStore((state) => state.newsletters);
   useUnreadMessagesStore((state) => state.count);
   usePendingLessonNotesStore((state) => state.count);
   usePendingFeePaymentsStore((state) => state.count);

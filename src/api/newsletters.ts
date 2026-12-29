@@ -8,8 +8,21 @@ export type NewsletterStatus = "DRAFT" | "SCHEDULED" | "SENDING" | "SENT" | "CAN
 export type SchoolStatusFilter = "ACTIVE" | "SUSPENDED" | "ARCHIVED";
 
 /**
+ * Whose newsletters a call works on: the platform's (SYSTEM_ADMIN) or the caller's own school's
+ * (SCHOOL_ADMIN). It only picks the endpoint - the server takes the school from the token.
+ */
+export type NewsletterScope = "platform" | "school";
+
+/** Mirrors backend shared.domain.SchoolRecipientGroup. */
+export type SchoolRecipientGroup = "GUARDIANS" | "TEACHERS" | "ADMINS" | "NON_TEACHING_STAFF";
+
+/** Mirrors backend newsletter.domain.NewsletterBodyFormat. */
+export type NewsletterBodyFormat = "HTML" | "RICH_TEXT";
+
+/**
  * Who a newsletter goes to. Mirrors backend ManageNewslettersUseCase.AudienceView /
- * AdminNewslettersController.AudienceRequest. An empty filter list means "no narrowing" on that
+ * AdminNewslettersController.AudienceRequest. A school's newsletter uses `schoolGroups` alone, the
+ * platform's everything else. An empty filter list means "no narrowing" on that
  * dimension; filters combine with AND, and only apply to the school-admin segment.
  */
 export interface NewsletterAudience {
@@ -19,6 +32,7 @@ export interface NewsletterAudience {
   schoolIds: string[];
   creators: boolean;
   customEmails: string[];
+  schoolGroups: SchoolRecipientGroup[];
 }
 
 /** Mirrors backend ManageNewslettersUseCase.NewsletterView. */
@@ -27,6 +41,7 @@ export interface NewsletterView {
   subject: string;
   preheader: string | null;
   htmlBody: string;
+  bodyFormat: NewsletterBodyFormat;
   audience: NewsletterAudience;
   status: NewsletterStatus;
   scheduledAt: string | null;
@@ -47,6 +62,7 @@ export interface SaveNewsletterRequest {
   subject: string;
   preheader: string;
   htmlBody: string;
+  bodyFormat: NewsletterBodyFormat;
   audience: NewsletterAudience;
 }
 
@@ -65,6 +81,9 @@ export interface AudiencePreview {
   suppressed: number;
   total: number;
   sample: SampleRecipient[];
+  /** People in each chosen group, and how many have no email on record - a school's newsletter only. */
+  schoolGroups: Partial<Record<SchoolRecipientGroup, number>>;
+  withoutEmail: number;
 }
 
 export type SuppressionReason = "UNSUBSCRIBED" | "MANUAL";
@@ -79,6 +98,8 @@ export interface SuppressionView {
 export interface UnsubscribeStatus {
   maskedEmail: string;
   unsubscribed: boolean;
+  /** Whose newsletters these are; null for the platform's. */
+  schoolName: string | null;
 }
 
 /** Mirrors backend ManageNewslettersUseCase.MAX_TEST_RECIPIENTS. */
@@ -88,95 +109,125 @@ export const MAX_HTML_LENGTH = 500_000;
 /** Mirrors backend NewsletterAudience.MAX_CUSTOM_EMAILS. */
 export const MAX_CUSTOM_EMAILS = 5_000;
 
-const BASE = "/api/v1/admin/newsletters";
-const SUPPRESSIONS = "/api/v1/admin/newsletter-suppressions";
+const BASE: Record<NewsletterScope, string> = {
+  platform: "/api/v1/admin/newsletters",
+  school: "/api/v1/newsletters",
+};
+const SUPPRESSIONS: Record<NewsletterScope, string> = {
+  platform: "/api/v1/admin/newsletter-suppressions",
+  school: "/api/v1/newsletter-suppressions",
+};
 
 export function listNewsletters(
+  scope: NewsletterScope,
   status: NewsletterStatus | "",
   page = 0,
   size = 20,
 ): Promise<Page<NewsletterSummaryView>> {
   const statusParam = status ? `&status=${status}` : "";
-  return apiFetch<Page<NewsletterSummaryView>>(`${BASE}?page=${page}&size=${size}${statusParam}`);
+  return apiFetch<Page<NewsletterSummaryView>>(
+    `${BASE[scope]}?page=${page}&size=${size}${statusParam}`,
+  );
 }
 
-export function getNewsletter(id: string): Promise<NewsletterView> {
-  return apiFetch<NewsletterView>(`${BASE}/${id}`);
+export function getNewsletter(scope: NewsletterScope, id: string): Promise<NewsletterView> {
+  return apiFetch<NewsletterView>(`${BASE[scope]}/${id}`);
 }
 
-export function createNewsletter(request: SaveNewsletterRequest): Promise<NewsletterView> {
-  return apiFetch<NewsletterView>(BASE, { method: "POST", body: JSON.stringify(request) });
+export function createNewsletter(
+  scope: NewsletterScope,
+  request: SaveNewsletterRequest,
+): Promise<NewsletterView> {
+  return apiFetch<NewsletterView>(BASE[scope], { method: "POST", body: JSON.stringify(request) });
 }
 
 export function updateNewsletter(
+  scope: NewsletterScope,
   id: string,
   request: SaveNewsletterRequest,
 ): Promise<NewsletterView> {
-  return apiFetch<NewsletterView>(`${BASE}/${id}`, {
+  return apiFetch<NewsletterView>(`${BASE[scope]}/${id}`, {
     method: "PUT",
     body: JSON.stringify(request),
   });
 }
 
-export function deleteNewsletter(id: string): Promise<void> {
-  return apiFetch<void>(`${BASE}/${id}`, { method: "DELETE" });
+export function deleteNewsletter(scope: NewsletterScope, id: string): Promise<void> {
+  return apiFetch<void>(`${BASE[scope]}/${id}`, { method: "DELETE" });
 }
 
-export function duplicateNewsletter(id: string): Promise<NewsletterView> {
-  return apiFetch<NewsletterView>(`${BASE}/${id}/duplicate`, { method: "POST" });
+export function duplicateNewsletter(scope: NewsletterScope, id: string): Promise<NewsletterView> {
+  return apiFetch<NewsletterView>(`${BASE[scope]}/${id}/duplicate`, { method: "POST" });
 }
 
-export function previewAudience(audience: NewsletterAudience): Promise<AudiencePreview> {
-  return apiFetch<AudiencePreview>(`${BASE}/audience-preview`, {
+export function previewAudience(
+  scope: NewsletterScope,
+  audience: NewsletterAudience,
+): Promise<AudiencePreview> {
+  return apiFetch<AudiencePreview>(`${BASE[scope]}/audience-preview`, {
     method: "POST",
     body: JSON.stringify(audience),
   });
 }
 
 /** An empty `emails` list sends the test to the caller's own address. */
-export function sendTestNewsletter(id: string, emails: string[]): Promise<void> {
-  return apiFetch<void>(`${BASE}/${id}/test`, { method: "POST", body: JSON.stringify({ emails }) });
+export function sendTestNewsletter(
+  scope: NewsletterScope,
+  id: string,
+  emails: string[],
+): Promise<void> {
+  return apiFetch<void>(`${BASE[scope]}/${id}/test`, {
+    method: "POST",
+    body: JSON.stringify({ emails }),
+  });
 }
 
-export function sendNewsletterNow(id: string): Promise<NewsletterView> {
-  return apiFetch<NewsletterView>(`${BASE}/${id}/send`, { method: "POST" });
+export function sendNewsletterNow(scope: NewsletterScope, id: string): Promise<NewsletterView> {
+  return apiFetch<NewsletterView>(`${BASE[scope]}/${id}/send`, { method: "POST" });
 }
 
 /** `scheduledAt` is an ISO instant. */
-export function scheduleNewsletter(id: string, scheduledAt: string): Promise<NewsletterView> {
-  return apiFetch<NewsletterView>(`${BASE}/${id}/schedule`, {
+export function scheduleNewsletter(
+  scope: NewsletterScope,
+  id: string,
+  scheduledAt: string,
+): Promise<NewsletterView> {
+  return apiFetch<NewsletterView>(`${BASE[scope]}/${id}/schedule`, {
     method: "POST",
     body: JSON.stringify({ scheduledAt }),
   });
 }
 
-export function unscheduleNewsletter(id: string): Promise<NewsletterView> {
-  return apiFetch<NewsletterView>(`${BASE}/${id}/unschedule`, { method: "POST" });
+export function unscheduleNewsletter(scope: NewsletterScope, id: string): Promise<NewsletterView> {
+  return apiFetch<NewsletterView>(`${BASE[scope]}/${id}/unschedule`, { method: "POST" });
 }
 
-export function cancelNewsletter(id: string): Promise<NewsletterView> {
-  return apiFetch<NewsletterView>(`${BASE}/${id}/cancel`, { method: "POST" });
+export function cancelNewsletter(scope: NewsletterScope, id: string): Promise<NewsletterView> {
+  return apiFetch<NewsletterView>(`${BASE[scope]}/${id}/cancel`, { method: "POST" });
 }
 
 export function listSuppressions(
+  scope: NewsletterScope,
   query: string,
   page = 0,
   size = 20,
 ): Promise<Page<SuppressionView>> {
   return apiFetch<Page<SuppressionView>>(
-    `${SUPPRESSIONS}?page=${page}&size=${size}&q=${encodeURIComponent(query)}`,
+    `${SUPPRESSIONS[scope]}?page=${page}&size=${size}&q=${encodeURIComponent(query)}`,
   );
 }
 
-export function addSuppression(email: string): Promise<SuppressionView> {
-  return apiFetch<SuppressionView>(SUPPRESSIONS, {
+export function addSuppression(scope: NewsletterScope, email: string): Promise<SuppressionView> {
+  return apiFetch<SuppressionView>(SUPPRESSIONS[scope], {
     method: "POST",
     body: JSON.stringify({ email }),
   });
 }
 
-export function removeSuppression(email: string): Promise<void> {
-  return apiFetch<void>(`${SUPPRESSIONS}?email=${encodeURIComponent(email)}`, { method: "DELETE" });
+export function removeSuppression(scope: NewsletterScope, email: string): Promise<void> {
+  return apiFetch<void>(`${SUPPRESSIONS[scope]}?email=${encodeURIComponent(email)}`, {
+    method: "DELETE",
+  });
 }
 
 /** Public - the landing page behind every newsletter's unsubscribe link. */

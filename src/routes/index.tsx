@@ -87,7 +87,7 @@ import { HowToGuidesPage } from "@/features/onboarding/pages/HowToGuidesPage";
 import { CouponsPage } from "@/features/coupons/CouponsPage";
 import { EnquiriesPage } from "@/features/enquiries/EnquiriesPage";
 import { EnquiryDetailPage } from "@/features/enquiries/EnquiryDetailPage";
-import { NewsletterEditorPage } from "@/features/newsletters/NewsletterEditorPage";
+import { SchoolNewslettersGate } from "@/features/newsletters/components/SchoolNewslettersGate";
 import { NewslettersPage } from "@/features/newsletters/NewslettersPage";
 import { SuppressionsPage } from "@/features/newsletters/SuppressionsPage";
 import { UnsubscribePage } from "@/features/newsletters/UnsubscribePage";
@@ -127,6 +127,7 @@ import { BillingRoute } from "@/routes/BillingRoute";
 import { HomeRedirect } from "@/routes/HomeRedirect";
 import { InventoryRoute } from "@/routes/InventoryRoute";
 import { LessonNoteEditorRoute } from "@/routes/LessonNoteEditorRoute";
+import { NewsletterEditorRoute } from "@/routes/NewsletterEditorRoute";
 import { RequireRole } from "@/routes/RequireRole";
 import { TakeHomeQuizEditorRoute } from "@/routes/TakeHomeQuizEditorRoute";
 import { TakeHomeQuizResultsRoute } from "@/routes/TakeHomeQuizResultsRoute";
@@ -258,11 +259,11 @@ export const routes: RouteObject[] = [
           { path: "coupons", element: <CouponsPage /> },
           { path: "enquiries", element: <EnquiriesPage /> },
           { path: "enquiries/:enquiryId", element: <EnquiryDetailPage /> },
-          { path: "newsletters", element: <NewslettersPage /> },
-          { path: "newsletters/unsubscribed", element: <SuppressionsPage /> },
+          { path: "newsletters", element: <NewslettersPage scope="platform" /> },
+          { path: "newsletters/unsubscribed", element: <SuppressionsPage scope="platform" /> },
           // `new` and `:newsletterId` render the same editor, so the first save's URL change keeps its state.
-          { path: "newsletters/new", element: <NewsletterEditorPage /> },
-          { path: "newsletters/:newsletterId", element: <NewsletterEditorPage /> },
+          { path: "newsletters/new", element: <NewsletterEditorRoute scope="platform" /> },
+          { path: "newsletters/:newsletterId", element: <NewsletterEditorRoute scope="platform" /> },
           { path: "help", element: <HowToGuidesPage /> },
         ],
       },
@@ -313,6 +314,46 @@ export const routes: RouteObject[] = [
             element: (
               <RequireRole roles={["SCHOOL_ADMIN"]}>
                 <SubscriptionPage />
+              </RequireRole>
+            ),
+          },
+          {
+            path: "newsletters",
+            element: (
+              <RequireRole roles={["SCHOOL_ADMIN"]}>
+                <SchoolNewslettersGate>
+                  <NewslettersPage scope="school" />
+                </SchoolNewslettersGate>
+              </RequireRole>
+            ),
+          },
+          {
+            path: "newsletters/unsubscribed",
+            element: (
+              <RequireRole roles={["SCHOOL_ADMIN"]}>
+                <SchoolNewslettersGate>
+                  <SuppressionsPage scope="school" />
+                </SchoolNewslettersGate>
+              </RequireRole>
+            ),
+          },
+          {
+            path: "newsletters/new",
+            element: (
+              <RequireRole roles={["SCHOOL_ADMIN"]}>
+                <SchoolNewslettersGate>
+                  <NewsletterEditorRoute scope="school" />
+                </SchoolNewslettersGate>
+              </RequireRole>
+            ),
+          },
+          {
+            path: "newsletters/:newsletterId",
+            element: (
+              <RequireRole roles={["SCHOOL_ADMIN"]}>
+                <SchoolNewslettersGate>
+                  <NewsletterEditorRoute scope="school" />
+                </SchoolNewslettersGate>
               </RequireRole>
             ),
           },

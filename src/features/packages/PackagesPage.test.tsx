@@ -54,6 +54,7 @@ const STARTER_PACKAGE: PackageView = {
   aiRemarks: false,
   aiAgent: false,
   aiAgentMessageLimit: 0,
+  newsletters: false,
   status: "ACTIVE",
 };
 
@@ -149,7 +150,7 @@ describe("PackagesPage", () => {
     );
   });
 
-  it("offers Student insights on a school package only", async () => {
+  it("offers Student insights and Newsletters on a school package only", async () => {
     mockList([]);
     vi.mocked(packagesApi.createPackage).mockResolvedValue(STARTER_PACKAGE);
     const user = userEvent.setup();
@@ -163,10 +164,11 @@ describe("PackagesPage", () => {
     await user.type(within(dialog).getByLabelText("NGN"), "500");
     await user.type(within(dialog).getByLabelText("Active student limit"), "50");
     await user.click(within(dialog).getByLabelText("Student insights"));
+    await user.click(within(dialog).getByLabelText("Newsletters"));
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
 
     expect(packagesApi.createPackage).toHaveBeenCalledWith(
-      expect.objectContaining({ audience: "SCHOOL", studentInsights: true }),
+      expect.objectContaining({ audience: "SCHOOL", studentInsights: true, newsletters: true }),
     );
 
     await user.click(screen.getByRole("tab", { name: "Tutor" }));

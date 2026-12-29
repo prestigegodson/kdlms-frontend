@@ -331,6 +331,17 @@ describe("can.manageNewsletters", () => {
   });
 });
 
+describe("can.manageSchoolNewsletters", () => {
+  it("is true only for a SCHOOL_ADMIN whose school has the feature", () => {
+    expect(can.manageSchoolNewsletters("SCHOOL_ADMIN", true)).toBe(true);
+    expect(can.manageSchoolNewsletters("SCHOOL_ADMIN", false)).toBe(false);
+    expect(can.manageSchoolNewsletters("BRANCH_ADMIN", true)).toBe(false);
+    expect(can.manageSchoolNewsletters("TEACHER", true)).toBe(false);
+    expect(can.manageSchoolNewsletters("SYSTEM_ADMIN", true)).toBe(false);
+    expect(can.manageSchoolNewsletters(undefined, true)).toBe(false);
+  });
+});
+
 describe("can.recordRemarks", () => {
   it("is true for a class-teaching TEACHER", () => {
     expect(can.recordRemarks("TEACHER", { isClassTeacher: true })).toBe(true);
@@ -812,6 +823,7 @@ describe("can - a STUDENT is denied every staff/guardian capability", () => {
     viewSupportContact: () => can.viewSupportContact("STUDENT"),
     manageAiSettings: () => can.manageAiSettings("STUDENT"),
     manageNewsletters: () => can.manageNewsletters("STUDENT"),
+    manageSchoolNewsletters: () => can.manageSchoolNewsletters("STUDENT", true),
     viewBilling: () => can.viewBilling("STUDENT", true),
     manageFees: () => can.manageFees("STUDENT", true),
     manageFeePrices: () => can.manageFeePrices("STUDENT", true),

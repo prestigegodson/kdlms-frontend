@@ -921,6 +921,14 @@ export const can = {
   },
 
   /**
+   * A school's own newsletters to its guardians, teachers, admins and non-teaching staff -
+   * SCHOOL_ADMIN on a package with `newsletters`.
+   */
+  manageSchoolNewsletters(role: Role | undefined, entitled: boolean): boolean {
+    return entitled && role === "SCHOOL_ADMIN";
+  },
+
+  /**
    * Seeing the "Fees & Bills" screen at all - SCHOOL_ADMIN or BRANCH_ADMIN (read-only on fee
    * definitions/settings; own-branch pricing/publication land in later phases), gated on the
    * school's Billing package entitlement, the same full-lockout shape Messages/Timetable/Lesson

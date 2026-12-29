@@ -4,6 +4,7 @@ import { getErrorMessage } from "@/api/client";
 import {
   addSuppression,
   listSuppressions,
+  type NewsletterScope,
   removeSuppression,
   type SuppressionView,
 } from "@/api/newsletters";
@@ -28,6 +29,7 @@ import {
 } from "@/components/ui/Table";
 import { TableSkeleton } from "@/components/ui/TableSkeleton";
 import { formatInstant } from "@/utils/date";
+import { NEWSLETTERS_PATH } from "./newsletterContent";
 
 const PAGE_SIZE = 20;
 
@@ -39,9 +41,9 @@ type State =
 /**
  * Addresses that never get a newsletter - everyone who clicked an unsubscribe link, plus any the
  * admin added by hand. Removing one re-subscribes it. Transactional email (password resets,
- * welcomes, receipts) ignores this list.
+ * welcomes, receipts) ignores this list. Each school has its own, separate from the platform's.
  */
-export function SuppressionsPage() {
+export function SuppressionsPage({ scope }: { scope: NewsletterScope }) {
   const [query, setQuery] = useState("");
   const [pageIndex, setPageIndex] = useState(0);
   const [reload, setReload] = useState(0);
@@ -53,7 +55,7 @@ export function SuppressionsPage() {
 
   useEffect(() => {
     let cancelled = false;
-    listSuppressions(query, pageIndex, PAGE_SIZE)
+    listSuppressions(scope, query, pageIndex, PAGE_SIZE)
       .then((page) => {
         if (!cancelled) setState({ kind: "loaded", page });
       })
@@ -64,7 +66,7 @@ export function SuppressionsPage() {
     return () => {
       cancelled = true;
     };
-  }, [query, pageIndex, reload]);
+  }, [scope, query, pageIndex, reload]);
 
   async function add(event: FormEvent) {
     event.preventDefault();
@@ -72,7 +74,7 @@ export function SuppressionsPage() {
     setAddError(null);
     setAdding(true);
     try {
-      await addSuppression(email.trim());
+      await addSuppression(scope, email.trim());
       setEmail("");
       setReload((count) => count + 1);
     } catch (caught) {
@@ -86,8 +88,12 @@ export function SuppressionsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Unsubscribed"
-        description="These addresses never get newsletters. Removing one subscribes it again."
-        backTo="/admin/newsletters"
+        description={
+          scope === "school"
+            ? "These addresses never get your school's newsletters. Removing one subscribes it again."
+            : "These addresses never get newsletters. Removing one subscribes it again."
+        }
+        backTo={NEWSLETTERS_PATH[scope]}
       />
 
       <Card>
@@ -195,7 +201,7 @@ export function SuppressionsPage() {
           }
           confirmLabel="Resubscribe"
           onConfirm={async () => {
-            await removeSuppression(removing.email);
+            await removeSuppression(scope, removing.email);
             setRemoving(null);
             setReload((count) => count + 1);
           }}

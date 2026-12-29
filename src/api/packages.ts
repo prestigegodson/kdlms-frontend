@@ -95,6 +95,8 @@ export interface PackageView extends CreatorPlanLimitFields {
   aiAgent: boolean;
   /** AI Agent messages allowed per calendar month - separate from aiGenerationLimit. 0 when aiAgent is off. */
   aiAgentMessageLimit: number;
+  /** SCHOOL packages only (V192): newsletters from a school to its own guardians and staff. */
+  newsletters: boolean;
   status: PackageStatus;
 }
 
@@ -127,6 +129,7 @@ export interface SavePackageRequest extends CreatorPlanLimitFields {
   aiRemarks: boolean;
   aiAgent: boolean;
   aiAgentMessageLimit: number;
+  newsletters: boolean;
 }
 
 const BASE = "/api/v1/admin/packages";

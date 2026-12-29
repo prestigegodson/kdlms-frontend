@@ -1,7 +1,11 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
 import { getErrorMessage } from "@/api/client";
-import { confirmUnsubscribe, getUnsubscribeStatus } from "@/api/newsletters";
+import {
+  confirmUnsubscribe,
+  getUnsubscribeStatus,
+  type UnsubscribeStatus,
+} from "@/api/newsletters";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { Spinner } from "@/components/ui/Spinner";
@@ -9,9 +13,17 @@ import { AuthLayout } from "@/features/auth/AuthLayout";
 
 type State =
   | { kind: "loading" }
-  | { kind: "ready"; maskedEmail: string }
-  | { kind: "done"; maskedEmail: string }
+  | { kind: "ready" | "done"; maskedEmail: string; sender: string }
   | { kind: "error"; message: string };
+
+/** A school's newsletters are named after it - leaving one sender keeps every other. */
+function toState(status: UnsubscribeStatus): State {
+  return {
+    kind: status.unsubscribed ? "done" : "ready",
+    maskedEmail: status.maskedEmail,
+    sender: status.schoolName ?? "KDLMS",
+  };
+}
 
 /**
  * Lands from the unsubscribe link in every newsletter ({appBaseUrl}/unsubscribe?token=...).
@@ -35,11 +47,7 @@ export function UnsubscribePage() {
     getUnsubscribeStatus(token)
       .then((status) => {
         if (cancelled) return;
-        setState(
-          status.unsubscribed
-            ? { kind: "done", maskedEmail: status.maskedEmail }
-            : { kind: "ready", maskedEmail: status.maskedEmail },
-        );
+        setState(toState(status));
       })
       .catch((caught: unknown) => {
         if (!cancelled)
@@ -58,7 +66,7 @@ export function UnsubscribePage() {
     setSubmitting(true);
     try {
       const status = await confirmUnsubscribe(token);
-      setState({ kind: "done", maskedEmail: status.maskedEmail });
+      setState(toState(status));
     } catch (caught) {
       setSubmitError(getErrorMessage(caught, "Something went wrong. Please try again."));
     } finally {
@@ -78,7 +86,7 @@ export function UnsubscribePage() {
         {state.kind === "ready" && (
           <>
             <p>
-              Stop sending KDLMS newsletters to <strong>{state.maskedEmail}</strong>?
+              Stop sending {state.sender} newsletters to <strong>{state.maskedEmail}</strong>?
             </p>
             <p className="text-slate-500">
               You'll still get emails about your account, such as password resets.
@@ -91,8 +99,8 @@ export function UnsubscribePage() {
         )}
         {state.kind === "done" && (
           <Alert variant="success">
-            {state.maskedEmail} won't get KDLMS newsletters any more. You'll still get emails about
-            your account.
+            {state.maskedEmail} won't get {state.sender} newsletters any more. You'll still get
+            emails about your account.
           </Alert>
         )}
       </div>
