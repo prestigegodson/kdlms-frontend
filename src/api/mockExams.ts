@@ -1,6 +1,7 @@
 import { apiFetch } from "@/api/client";
 import type { BillingCycle, PackagePrice, PackageStatus } from "@/api/packages";
 import type { Page } from "@/api/types";
+import type { SupportedCurrency } from "@/utils/currency";
 
 /** KDLMS's own mock exams, set up by system admins. */
 
@@ -415,6 +416,8 @@ export interface MockExamPackageOffer {
   prices: PackagePrice[];
   /** The last day of access, left out unless the learner has it now. */
   subscribedUntil?: string;
+  /** The saved card couldn't be charged yet, so the learner may pay again with another. */
+  renewalFailing: boolean;
 }
 
 export function listMyMockExamPackages(): Promise<MockExamPackageOffer[]> {
@@ -429,12 +432,30 @@ export interface MockExamSubscription {
   exams: string[];
   billingCycle: BillingCycle;
   startDate: string;
-  /** The last day of access. */
+  /** The last paid day. */
   endDate: string;
+  /** The last day of access: `endDate`, or later while a renewal is retried. */
+  accessUntil: string;
   live: boolean;
+  /** Whether the saved card is charged when the period ends. */
+  renewing: boolean;
+  renewalFailing: boolean;
+  /** Automatic renewal is off and can be switched back on. */
+  canResume: boolean;
+  /** With `amountMinor`, what each renewal charges. Left out for older subscriptions. */
+  currency?: SupportedCurrency;
+  amountMinor?: number;
 }
 
 /** The learner's own, live and ended, the latest end date first. */
 export function listMyMockExamSubscriptions(): Promise<MockExamSubscription[]> {
   return apiFetch<MockExamSubscription[]>("/api/v1/me/mock-exam-subscriptions");
+}
+
+/** Switching renewal off keeps access until the end of the paid period. */
+export function setMockExamAutoRenew(id: string, enabled: boolean): Promise<void> {
+  return apiFetch<void>(`/api/v1/me/mock-exam-subscriptions/${id}/auto-renew`, {
+    method: "PATCH",
+    body: JSON.stringify({ enabled }),
+  });
 }

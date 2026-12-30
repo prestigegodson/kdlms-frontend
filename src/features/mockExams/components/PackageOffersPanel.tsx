@@ -19,7 +19,7 @@ import {
   SUPPORTED_CURRENCIES,
   type SupportedCurrency,
 } from "@/utils/currency";
-import { formatLongDate } from "@/utils/date";
+import { formatLongDate, toIso } from "@/utils/date";
 
 type State =
   | { kind: "loading" }
@@ -28,6 +28,14 @@ type State =
 
 function priceText({ amountMinor, currency }: PackagePrice): string {
   return formatMoney(fromMinor(amountMinor), currency);
+}
+
+/** When a package bought today is next charged: the same day next month or year, or that month's last day. */
+function firstRenewal(yearly: boolean): string {
+  const today = new Date();
+  const months = today.getMonth() + (yearly ? 12 : 1);
+  const lastDay = new Date(today.getFullYear(), months + 1, 0).getDate();
+  return toIso(new Date(today.getFullYear(), months, Math.min(today.getDate(), lastDay)));
 }
 
 interface PackageOffersPanelProps {
@@ -108,7 +116,12 @@ export function PackageOffersPanel({
                   <h2 className="min-w-0 break-words font-display text-lg font-medium text-slate-900">
                     {offer.name}
                   </h2>
-                  {offer.subscribedUntil && <Badge variant="success">Subscribed</Badge>}
+                  {offer.subscribedUntil &&
+                    (offer.renewalFailing ? (
+                      <Badge variant="warning">Payment due</Badge>
+                    ) : (
+                      <Badge variant="success">Subscribed</Badge>
+                    ))}
                 </div>
                 {offer.description && (
                   <p className="break-words text-sm text-slate-600">{offer.description}</p>
@@ -118,7 +131,13 @@ export function PackageOffersPanel({
                     <li key={exam}>• {exam}</li>
                   ))}
                 </ul>
-                {offer.subscribedUntil ? (
+                {offer.renewalFailing && (
+                  <p className="text-sm text-slate-600">
+                    Your renewal hasn't gone through. You have access until{" "}
+                    {formatLongDate(offer.subscribedUntil)}. You can pay with another card.
+                  </p>
+                )}
+                {offer.subscribedUntil && !offer.renewalFailing ? (
                   <p className="text-sm text-slate-600">
                     You have access until {formatLongDate(offer.subscribedUntil)}.
                   </p>
@@ -160,15 +179,26 @@ export function PackageOffersPanel({
           message={
             <div className="space-y-2">
               <p>
-                {priceText(buying.price)} for one{" "}
-                {buying.price.billingCycle === "ANNUAL" ? "year" : "month"} of access to:
+                {priceText(buying.price)} every{" "}
+                {buying.price.billingCycle === "ANNUAL" ? "year" : "month"} until you cancel, for
+                access to:
               </p>
               <ul className="space-y-1">
                 {buying.offer.exams.map((exam) => (
                   <li key={exam}>• {exam}</li>
                 ))}
               </ul>
-              <p>You'll pay by card on Paystack's secure page.</p>
+              <p>
+                You'll pay by card on Paystack's secure page. Your card is saved and charged again
+                automatically
+                {buying.offer.renewalFailing
+                  ? " when each period ends."
+                  : `, first on ${formatLongDate(firstRenewal(buying.price.billingCycle === "ANNUAL"))}.`}
+              </p>
+              <p>
+                You can cancel at any time under My subscriptions, and you keep access until the end
+                of the period you paid for.
+              </p>
             </div>
           }
           confirmLabel={`Pay ${priceText(buying.price)}`}

@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/api/client";
 import * as paymentsApi from "@/api/mockExamPayments";
 import * as api from "@/api/mockExams";
+import { MySubscriptionsPanel } from "./components/MySubscriptionsPanel";
 import { PackageOffersPanel } from "./components/PackageOffersPanel";
 import { LearnerMockExamsPage } from "./LearnerMockExamsPage";
 import { MockExamPaymentPage } from "./MockExamPaymentPage";
@@ -16,6 +17,7 @@ const OFFER: api.MockExamPackageOffer = {
   id: "p1",
   name: "Science",
   exams: ["JAMB", "WAEC"],
+  renewalFailing: false,
   prices: [
     { currency: "NGN", billingCycle: "MONTHLY", amountMinor: 150_000 },
     { currency: "NGN", billingCycle: "ANNUAL", amountMinor: 1_500_000 },
@@ -31,6 +33,7 @@ const PAYMENT: paymentsApi.MockExamPayment = {
   currency: "NGN",
   amountMinor: 150_000,
   createdAt: "2027-01-10T10:00:00Z",
+  renewal: false,
 };
 
 function paymentPage(content: paymentsApi.MockExamPayment[]) {
@@ -53,6 +56,8 @@ describe("PackageOffersPanel", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Get Science yearly" }));
     expect(screen.queryByLabelText("Currency")).not.toBeInTheDocument();
     expect(paymentsApi.startMockExamCheckout).not.toHaveBeenCalled();
+    expect(screen.getByText(/15,000.* every year until you cancel/)).toBeInTheDocument();
+    expect(screen.getByText(/card is saved and charged again/)).toBeInTheDocument();
 
     const pay = screen.getByRole("button", { name: /^Pay .*15,000/ });
     await userEvent.click(pay);
@@ -71,6 +76,15 @@ describe("PackageOffersPanel", () => {
     render(<PackageOffersPanel />);
     expect(await screen.findByText(/You have access until/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Get Science/ })).not.toBeInTheDocument();
+  });
+
+  it("lets a learner whose renewal is failing pay again", async () => {
+    vi.mocked(api.listMyMockExamPackages).mockResolvedValue([
+      { ...OFFER, subscribedUntil: "2027-02-10", renewalFailing: true },
+    ]);
+    render(<PackageOffersPanel />);
+    expect(await screen.findByText(/renewal hasn't gone through/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Get Science monthly" })).toBeInTheDocument();
   });
 
   it("offers a currency choice only when packages are sold in more than one", async () => {
@@ -103,7 +117,13 @@ describe("LearnerMockExamsPage", () => {
         billingCycle: "MONTHLY",
         startDate: "2027-01-10",
         endDate: "2027-02-10",
+        accessUntil: "2027-02-10",
         live: true,
+        renewing: true,
+        renewalFailing: false,
+        canResume: false,
+        currency: "NGN",
+        amountMinor: 150_000,
       },
       {
         id: "s2",
@@ -113,7 +133,11 @@ describe("LearnerMockExamsPage", () => {
         billingCycle: "MONTHLY",
         startDate: "2026-01-10",
         endDate: "2026-02-10",
+        accessUntil: "2026-02-10",
         live: false,
+        renewing: false,
+        renewalFailing: false,
+        canResume: false,
       },
     ]);
     vi.mocked(paymentsApi.listMyMockExamPayments).mockResolvedValue(paymentPage([PAYMENT]));
@@ -124,6 +148,63 @@ describe("LearnerMockExamsPage", () => {
     expect(await screen.findByText("Active")).toBeInTheDocument();
     expect(screen.getByText("Ended")).toBeInTheDocument();
     expect(await screen.findByText("KDM-1")).toBeInTheDocument();
+  });
+});
+
+describe("MySubscriptionsPanel", () => {
+  const SUBSCRIPTION: api.MockExamSubscription = {
+    id: "s1",
+    packageId: "p1",
+    packageName: "Science",
+    exams: ["WAEC"],
+    billingCycle: "MONTHLY",
+    startDate: "2099-01-10",
+    endDate: "2099-02-10",
+    accessUntil: "2099-02-10",
+    live: true,
+    renewing: true,
+    renewalFailing: false,
+    canResume: false,
+    currency: "NGN",
+    amountMinor: 150_000,
+  };
+
+  beforeEach(() => {
+    vi.mocked(paymentsApi.listMyMockExamPayments).mockResolvedValue(
+      paymentPage([{ ...PAYMENT, renewal: true }]),
+    );
+  });
+
+  it("cancels and resumes renewal after confirming", async () => {
+    vi.mocked(api.listMyMockExamSubscriptions)
+      .mockResolvedValueOnce([SUBSCRIPTION])
+      .mockResolvedValue([{ ...SUBSCRIPTION, renewing: false, canResume: true }]);
+    vi.mocked(api.setMockExamAutoRenew).mockResolvedValue();
+    render(<MySubscriptionsPanel />);
+    expect(await screen.findByText(/Renews on 10 February, 2099 for .*1,500/)).toBeInTheDocument();
+    expect(await screen.findByText("Automatic renewal")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Cancel renewal of Science" }));
+    expect(screen.getByText(/You keep access until 10 February, 2099/)).toBeInTheDocument();
+    expect(api.setMockExamAutoRenew).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Yes, cancel renewal" }));
+    expect(await screen.findByText(/Won't renew/)).toBeInTheDocument();
+    expect(api.setMockExamAutoRenew).toHaveBeenLastCalledWith("s1", false);
+
+    await userEvent.click(screen.getByRole("button", { name: "Resume renewal of Science" }));
+    expect(screen.getByText(/charged .*1,500.* every month until you cancel/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Resume renewal" }));
+    await waitFor(() => expect(api.setMockExamAutoRenew).toHaveBeenLastCalledWith("s1", true));
+  });
+
+  it("warns that cancelling a failing renewal ends access now", async () => {
+    vi.mocked(api.listMyMockExamSubscriptions).mockResolvedValue([
+      { ...SUBSCRIPTION, endDate: "2020-01-10", renewalFailing: true },
+    ]);
+    render(<MySubscriptionsPanel />);
+    expect(await screen.findByText("Payment due")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Cancel renewal of Science" }));
+    expect(screen.getByText(/your access ends now/)).toBeInTheDocument();
   });
 });
 

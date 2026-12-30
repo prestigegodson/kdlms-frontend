@@ -131,6 +131,7 @@ export function MockExamPaymentsPanel() {
                       {payment.packageName}
                       <span className="block text-xs text-slate-500">
                         {payment.billingCycle === "ANNUAL" ? "One year" : "One month"}
+                        {payment.renewal && ", automatic renewal"}
                       </span>
                     </TableCell>
                     <TableCell label="Amount" numeric>

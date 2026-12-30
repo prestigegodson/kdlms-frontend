@@ -48,6 +48,7 @@ describe("PaymentTransactionsPage", () => {
           currency: "NGN",
           amountMinor: 150_000,
           createdAt: "2027-01-10T10:00:00Z",
+          renewal: true,
           learnerName: "Olu Ade",
           learnerEmail: "olu@learner.example",
         },
@@ -60,7 +61,7 @@ describe("PaymentTransactionsPage", () => {
 
     expect(await screen.findByText("Olu Ade")).toBeInTheDocument();
     expect(screen.getByText("olu@learner.example")).toBeInTheDocument();
-    expect(screen.getByText("One year")).toBeInTheDocument();
+    expect(screen.getByText("One year, automatic renewal")).toBeInTheDocument();
     expect(mockExamPaymentsApi.listAdminMockExamPayments).toHaveBeenCalledWith("", 0, 20);
   });
 });

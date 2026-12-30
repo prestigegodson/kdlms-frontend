@@ -18,6 +18,8 @@ export interface MockExamPayment {
   gatewayMessage?: string;
   paidAt?: string;
   createdAt: string;
+  /** The saved card was charged automatically. */
+  renewal: boolean;
   /** For the system admin only. */
   learnerName?: string;
   learnerEmail?: string;
