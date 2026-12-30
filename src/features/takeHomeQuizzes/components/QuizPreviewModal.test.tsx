@@ -52,4 +52,29 @@ describe("QuizPreviewModal", () => {
     expect(await screen.findByText(/would score 1 of 1 points/)).toBeInTheDocument();
     expect(Object.keys(localStorage).filter((key) => key.startsWith("thq:preview:"))).toEqual([]);
   });
+
+  it("can open on the first question, clearing its buffer when closed mid-run", async () => {
+    const user = userEvent.setup();
+    const { unmount } = render(
+      <QuizPreviewModal
+        title="Geography"
+        instructions=""
+        timed={false}
+        durationMinutes={null}
+        shuffleQuestions={false}
+        shuffleChoices={false}
+        questions={questions}
+        theme={null}
+        skipIntro
+        onClose={vi.fn()}
+      />,
+    );
+    expect(screen.queryByRole("button", { name: "Start preview" })).not.toBeInTheDocument();
+    await user.click(screen.getByText("Abuja"));
+    await user.click(screen.getByRole("button", { name: "Start over" }));
+    expect(screen.getByText("Abuja")).toBeInTheDocument();
+    await user.click(screen.getByText("Abuja"));
+    unmount();
+    expect(Object.keys(localStorage).filter((key) => key.startsWith("thq:preview:"))).toEqual([]);
+  });
 });

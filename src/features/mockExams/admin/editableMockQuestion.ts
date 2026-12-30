@@ -16,5 +16,7 @@ export function toEditable(question: MockQuestion): EditableQuestion {
       id: null,
       expectedAnswer,
     })),
+    explanation: question.explanation,
+    explanationVideoFileId: question.explanationVideoFileId,
   };
 }

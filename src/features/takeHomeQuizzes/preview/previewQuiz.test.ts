@@ -99,6 +99,15 @@ describe("scorePreview", () => {
     expect(normalizeAnswer("ｆｕｌｌ")).toBe("FULL");
   });
 
+  it("carries a question's explanation into the review", () => {
+    const questions = [{ ...gap("g", ["9.8"]), explanation: "<p>Gravity</p>", explanationVideoFileId: "v1" }];
+    const { questions: played } = toPreviewQuestions(questions, NO_SHUFFLE);
+    expect(scorePreview(played, questions, {}).questions[0]).toMatchObject({
+      explanation: "<p>Gravity</p>",
+      hasExplanationVideo: true,
+    });
+  });
+
   it("scores an interactive question through its plugin", () => {
     const { questions: played } = toPreviewQuestions([sequence], NO_SHUFFLE);
     const right = scorePreview(played, [sequence], {

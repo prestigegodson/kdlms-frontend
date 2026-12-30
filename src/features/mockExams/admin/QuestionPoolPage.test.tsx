@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -45,10 +45,12 @@ describe("QuestionPoolPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(api.listExams).mockResolvedValue([
-      { id: "e1", name: "JAMB", subjects: [CHEMISTRY, PHYSICS] },
-      { id: "e2", name: "WAEC", subjects: [PHYSICS] },
+      { id: "e1", name: "JAMB", subjects: [CHEMISTRY, PHYSICS], subjectsSet: true },
+      { id: "e2", name: "WAEC", subjects: [PHYSICS], subjectsSet: true },
     ]);
     vi.mocked(api.listTopics).mockResolvedValue({
+      examId: "e1",
+      examName: "JAMB",
       subjectId: "s1",
       subjectName: "Physics",
       topics: [{ id: "t1", name: "Mechanics", status: "ACTIVE" }],
@@ -127,6 +129,42 @@ describe("QuestionPoolPage", () => {
     expect(router.state.location.search).toBe("?exam=e1&subject=s1");
   });
 
+  it("opens a copy of a question in the editor", async () => {
+    const router = renderAt("?exam=e1&subject=s1");
+    await choose("Unit of force?", "Duplicate");
+    expect(router.state.location.pathname).toBe("/admin/mock-exams/questions/new");
+    expect(router.state.location.search).toBe("?from=q1");
+  });
+
+  it("previews a question as a learner answers and reviews it", async () => {
+    vi.mocked(api.getQuestion).mockResolvedValue({
+      id: "q1",
+      examId: "e1",
+      subjectId: "s1",
+      type: "SINGLE_CHOICE",
+      prompt: "<p>Pick the unit</p>",
+      points: 2,
+      options: [
+        { id: "o1", label: "<p>Newton</p>", correct: true },
+        { id: "o2", label: "<p>Joule</p>", correct: false },
+      ],
+      acceptedAnswers: [],
+      explanation: "<p>Named after Isaac Newton</p>",
+      explanationVideoFileId: "v1",
+      status: "ACTIVE",
+    });
+    renderAt("?exam=e1&subject=s1");
+    await choose("Unit of force?", "Preview");
+    await userEvent.click(await screen.findByText("Newton"));
+    expect(screen.queryByText("Named after Isaac Newton")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Submit" }));
+    const confirm = await screen.findByRole("dialog", { name: "Submit mock exam?" });
+    await userEvent.click(within(confirm).getByRole("button", { name: "Submit mock exam" }));
+    expect(await screen.findByText(/would score 2 of 2 points/)).toBeInTheDocument();
+    expect(screen.getByText("Named after Isaac Newton")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Watch explanation" })).toBeInTheDocument();
+  });
+
   it("adds a question to a passage and deletes a passage after confirming", async () => {
     vi.mocked(api.deletePassage).mockRejectedValueOnce({});
     const router = renderAt("?exam=e1&subject=s1&tab=passages");
@@ -147,6 +185,7 @@ describe("QuestionPoolPage", () => {
       title: "Mock 1",
       durationMinutes: 60,
       questionCount: 40,
+      free: false,
       status: "DRAFT" as api.MockExamStatus,
     };
     vi.mocked(api.listMocks).mockResolvedValue(page([mock]));

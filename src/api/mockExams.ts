@@ -27,8 +27,10 @@ export interface Topic {
   status: TopicStatus;
 }
 
-/** Mirrors backend ManageTopicsUseCase.SubjectTopicsView. */
-export interface SubjectTopics {
+/** Mirrors backend ManageTopicsUseCase.ExamSubjectTopicsView. */
+export interface ExamSubjectTopics {
+  examId: string;
+  examName: string;
   subjectId: string;
   subjectName: string;
   /** Active and retired, by name. */
@@ -37,12 +39,12 @@ export interface SubjectTopics {
 
 const MOCK_EXAMS = "/api/v1/admin/mock-exams";
 
-export function listTopics(subjectId: string): Promise<SubjectTopics> {
-  return apiFetch<SubjectTopics>(`${MOCK_EXAMS}/subjects/${subjectId}/topics`);
+export function listTopics(examId: string, subjectId: string): Promise<ExamSubjectTopics> {
+  return apiFetch<ExamSubjectTopics>(`${MOCK_EXAMS}/exams/${examId}/subjects/${subjectId}/topics`);
 }
 
-export function addTopic(subjectId: string, name: string): Promise<Topic> {
-  return apiFetch<Topic>(`${MOCK_EXAMS}/subjects/${subjectId}/topics`, {
+export function addTopic(examId: string, subjectId: string, name: string): Promise<Topic> {
+  return apiFetch<Topic>(`${MOCK_EXAMS}/exams/${examId}/subjects/${subjectId}/topics`, {
     method: "POST",
     body: JSON.stringify({ name }),
   });
@@ -68,20 +70,23 @@ export interface MockExamCatalogExam {
   id: string;
   name: string;
   subjects: { id: string; name: string }[];
+  /** False when nobody set its subjects, so it covers every active one but can have no topics. */
+  subjectsSet: boolean;
 }
 
 export function listExams(): Promise<MockExamCatalogExam[]> {
   return apiFetch<MockExamCatalogExam[]>(`${MOCK_EXAMS}/exams`);
 }
 
-export type MockQuestionType = 
+export type MockQuestionType =
   | "SINGLE_CHOICE"
   | "MULTI_CHOICE"
   | "FILL_IN_THE_GAP"
   | "MULTI_GAP"
   | "PICK_FROM_GROUPS"
   | "IMAGE_GAP"
-  | "PLOT_POINTS";
+  | "PLOT_POINTS"
+  | "SEQUENCE";
 export type MockQuestionStatus = "ACTIVE" | "RETIRED";
 
 /** Mirrors backend ManageQuestionsUseCase.QuestionSummaryView. */
@@ -274,6 +279,7 @@ export interface MockExamSummary {
   title: string;
   durationMinutes: number;
   questionCount: number;
+  free: boolean;
   status: MockExamStatus;
 }
 
@@ -285,6 +291,8 @@ export interface MockExamInput {
   questionCount: number;
   /** The least number of questions from each topic. The rest are drawn from the whole pool. */
   topics: { topicId: string; questionCount: number }[];
+  /** Needs no package, nor even an account. */
+  free: boolean;
 }
 
 /** Mirrors backend ManageMockExamsUseCase.MockExamView. The instructions are left out when there are none. */
@@ -572,12 +580,14 @@ export function getMyMockAttempt(id: string): Promise<MyMockAttempt> {
   return apiFetch<MyMockAttempt>(`${MY_MOCK_EXAMS}/attempts/${id}`);
 }
 
-function answersBody(answers: AnswerCommand[]): string {
+/** The body for saving or submitting, for learners and visitors. */
+export function mockAnswersBody(answers: AnswerCommand[]): string {
   return JSON.stringify({
-    answers: answers.map(({ questionId, selectedOptionIds, textAnswer }) => ({
+    answers: answers.map(({ questionId, selectedOptionIds, textAnswer, interaction }) => ({
       questionId,
       selectedOptionIds,
       textAnswer,
+      interaction: interaction && { response: interaction.response },
     })),
   });
 }
@@ -585,14 +595,14 @@ function answersBody(answers: AnswerCommand[]): string {
 export function saveMyMockAnswers(id: string, answers: AnswerCommand[]): Promise<AttemptClockView> {
   return apiFetch<AttemptClockView>(`${MY_MOCK_EXAMS}/attempts/${id}/answers`, {
     method: "PUT",
-    body: answersBody(answers),
+    body: mockAnswersBody(answers),
   });
 }
 
 export function submitMyMock(id: string, answers: AnswerCommand[]): Promise<void> {
   return apiFetch<void>(`${MY_MOCK_EXAMS}/attempts/${id}/submit`, {
     method: "POST",
-    body: answersBody(answers),
+    body: mockAnswersBody(answers),
   });
 }
 

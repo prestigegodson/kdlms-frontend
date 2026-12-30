@@ -5,6 +5,7 @@ import { getErrorMessage } from "@/api/client";
 import { searchTutors, type TutorCardData, type TutorSearch } from "@/api/publicTutors";
 import { getTutorFilters, LEARNER_LEVELS, type TutorFilters } from "@/api/teaching";
 import type { Page } from "@/api/types";
+import { PublicHeader } from "@/components/PublicHeader";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
@@ -13,13 +14,12 @@ import { Pagination } from "@/components/ui/Pagination";
 import { SearchInput } from "@/components/ui/SearchInput";
 import { Spinner } from "@/components/ui/Spinner";
 import { Switch } from "@/components/ui/Switch";
-import { ThemeSwitcher } from "@/components/ui/ThemeSwitcher";
 import { defaultTimezone } from "@/features/creators/creatorProfileDefaults";
 import { FilterCombobox } from "@/features/creators/public/FilterCombobox";
-import type {
-  FilterChanges,
-  FilterField,
-  FilterOption,
+import {
+  type FilterChanges,
+  filterField,
+  type FilterOption,
 } from "@/features/creators/public/filterOptions";
 import heroPhoto from "@/features/creators/public/find-a-tutor.jpg";
 import { TutorCard } from "@/features/creators/public/TutorCard";
@@ -28,7 +28,6 @@ import { clockTime, countryName, timezoneLabel } from "@/features/creators/teach
 import { DAYS, formatMinutes, toMinutes } from "@/features/virtualclass/scheduleUtils";
 import { MOBILE_QUERY, useMediaQuery } from "@/hooks/useMediaQuery";
 import { usePageParam } from "@/hooks/usePageParam";
-import { useAuthStore } from "@/stores/authStore";
 
 const LEVEL_OPTIONS: FilterOption[] = LEARNER_LEVELS.map(({ value, label }) => ({ value, label }));
 const DAY_OPTIONS: FilterOption[] = DAYS.map(({ value, label }) => ({
@@ -67,7 +66,6 @@ type Settled = { key: string } & (
 
 /** The public list of tutors (`/tutors`) - open to anyone, no login. The URL holds every filter. */
 export function TutorDirectoryPage() {
-  const user = useAuthStore((state) => state.user);
   const [searchParams, setSearchParams] = useSearchParams();
   const [pageParam, setPageIndex] = usePageParam();
   const pageIndex = Math.max(0, Math.floor(pageParam));
@@ -353,22 +351,7 @@ export function TutorDirectoryPage() {
 
   return (
     <div className="min-h-screen bg-slate-50">
-      <header className="sticky top-0 z-20 border-b border-slate-200 bg-white px-4 md:static md:px-6">
-        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between md:h-16">
-          <div className="flex items-center">
-            <img src="/favicon.svg" alt="" className="h-8 w-8" />
-            <span className="ml-2.5 font-display text-lg font-medium text-brand-800">KDLMS</span>
-          </div>
-          {!user && (
-            <Link
-              to="/login"
-              className="flex h-11 items-center px-1 text-sm font-medium text-brand-500 md:h-10 md:rounded-control md:border md:border-slate-300 md:px-4 md:text-slate-900 md:hover:border-brand-200 md:hover:bg-brand-50"
-            >
-              Sign in
-            </Link>
-          )}
-        </div>
-      </header>
+      <PublicHeader />
 
       <div
         className="relative h-[148px] overflow-hidden bg-brand-50 md:h-[248px]"
@@ -542,7 +525,6 @@ export function TutorDirectoryPage() {
               Sign up as a tutor
             </Link>
           </p>
-          <ThemeSwitcher className="mx-auto mt-6" />
         </div>
       </main>
 
@@ -565,21 +547,4 @@ export function TutorDirectoryPage() {
       )}
     </div>
   );
-}
-
-/** Fills in what a filter's value is called. */
-function filterField({
-  value = "",
-  valueLabel,
-  ...field
-}: Omit<FilterField, "value" | "valueLabel"> & {
-  value?: string;
-  valueLabel?: string;
-}): FilterField {
-  // A shared link can hold a choice that isn't offered; showing "Any" would hide that it applies.
-  const label =
-    valueLabel ??
-    field.options?.find((option) => option.value === value)?.label ??
-    (field.options ? "No longer listed" : "Selected");
-  return { ...field, value, valueLabel: value && label };
 }

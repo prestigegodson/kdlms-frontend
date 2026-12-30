@@ -90,6 +90,17 @@ describe("QuizRunner submit gate", () => {
     expect(screen.getByText("Question q2")).toBeInTheDocument();
   });
 
+  it("shows the question navigator only when there is more than one question", () => {
+    const props = { transport: transport(), onSubmitted: vi.fn(), onError: vi.fn() };
+    const { unmount } = render(<QuizRunner initialAttempt={attempt} {...props} />);
+    expect(screen.getByRole("group", { name: "Question navigator" })).toBeInTheDocument();
+    unmount();
+
+    render(<QuizRunner initialAttempt={{ ...attempt, questions: [choice("q1", 1)] }} {...props} />);
+    expect(screen.getByText("Question 1 of 1")).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Question navigator" })).not.toBeInTheDocument();
+  });
+
   it("submits with gaps from any question after a warning when they are allowed", async () => {
     const user = userEvent.setup();
     const quiz = transport();

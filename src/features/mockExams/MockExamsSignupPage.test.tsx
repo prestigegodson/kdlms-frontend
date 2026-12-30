@@ -20,13 +20,14 @@ const LEARNER: AuthenticatedUser = {
   emailVerified: false,
 };
 
-function renderPage() {
+function renderPage(state?: unknown) {
   const router = createMemoryRouter(
     [
-      { path: "/mock-exams", element: <MockExamsSignupPage /> },
+      { path: "/mock-exams/signup", element: <MockExamsSignupPage /> },
       { path: "/learner/mock-exams", element: <div>Learner mock exams</div> },
+      { path: "/learner/mock-exams/m1", element: <div>Mock 1</div> },
     ],
-    { initialEntries: ["/mock-exams"] },
+    { initialEntries: [{ pathname: "/mock-exams/signup", state }] },
   );
   render(<RouterProvider router={router} />);
 }
@@ -66,6 +67,20 @@ describe("MockExamsSignupPage", () => {
       captchaToken: null,
     });
     expect(authApi.login).toHaveBeenCalledWith("olu@learner.example", "LearnerPass123!", null);
+  });
+
+  it("returns to the mock the visitor came from", async () => {
+    vi.mocked(learnersApi.registerLearner).mockResolvedValue({ userId: "learner-1" });
+    vi.mocked(authApi.login).mockResolvedValue({
+      accessToken: "a",
+      refreshToken: "r",
+      user: LEARNER,
+    });
+
+    renderPage({ from: { pathname: "/learner/mock-exams/m1", search: "" } });
+    await fillAndSubmit();
+
+    expect(await screen.findByText("Mock 1")).toBeInTheDocument();
   });
 
   it("shows the server's message when registration is refused", async () => {

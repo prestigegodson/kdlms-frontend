@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { Eye } from "lucide-react";
 import { downloadFile } from "@/api/files";
 import type { AnswerCommand, PublicAnswerView, QuizAttemptView } from "@/api/publicTakeHomeQuiz";
@@ -43,6 +43,13 @@ export interface QuizPreviewModalProps {
   themeUnsaved?: boolean;
   /** Shown beside "Close preview". */
   extraAction?: ReactNode;
+  /** Opens on the first question instead of the start screen. */
+  skipIntro?: boolean;
+  /** Passed to the runner - see `QuizRunnerProps`. */
+  allowGaps?: boolean;
+  noun?: string;
+  /** Plays the video explaining a question that has one. */
+  renderExplanationVideo?: (questionId: string) => ReactNode;
   onClose: () => void;
 }
 
@@ -98,29 +105,28 @@ export function QuizPreviewModal({
   theme,
   themeUnsaved = false,
   extraAction,
+  skipIntro = false,
+  allowGaps,
+  noun,
+  renderExplanationVideo,
   onClose,
 }: QuizPreviewModalProps) {
   const { singular, plural } = useParticipantNoun();
-  const [stage, setStage] = useState<Stage>({ kind: "intro" });
-  const bufferKeyRef = useRef<string | null>(null);
-
-  // QuizRunner writes its localStorage buffer before every save - a preview's must never outlive it.
-  useEffect(
-    () => () => {
-      if (bufferKeyRef.current) clearPreviewBuffer(bufferKeyRef.current);
-    },
-    [],
-  );
-
   const playable = questions.filter((question) => question.interaction !== null || !isInteractive(question.questionType));
   const playableCount = playable.length;
   const totalPoints = playable.reduce((sum, question) => sum + (Number(question.points) || 0), 0);
   const minutes = timed && durationMinutes ? durationMinutes : null;
 
-  function start() {
-    if (bufferKeyRef.current) clearPreviewBuffer(bufferKeyRef.current);
+  const [stage, setStage] = useState<Stage>(() => (skipIntro ? newRun() : { kind: "intro" }));
+  const bufferKey = stage.kind === "running" ? stage.bufferKey : null;
+
+  // QuizRunner writes its localStorage buffer before every save - a preview's must never outlive it.
+  useEffect(() => {
+    if (bufferKey) return () => clearPreviewBuffer(bufferKey);
+  }, [bufferKey]);
+
+  function newRun(): Stage {
     const bufferKey = `preview:${crypto.randomUUID()}`;
-    bufferKeyRef.current = bufferKey;
     const quiz = toPreviewQuestions(questions, { shuffleQuestions, shuffleChoices }, Math.random, stimuli);
     const now = Date.now();
     const attempt: QuizAttemptView = {
@@ -131,11 +137,10 @@ export function QuizPreviewModal({
       serverTime: new Date(now).toISOString(),
     };
     const saved: { answers: Record<string, PublicAnswerView> } = { answers: {} };
-    setStage({ kind: "running", quiz, bufferKey, attempt, saved, transport: previewTransport(bufferKey, attempt, saved) });
+    return { kind: "running", quiz, bufferKey, attempt, saved, transport: previewTransport(bufferKey, attempt, saved) };
   }
 
   function finish(run: Extract<Stage, { kind: "running" }>) {
-    clearPreviewBuffer(run.bufferKey);
     setStage({
       kind: "done",
       result: scorePreview(run.quiz.questions, questions, run.saved.answers, run.quiz.stimuli),
@@ -184,7 +189,7 @@ export function QuizPreviewModal({
                   {questions.length - playableCount === 1 ? " is" : "s are"} left out of the preview.
                 </Alert>
               )}
-              <Button onClick={start} disabled={playableCount === 0}>
+              <Button onClick={() => setStage(newRun())} disabled={playableCount === 0}>
                 Start preview
               </Button>
             </div>
@@ -195,6 +200,8 @@ export function QuizPreviewModal({
               key={stage.bufferKey}
               initialAttempt={stage.attempt}
               transport={stage.transport}
+              allowGaps={allowGaps}
+              noun={noun}
               onSubmitted={() => finish(stage)}
               onError={() => finish(stage)}
             />
@@ -211,6 +218,7 @@ export function QuizPreviewModal({
                 stimuli={stage.result.stimuli}
                 renderImage={renderReviewImage}
                 perspective="self"
+                renderExplanationVideo={renderExplanationVideo}
               />
             </div>
           )}
@@ -218,7 +226,7 @@ export function QuizPreviewModal({
 
         <div className="flex flex-wrap justify-end gap-2">
           {stage.kind !== "intro" && (
-            <Button variant="secondary" onClick={() => setStage({ kind: "intro" })}>
+            <Button variant="secondary" onClick={() => setStage(skipIntro ? newRun() : { kind: "intro" })}>
               Start over
             </Button>
           )}

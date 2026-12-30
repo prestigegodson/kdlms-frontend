@@ -508,15 +508,17 @@ export function QuizRunner({
         )}
       </div>
 
-      <div className="mb-4">
-        <QuestionNavStrip
-          count={questions.length}
-          currentIndex={currentIndex}
-          answeredIndexes={answeredIndexes}
-          onSelect={goTo}
-          groups={[...groups.values()].map((group) => ({ first: group.first, last: group.last, name: group.name }))}
-        />
-      </div>
+      {questions.length > 1 && (
+        <div className="mb-4">
+          <QuestionNavStrip
+            count={questions.length}
+            currentIndex={currentIndex}
+            answeredIndexes={answeredIndexes}
+            onSelect={goTo}
+            groups={[...groups.values()].map((group) => ({ first: group.first, last: group.last, name: group.name }))}
+          />
+        </div>
+      )}
 
       {currentQuestion && (
         <div

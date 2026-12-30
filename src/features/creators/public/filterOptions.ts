@@ -24,6 +24,23 @@ export interface FilterField {
   changes: (value: string) => FilterChanges;
 }
 
+/** Fills in what a filter's value is called. */
+export function filterField({
+  value = "",
+  valueLabel,
+  ...field
+}: Omit<FilterField, "value" | "valueLabel"> & {
+  value?: string;
+  valueLabel?: string;
+}): FilterField {
+  // A shared link can hold a choice that isn't offered; showing "Any" would hide that it applies.
+  const label =
+    valueLabel ??
+    field.options?.find((option) => option.value === value)?.label ??
+    (field.options ? "No longer listed" : "Selected");
+  return { ...field, value, valueLabel: value && label };
+}
+
 /** Everyday names that aren't part of the listed one. */
 const ALIASES: Record<string, string[]> = {
   Mathematics: ["maths"],

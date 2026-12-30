@@ -17,6 +17,10 @@ export function newQuestionLink(examId: string, subjectId: string, passageId?: s
   return `${POOL}/questions/new?${params}`;
 }
 
+/** The new question page, filled in from an existing question. */
+export const duplicateQuestionLink = (id: string) =>
+  `${POOL}/questions/new?${new URLSearchParams({ from: id })}`;
+
 export function newPassageLink(examId: string, subjectId: string): string {
   return `${POOL}/passages/new?${new URLSearchParams({ exam: examId, subject: subjectId })}`;
 }

@@ -1,5 +1,5 @@
 import { ClipboardList, Plus } from "lucide-react";
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { getErrorMessage } from "@/api/client";
 import {
@@ -34,8 +34,13 @@ import {
 } from "@/components/ui/Table";
 import { TableSkeleton } from "@/components/ui/TableSkeleton";
 import { QUESTION_TYPE_LABELS } from "@/features/takeHomeQuizzes/editableQuestion";
-import { newQuestionLink, questionLink } from "../poolLinks";
+import { duplicateQuestionLink, newQuestionLink, questionLink } from "../poolLinks";
 import { MOCK_QUESTION_TYPES } from "../questionTypes";
+
+// Lazy-loaded because the quiz player pulls in every question type.
+const QuestionPreviewModal = lazy(() =>
+  import("./QuestionPreviewModal").then((module) => ({ default: module.QuestionPreviewModal })),
+);
 
 type State =
   | { kind: "loading" }
@@ -62,12 +67,13 @@ export function QuestionsPanel({ examId, subjectId }: QuestionsPanelProps) {
   const [state, setState] = useState<State>({ kind: "loading" });
   const [topics, setTopics] = useState<Topic[]>([]);
   const [retiring, setRetiring] = useState<MockQuestionSummary | null>(null);
+  const [previewing, setPreviewing] = useState<MockQuestionSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
-    listTopics(subjectId)
+    listTopics(examId, subjectId)
       .then((subject) => {
         if (!cancelled) setTopics(subject.topics);
       })
@@ -77,7 +83,7 @@ export function QuestionsPanel({ examId, subjectId }: QuestionsPanelProps) {
     return () => {
       cancelled = true;
     };
-  }, [subjectId]);
+  }, [examId, subjectId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -127,6 +133,8 @@ export function QuestionsPanel({ examId, subjectId }: QuestionsPanelProps) {
   function actions(question: MockQuestionSummary): ActionMenuItem[] {
     return [
       { label: "Edit", onSelect: () => void navigate(questionLink(question.id)) },
+      { label: "Preview", onSelect: () => setPreviewing(question) },
+      { label: "Duplicate", onSelect: () => void navigate(duplicateQuestionLink(question.id)) },
       question.status === "ACTIVE"
         ? { label: "Retire", onSelect: () => setRetiring(question) }
         : { label: "Reactivate", onSelect: () => void reactivate(question) },
@@ -257,6 +265,11 @@ export function QuestionsPanel({ examId, subjectId }: QuestionsPanelProps) {
         </>
       )}
 
+      {previewing && (
+        <Suspense fallback={null}>
+          <QuestionPreviewModal question={previewing.id} onClose={() => setPreviewing(null)} />
+        </Suspense>
+      )}
       {retiring && (
         <ConfirmDialog
           title="Retire this question?"

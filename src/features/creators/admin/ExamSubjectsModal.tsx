@@ -1,3 +1,4 @@
+import { ChevronDown } from "lucide-react";
 import { type FormEvent, useEffect, useState } from "react";
 import { getErrorMessage } from "@/api/client";
 import {
@@ -27,6 +28,7 @@ export function ExamSubjectsModal({ exam, onSaved, onClose }: ExamSubjectsModalP
     exam.subjects.map(({ id, optional }) => ({ id, optional })),
   );
   const [query, setQuery] = useState("");
+  const [selectedOnly, setSelectedOnly] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -47,7 +49,11 @@ export function ExamSubjectsModal({ exam, onSaved, onClose }: ExamSubjectsModalP
   // Subjects retired since they were added stay on the exam until unticked.
   const retired = exam.subjects.filter((subject) => subject.status === "RETIRED");
   const search = query.trim().toLowerCase();
-  const matches = (subject: { name: string }) => subject.name.toLowerCase().includes(search);
+  // Unticking the last one shows every subject again.
+  const showingSelected = selectedOnly && chosen.length > 0;
+  const matches = (subject: { id: string; name: string }) =>
+    subject.name.toLowerCase().includes(search) &&
+    (!showingSelected || chosen.some(({ id }) => id === subject.id));
   const shownActive = (active ?? []).filter(matches);
   const shownRetired = retired.filter(matches);
 
@@ -118,7 +124,22 @@ export function ExamSubjectsModal({ exam, onSaved, onClose }: ExamSubjectsModalP
         {active !== null && (
           <fieldset disabled={saving} className="min-w-0">
             <legend className="mb-2 text-sm font-medium text-slate-900">
-              {chosen.length === 0 ? "Any subject" : `${chosen.length} selected`}
+              {chosen.length === 0 ? (
+                "Any subject"
+              ) : (
+                <button
+                  type="button"
+                  aria-expanded={showingSelected}
+                  onClick={() => setSelectedOnly(!showingSelected)}
+                  className="inline-flex items-center gap-1 rounded text-brand-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 mobile:min-h-11"
+                >
+                  {chosen.length} selected
+                  <ChevronDown
+                    className={showingSelected ? "h-4 w-4 rotate-180" : "h-4 w-4"}
+                    aria-hidden
+                  />
+                </button>
+              )}
             </legend>
             <Input
               type="search"

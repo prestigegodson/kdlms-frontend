@@ -28,6 +28,7 @@ const MOCK: api.MockExam = {
   durationMinutes: 45,
   questionCount: 20,
   topics: [{ topicId: "t2", questionCount: 5 }],
+  free: true,
   status: "DRAFT",
 };
 
@@ -53,7 +54,7 @@ async function fill(label: string | RegExp, value: string) {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(api.listExams).mockResolvedValue([
-    { id: "e1", name: "JAMB", subjects: [{ id: "s1", name: "Physics" }] },
+    { id: "e1", name: "JAMB", subjects: [{ id: "s1", name: "Physics" }], subjectsSet: true },
   ]);
   vi.mocked(api.getTopicAvailability).mockResolvedValue({
     total: 50,
@@ -86,6 +87,7 @@ describe("MockEditorPage", () => {
     await fill("Total questions", "40");
     await fill(/Mechanics/, "10");
     expect(screen.getByText("10 from topics, 30 at random.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("switch", { name: "Free" }));
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(api.createMock).toHaveBeenCalledWith("e1", "s1", {
       title: "Mock 1",
@@ -93,6 +95,7 @@ describe("MockEditorPage", () => {
       durationMinutes: 60,
       questionCount: 40,
       topics: [{ topicId: "t1", questionCount: 10 }],
+      free: true,
     });
     await waitFor(() => expect(router.state.location.search).toBe("?exam=e1&subject=s1&tab=mocks"));
   });
@@ -101,6 +104,7 @@ describe("MockEditorPage", () => {
     vi.mocked(api.editMock).mockRejectedValue({});
     renderAt("m1");
     expect(await screen.findByLabelText(/Waves \(retired\)/)).toHaveValue(5);
+    await userEvent.click(screen.getByRole("switch", { name: "Free" }));
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(api.editMock).toHaveBeenCalledWith("m1", {
       title: "Mock 1",
@@ -108,6 +112,7 @@ describe("MockEditorPage", () => {
       durationMinutes: 45,
       questionCount: 20,
       topics: [{ topicId: "t2", questionCount: 5 }],
+      free: false,
     });
     expect(await screen.findByText("Couldn't save the mock exam.")).toBeInTheDocument();
   });

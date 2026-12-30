@@ -145,13 +145,16 @@ export function TeachingCatalogPage() {
                   label: "Set subjects",
                   onSelect: () => setDialog({ kind: "subjects", item }),
                 },
+                ...(item.subjects.some((subject) => subject.status === "ACTIVE")
+                  ? [
+                      {
+                        label: "Topics",
+                        onSelect: () => void navigate(`/admin/teaching-catalog/${item.id}/topics`),
+                      },
+                    ]
+                  : []),
               ]
-            : [
-                {
-                  label: "Topics",
-                  onSelect: () => void navigate(`/admin/teaching-catalog/${item.id}/topics`),
-                },
-              ]),
+            : []),
           rename,
           { label: "Retire", onSelect: () => setDialog({ kind: "retire", item }) },
         ];

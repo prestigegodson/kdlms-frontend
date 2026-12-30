@@ -11,6 +11,7 @@ import {
   listPassages,
   listTopics,
   MAX_MOCK_EXAM_IMAGES,
+  type MockQuestion,
   type MockQuestionInput,
   type MockQuestionType,
 } from "@/api/mockExams";
@@ -24,7 +25,6 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { Select } from "@/components/ui/Select";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { ChoiceOptionsField } from "@/features/takeHomeQuizzes/components/ChoiceOptionsField";
-import { FillInTheGapField } from "@/features/takeHomeQuizzes/components/FillInTheGapField";
 import {
   blankQuestion,
   type EditableQuestion,
@@ -32,7 +32,9 @@ import {
   toQuestionCommand,
 } from "@/features/takeHomeQuizzes/editableQuestion";
 import { pluginFor } from "@/features/takeHomeQuizzes/interactions/registry";
+import { AcceptedAnswersField } from "../interactions/shared/AcceptedAnswersField";
 import { ExplanationVideoField } from "./components/ExplanationVideoField";
+import { QuestionPreviewModal } from "./components/QuestionPreviewModal";
 import { toEditable } from "./editableMockQuestion";
 import { pairName, poolLink } from "./poolLinks";
 import { MOCK_QUESTION_TYPES } from "./questionTypes";
@@ -54,6 +56,8 @@ interface Loaded {
   passageId: string;
   explanation: string;
   videoFileId: string | null;
+  /** True for a copy of a question whose video stays with the original. */
+  videoNotCopied: boolean;
   topics: Choice[];
   passages: Choice[];
 }
@@ -89,41 +93,56 @@ function withCurrent(choices: Choice[], current: Choice | null): Choice[] {
   return !current || choices.some(({ id }) => id === current.id) ? choices : [current, ...choices];
 }
 
+/** A copy's options are new, so the server gives them their own ids. */
+function toCopy(question: MockQuestion): EditableQuestion {
+  const copy = toEditable(question);
+  return {
+    ...copy,
+    id: null,
+    options: copy.options.map((option) => ({ ...option, id: null })),
+    explanationVideoFileId: null,
+  };
+}
+
 /** Null when a new question's exam and subject can't be used. */
 async function loadEditor(
   questionId: string | undefined,
   newExamId: string,
   newSubjectId: string,
   newPassageId: string,
+  copiedId: string,
 ): Promise<Loaded | null> {
-  const [exams, saved] = await Promise.all([
-    listExams(),
-    questionId ? getQuestion(questionId) : null,
-  ]);
-  const examId = saved?.examId ?? newExamId;
-  const subjectId = saved?.subjectId ?? newSubjectId;
+  const sourceId = questionId ?? copiedId;
+  const [exams, source] = await Promise.all([listExams(), sourceId ? getQuestion(sourceId) : null]);
+  const saved = questionId ? source : null;
+  const examId = source?.examId ?? newExamId;
+  const subjectId = source?.subjectId ?? newSubjectId;
   const pair = pairName(exams, examId, subjectId);
   if (!saved && !pair) return null;
 
-  const passageId = saved ? (saved.passageId ?? "") : newPassageId;
+  const passageId = source ? (source.passageId ?? "") : newPassageId;
   const [topics, passages, newPassage] = await Promise.all([
-    // A retired subject's topics can't be listed, but its questions can still be corrected.
-    pair ? listTopics(subjectId).then((subject) => subject.topics) : [],
+    // The topics of a subject the exam no longer covers can't be listed, but its questions can still be corrected.
+    pair ? listTopics(examId, subjectId).then((subject) => subject.topics) : [],
     listPassages(examId, subjectId, 0, PASSAGE_CHOICES),
-    newPassageId && !saved ? getPassage(newPassageId) : null,
+    newPassageId && !source ? getPassage(newPassageId) : null,
   ]);
-  const passageTitle = saved?.passageTitle ?? newPassage?.title ?? "";
+  const passageTitle = source?.passageTitle ?? newPassage?.title ?? "";
+  const activeTopics = topics.filter((topic) => topic.status === "ACTIVE");
+  // A new question can't have a retired topic, so a copy doesn't keep one.
+  const copiedTopicId = activeTopics.find((topic) => topic.id === source?.topicId)?.id;
   return {
     examId,
     subjectId,
     pair,
-    question: saved ? toEditable(saved) : blankQuestion(),
-    topicId: saved?.topicId ?? "",
+    question: saved ? toEditable(saved) : source ? toCopy(source) : blankQuestion(),
+    topicId: (saved ? saved.topicId : copiedTopicId) ?? "",
     passageId,
-    explanation: saved?.explanation ?? "",
+    explanation: source?.explanation ?? "",
     videoFileId: saved?.explanationVideoFileId ?? null,
+    videoNotCopied: !saved && Boolean(source?.explanationVideoFileId),
     topics: withCurrent(
-      topics.filter((topic) => topic.status === "ACTIVE"),
+      activeTopics,
       saved?.topicId
         ? { id: saved.topicId, name: `${saved.topicName ?? "Topic"}${pair ? " (retired)" : ""}` }
         : null,
@@ -135,18 +154,19 @@ async function loadEditor(
   };
 }
 
-/** Adds a question to the exam and subject in the URL, or edits an existing one. */
+/** Adds a question to the exam and subject in the URL, adds a copy of the one in `from`, or edits an existing one. */
 export function QuestionEditorPage() {
   const { questionId } = useParams();
   const [params] = useSearchParams();
   const examId = params.get("exam") ?? "";
   const subjectId = params.get("subject") ?? "";
   const passageId = params.get("passage") ?? "";
+  const copiedId = params.get("from") ?? "";
   const [state, setState] = useState<State>({ kind: "loading" });
 
   useEffect(() => {
     let cancelled = false;
-    loadEditor(questionId, examId, subjectId, passageId)
+    loadEditor(questionId, examId, subjectId, passageId, copiedId)
       .then((editor) => {
         if (cancelled) return;
         setState(
@@ -166,14 +186,14 @@ export function QuestionEditorPage() {
     return () => {
       cancelled = true;
     };
-  }, [questionId, examId, subjectId, passageId]);
+  }, [questionId, examId, subjectId, passageId, copiedId]);
 
   const editor = state.kind === "loaded" ? state.editor : null;
 
   return (
     <div className="max-w-4xl space-y-6">
       <PageHeader
-        title={questionId ? "Edit question" : "Add question"}
+        title={questionId ? "Edit question" : copiedId ? "Duplicate question" : "Add question"}
         description={editor?.pair}
         backTo={editor ? poolLink(editor.examId, editor.subjectId) : "/admin/mock-exams"}
         backLabel="Back to questions"
@@ -195,6 +215,7 @@ function QuestionForm({ questionId, editor }: { questionId?: string; editor: Loa
   const [uploading, setUploading] = useState(false);
   // An uploaded video no question has yet. The server deletes a saved one once it is replaced.
   const unsavedVideo = useRef<string | null>(null);
+  const [previewing, setPreviewing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const list = poolLink(editor.examId, editor.subjectId);
@@ -261,128 +282,164 @@ function QuestionForm({ questionId, editor }: { questionId?: string; editor: Loa
   }
 
   return (
-    <form onSubmit={submit} className="space-y-4">
-      <Card className="space-y-4">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <FormField label="Question type" htmlFor="question-type">
-            <Select
-              id="question-type"
-              value={question.questionType}
-              onChange={(event) => changeType(event.target.value as MockQuestionType)}
-            >
-              {MOCK_QUESTION_TYPES.map((type) => (
-                <option key={type} value={type}>
-                  {QUESTION_TYPE_LABELS[type]}
-                </option>
-              ))}
-            </Select>
-          </FormField>
-          <FormField label="Points" htmlFor="question-points">
-            <Input
-              id="question-points"
-              type="number"
-              required
-              min={0.01}
-              max={999.99}
-              step={0.01}
-              value={question.points}
-              onChange={(event) => update({ points: event.target.value })}
+    <>
+      <form onSubmit={submit} className="space-y-4">
+        <Card className="space-y-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <FormField label="Question type" htmlFor="question-type">
+              <Select
+                id="question-type"
+                value={question.questionType}
+                onChange={(event) => changeType(event.target.value as MockQuestionType)}
+              >
+                {MOCK_QUESTION_TYPES.map((type) => (
+                  <option key={type} value={type}>
+                    {QUESTION_TYPE_LABELS[type]}
+                  </option>
+                ))}
+              </Select>
+            </FormField>
+            <FormField label="Points" htmlFor="question-points">
+              <Input
+                id="question-points"
+                type="number"
+                required
+                min={0.01}
+                max={999.99}
+                step={0.01}
+                value={question.points}
+                onChange={(event) => update({ points: event.target.value })}
+              />
+            </FormField>
+            <FormField label="Topic (optional)" htmlFor="question-topic">
+              <Select
+                id="question-topic"
+                value={topicId}
+                onChange={(event) => setTopicId(event.target.value)}
+              >
+                <option value="">No topic</option>
+                {editor.topics.map(({ id, name }) => (
+                  <option key={id} value={id}>
+                    {name}
+                  </option>
+                ))}
+              </Select>
+            </FormField>
+            <FormField label="Passage (optional)" htmlFor="question-passage">
+              <Select
+                id="question-passage"
+                value={passageId}
+                onChange={(event) => setPassageId(event.target.value)}
+              >
+                <option value="">No passage</option>
+                {editor.passages.map(({ id, name }) => (
+                  <option key={id} value={id}>
+                    {name}
+                  </option>
+                ))}
+              </Select>
+            </FormField>
+          </div>
+          <FormField label="Question" htmlFor="question-prompt">
+            <RichTextField
+              id="question-prompt"
+              value={question.prompt}
+              onChange={(prompt) => update({ prompt })}
+              allowImages
+              allowTables
+              maxImages={MAX_MOCK_EXAM_IMAGES}
+              ariaLabel="Question"
             />
           </FormField>
-          <FormField label="Topic (optional)" htmlFor="question-topic">
-            <Select
-              id="question-topic"
-              value={topicId}
-              onChange={(event) => setTopicId(event.target.value)}
-            >
-              <option value="">No topic</option>
-              {editor.topics.map(({ id, name }) => (
-                <option key={id} value={id}>
-                  {name}
-                </option>
-              ))}
-            </Select>
+          {question.interaction ? (
+            <PartsFields question={question} onChange={(interaction) => update({ interaction })} />
+          ) : question.questionType === "FILL_IN_THE_GAP" ? (
+            <AcceptedAnswersField
+              id="accepted-answers"
+              label="Accepted answers"
+              answers={question.answerKeys.map((key) => key.expectedAnswer)}
+              onChange={(answers) =>
+                update({
+                  answerKeys: answers.map((expectedAnswer) => ({
+                    key: crypto.randomUUID(),
+                    id: null,
+                    expectedAnswer,
+                  })),
+                })
+              }
+              disabled={false}
+            />
+          ) : (
+            <ChoiceOptionsField
+              questionType={question.questionType as "SINGLE_CHOICE" | "MULTI_CHOICE"}
+              options={question.options}
+              onChange={(options) => update({ options })}
+              groupName={question.key}
+            />
+          )}
+        </Card>
+        <Card className="space-y-4">
+          <div>
+            <h2 className="text-base font-semibold text-slate-900">
+              Answer explanation (optional)
+            </h2>
+            <p className="mt-0.5 text-sm text-slate-500">Learners see this after they submit.</p>
+          </div>
+          <FormField label="Explanation" htmlFor="question-explanation">
+            <RichTextField
+              id="question-explanation"
+              value={explanation}
+              onChange={setExplanation}
+              allowImages
+              allowTables
+              maxImages={MAX_MOCK_EXAM_IMAGES}
+              ariaLabel="Explanation"
+            />
           </FormField>
-          <FormField label="Passage (optional)" htmlFor="question-passage">
-            <Select
-              id="question-passage"
-              value={passageId}
-              onChange={(event) => setPassageId(event.target.value)}
-            >
-              <option value="">No passage</option>
-              {editor.passages.map(({ id, name }) => (
-                <option key={id} value={id}>
-                  {name}
-                </option>
-              ))}
-            </Select>
-          </FormField>
+          {editor.videoNotCopied && !videoFileId && (
+            <Alert variant="info">
+              The original&apos;s video isn&apos;t copied. Upload it again if this question needs
+              it.
+            </Alert>
+          )}
+          <ExplanationVideoField
+            fileId={videoFileId}
+            onChange={changeVideo}
+            onUploadingChange={setUploading}
+            disabled={saving}
+          />
+        </Card>
+        {error && <Alert variant="error">{error}</Alert>}
+        <div className="flex justify-end gap-2">
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={saving}
+            onClick={() => void navigate(list)}
+          >
+            Cancel
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={saving || uploading}
+            onClick={() => setPreviewing(true)}
+          >
+            Preview
+          </Button>
+          <Button type="submit" loading={saving} disabled={uploading}>
+            Save
+          </Button>
         </div>
-        <FormField label="Question" htmlFor="question-prompt">
-          <RichTextField
-            id="question-prompt"
-            value={question.prompt}
-            onChange={(prompt) => update({ prompt })}
-            allowImages
-            allowTables
-            maxImages={MAX_MOCK_EXAM_IMAGES}
-            ariaLabel="Question"
-          />
-        </FormField>
-        {question.interaction ? (
-          <PartsFields question={question} onChange={(interaction) => update({ interaction })} />
-        ) : question.questionType === "FILL_IN_THE_GAP" ? (
-          <FillInTheGapField
-            answerKeys={question.answerKeys}
-            onChange={(answerKeys) => update({ answerKeys })}
-          />
-        ) : (
-          <ChoiceOptionsField
-            questionType={question.questionType as "SINGLE_CHOICE" | "MULTI_CHOICE"}
-            options={question.options}
-            onChange={(options) => update({ options })}
-            groupName={question.key}
-          />
-        )}
-      </Card>
-      <Card className="space-y-4">
-        <div>
-          <h2 className="text-base font-semibold text-slate-900">Answer explanation (optional)</h2>
-          <p className="mt-0.5 text-sm text-slate-500">Learners see this after they submit.</p>
-        </div>
-        <FormField label="Explanation" htmlFor="question-explanation">
-          <RichTextField
-            id="question-explanation"
-            value={explanation}
-            onChange={setExplanation}
-            allowImages
-            allowTables
-            maxImages={MAX_MOCK_EXAM_IMAGES}
-            ariaLabel="Explanation"
-          />
-        </FormField>
-        <ExplanationVideoField
-          fileId={videoFileId}
-          onChange={changeVideo}
-          onUploadingChange={setUploading}
-          disabled={saving}
+      </form>
+      {previewing && (
+        <QuestionPreviewModal
+          question={{ ...question, explanation, explanationVideoFileId: videoFileId }}
+          passageId={passageId}
+          onClose={() => setPreviewing(false)}
         />
-      </Card>
-      {error && <Alert variant="error">{error}</Alert>}
-      <div className="flex justify-end gap-2">
-        <Button
-          type="button"
-          variant="secondary"
-          disabled={saving}
-          onClick={() => void navigate(list)}
-        >
-          Cancel
-        </Button>
-        <Button type="submit" loading={saving} disabled={uploading}>
-          Save
-        </Button>
-      </div>
-    </form>
+      )}
+    </>
   );
 }
 

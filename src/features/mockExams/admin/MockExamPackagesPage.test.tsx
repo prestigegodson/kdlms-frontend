@@ -47,8 +47,8 @@ describe("MockExamPackagesPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(api.listExams).mockResolvedValue([
-      { ...WAEC, subjects: [] },
-      { ...JAMB, subjects: [] },
+      { ...WAEC, subjects: [], subjectsSet: false },
+      { ...JAMB, subjects: [], subjectsSet: false },
     ]);
   });
 

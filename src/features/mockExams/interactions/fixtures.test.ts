@@ -6,7 +6,7 @@ interface Fixture {
   description: string;
   type: string;
   config: object;
-  response: PartsResponse;
+  response: PartsResponse | { order: string[] };
   points: string;
   awarded: string;
   correct: string[];
@@ -19,7 +19,7 @@ const FIXTURES = import.meta.glob<Fixture>(
 );
 
 it("finds the shared fixtures", () => {
-  expect(new Set(Object.values(FIXTURES).map(({ type }) => type)).size).toBe(4);
+  expect(new Set(Object.values(FIXTURES).map(({ type }) => type)).size).toBe(5);
 });
 
 it.each(Object.values(FIXTURES))("$type: $description", (fixture) => {

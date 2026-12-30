@@ -1,5 +1,5 @@
 import { type FormEvent, useState } from "react";
-import { Link, Navigate, useNavigate } from "react-router";
+import { Link, Navigate, useLocation, useNavigate } from "react-router";
 import { getErrorMessage } from "@/api/client";
 import { registerLearner } from "@/api/learners";
 import { can } from "@/auth/permissions";
@@ -17,8 +17,8 @@ import { useAuthStore } from "@/stores/authStore";
 const LEARNER_MOCK_EXAMS_PATH = "/learner/mock-exams";
 
 /**
- * Public learner sign-up. On success the learner is signed in straight away and lands on Mock
- * exams, where a banner asks them to verify their email - every write is refused server-side until
+ * Public learner sign-up. On success the learner is signed in straight away and lands on the mock
+ * they came from (`state.from`, as `LoginPage` has it) or Mock exams, where a banner asks them to verify their email - every write is refused server-side until
  * they do. A CAPTCHA token is single-use, so the widget is remounted after every failed submit.
  */
 export function MockExamsSignupPage() {
@@ -27,6 +27,8 @@ export function MockExamsSignupPage() {
   const login = useAuthStore((state) => state.login);
   const loginWithGoogle = useAuthStore((state) => state.loginWithGoogle);
   const navigate = useNavigate();
+  const from = (useLocation().state as { from?: { pathname: string } } | null)?.from;
+  const destination = from?.pathname ?? LEARNER_MOCK_EXAMS_PATH;
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
@@ -41,7 +43,7 @@ export function MockExamsSignupPage() {
     return null;
   }
   if (can.viewMockExams(user?.role)) {
-    return <Navigate to={LEARNER_MOCK_EXAMS_PATH} replace />;
+    return <Navigate to={destination} replace />;
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -52,7 +54,7 @@ export function MockExamsSignupPage() {
       await registerLearner({ email, password, firstName, lastName, captchaToken });
       // Learners always sign in on the platform's own host, never a school subdomain.
       await login(email, password, null);
-      navigate(LEARNER_MOCK_EXAMS_PATH, { replace: true });
+      navigate(destination, { replace: true });
     } catch (err) {
       setError(getErrorMessage(err, "We couldn't create your account. Please try again."));
       setSubmitting(false);
@@ -67,12 +69,9 @@ export function MockExamsSignupPage() {
     try {
       const signedIn = await loginWithGoogle(idToken, "LEARNER_SIGNUP", null);
       // A Google account already linked to another kind of account is simply signed in to it.
-      navigate(
-        can.viewMockExams(signedIn.role) ? LEARNER_MOCK_EXAMS_PATH : homePathForRole(signedIn.role),
-        {
-          replace: true,
-        },
-      );
+      navigate(can.viewMockExams(signedIn.role) ? destination : homePathForRole(signedIn.role), {
+        replace: true,
+      });
     } catch (err) {
       setError(getErrorMessage(err, "We couldn't sign you up with Google. Please try again."));
       setSubmitting(false);
@@ -156,7 +155,7 @@ export function MockExamsSignupPage() {
         Already have an account?{" "}
         <Link
           to="/login"
-          state={{ from: { pathname: LEARNER_MOCK_EXAMS_PATH, search: "" } }}
+          state={{ from: { pathname: destination, search: "" } }}
           className="font-medium text-brand-500 hover:text-brand-600"
         >
           Sign in

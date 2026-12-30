@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -61,9 +61,11 @@ const save = () => userEvent.click(screen.getByRole("button", { name: "Save" }))
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(api.listExams).mockResolvedValue([
-    { id: "e1", name: "JAMB", subjects: [{ id: "s1", name: "Physics" }] },
+    { id: "e1", name: "JAMB", subjects: [{ id: "s1", name: "Physics" }], subjectsSet: true },
   ]);
   vi.mocked(api.listTopics).mockResolvedValue({
+    examId: "e1",
+    examName: "JAMB",
     subjectId: "s1",
     subjectName: "Physics",
     topics: [
@@ -91,7 +93,10 @@ describe("QuestionEditorPage", () => {
     await userEvent.selectOptions(await screen.findByLabelText("Question type"), "Fill in the gap");
     expect(screen.queryByRole("option", { name: "Waves" })).not.toBeInTheDocument();
     await userEvent.selectOptions(screen.getByLabelText("Topic (optional)"), "Mechanics");
-    await userEvent.type(screen.getByLabelText("Expected answer"), "9.8");
+    await userEvent.type(
+      screen.getByLabelText("Accepted answers"),
+      "9.8{Enter}nine point eight{Enter}",
+    );
     await save();
     expect(await screen.findByText("Couldn't save the question.")).toBeInTheDocument();
 
@@ -105,7 +110,7 @@ describe("QuestionEditorPage", () => {
       prompt: "<p></p>",
       points: 1,
       options: [],
-      acceptedAnswers: ["9.8"],
+      acceptedAnswers: ["9.8", "nine point eight"],
       explanation: "<p></p>",
       explanationVideoFileId: null,
     });
@@ -160,6 +165,83 @@ describe("QuestionEditorPage", () => {
       explanation: "<p></p>",
       explanationVideoFileId: null,
     });
+  });
+
+  it("saves a copy as a new question, without the retired topic or the video", async () => {
+    vi.mocked(api.getQuestion).mockResolvedValue({
+      ...SAVED,
+      explanation: "<p>Why</p>",
+      explanationVideoFileId: "v1",
+    });
+    vi.mocked(api.createQuestion).mockResolvedValue(SAVED);
+    renderAt("questions/new?from=q1");
+    expect(await screen.findByText(/video isn't copied/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Topic (optional)")).toHaveDisplayValue("No topic");
+    await save();
+    expect(api.editQuestion).not.toHaveBeenCalled();
+    expect(api.createQuestion).toHaveBeenCalledWith("e1", "s1", {
+      topicId: null,
+      passageId: "p9",
+      type: "SINGLE_CHOICE",
+      prompt: "<p>Unit of force?</p>",
+      points: 2,
+      options: [
+        { id: null, label: "<p>Newton</p>", correct: true },
+        { id: null, label: "<p>Joule</p>", correct: false },
+      ],
+      acceptedAnswers: [],
+      explanation: "<p>Why</p>",
+      explanationVideoFileId: null,
+    });
+  });
+
+  it("keeps an active topic on a copy", async () => {
+    vi.mocked(api.getQuestion).mockResolvedValue({
+      ...SAVED,
+      topicId: "t1",
+      topicName: "Mechanics",
+    });
+    renderAt("questions/new?from=q1");
+    expect(await screen.findByLabelText("Topic (optional)")).toHaveDisplayValue("Mechanics");
+  });
+
+  it("previews unsaved changes with the passage, saving nothing", async () => {
+    vi.mocked(api.getPassage).mockResolvedValue({
+      id: "p1",
+      examId: "e1",
+      subjectId: "s1",
+      title: "Bees",
+      body: "<p>Bees make honey</p>",
+    });
+    renderAt("questions/q1");
+    await userEvent.selectOptions(await screen.findByLabelText("Passage (optional)"), "Bees");
+    const points = screen.getByLabelText("Points");
+    await userEvent.clear(points);
+    await userEvent.type(points, "7");
+    await userEvent.click(screen.getByRole("button", { name: "Preview" }));
+    const preview = await screen.findByRole("dialog", { name: "Preview question" });
+    expect((await within(preview).findAllByText("Bees make honey")).length).toBeGreaterThan(0);
+    expect(within(preview).getByText(/7 (points|pts)/)).toBeInTheDocument();
+    await userEvent.click(within(preview).getByRole("button", { name: "Close preview" }));
+    expect(screen.getByLabelText("Points")).toHaveValue(7);
+    expect(api.editQuestion).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    "Fill in the gap",
+    "Multiple gaps",
+    "Pick from groups",
+    "Gaps on a picture",
+    "Plot points",
+  ])("previews an unfinished %s question", async (type) => {
+    renderAt("questions/new?exam=e1&subject=s1");
+    await userEvent.selectOptions(await screen.findByLabelText("Question type"), type);
+    await userEvent.click(screen.getByRole("button", { name: "Preview" }));
+    const preview = await screen.findByRole("dialog", { name: "Preview question" });
+    await userEvent.click(await within(preview).findByRole("button", { name: "Submit" }));
+    const confirm = await screen.findByRole("dialog", { name: "Submit mock exam?" });
+    await userEvent.click(within(confirm).getByRole("button", { name: "Submit mock exam" }));
+    expect(await within(preview).findByText(/would score 0 of 1 points/)).toBeInTheDocument();
   });
 
   it("leaves one correct option when multiple choice becomes single choice", async () => {

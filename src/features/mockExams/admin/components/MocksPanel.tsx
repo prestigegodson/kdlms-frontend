@@ -133,6 +133,11 @@ export function MocksPanel({ examId, subjectId }: MocksPanelProps) {
                       >
                         {mock.title}
                       </Link>
+                      {mock.free && (
+                        <Badge variant="info" className="ml-2">
+                          Free
+                        </Badge>
+                      )}
                     </TableCell>
                     <TableCell label="Questions">{mock.questionCount}</TableCell>
                     <TableCell label="Minutes">{mock.durationMinutes}</TableCell>

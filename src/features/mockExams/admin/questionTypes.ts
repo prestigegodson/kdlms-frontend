@@ -8,4 +8,5 @@ export const MOCK_QUESTION_TYPES: MockQuestionType[] = [
   "PICK_FROM_GROUPS",
   "IMAGE_GAP",
   "PLOT_POINTS",
+  "SEQUENCE",
 ];

@@ -14,6 +14,11 @@ export function failedQuestionsPath(topicId: string, examId: string, subjectId: 
   return `/learner/mock-exams/topics/${topicId}?${new URLSearchParams({ exam: examId, subject: subjectId })}`;
 }
 
+/** A mock's page in the learner portal. */
+export function learnerMockPath(mockId: string): string {
+  return `/learner/mock-exams/${mockId}`;
+}
+
 export function mockAttemptPath(attemptId: string): string {
   return `/learner/mock-exams/attempts/${attemptId}`;
 }

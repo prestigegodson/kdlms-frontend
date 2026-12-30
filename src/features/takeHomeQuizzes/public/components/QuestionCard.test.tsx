@@ -63,6 +63,23 @@ describe("QuestionCard", () => {
     expect(screen.getByRole("radio", { name: "Option 1" })).toBeInTheDocument();
   });
 
+  it("names the question for screen readers without showing its number", () => {
+    const question = questionWithOptions([{ id: "opt-a", position: 1, label: "<p>Triangle</p>" }]);
+
+    render(
+      <QuestionCard
+        question={question}
+        answer={undefined}
+        answered={false}
+        onChange={onChange}
+        renderImage={renderImage}
+      />,
+    );
+
+    expect(screen.queryByText("1")).not.toBeInTheDocument();
+    expect(screen.getByRole("group", { name: /Question 1:/ })).toBeInTheDocument();
+  });
+
   it("hides the radio and selects an option when its text is clicked", () => {
     const question = questionWithOptions([
       { id: "opt-a", position: 1, label: "<p>Triangle</p>" },

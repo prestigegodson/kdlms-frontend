@@ -83,15 +83,33 @@ describe("TeachingCatalogPage", () => {
     expect(teachingApi.listCatalogItems).toHaveBeenCalledTimes(2);
   });
 
-  it("opens an active subject's topics", async () => {
+  it("opens the topics of an exam with subjects set", async () => {
+    vi.mocked(teachingApi.listCatalogItems).mockResolvedValue(
+      page([
+        item({
+          id: "e1",
+          kind: "EXAM",
+          name: "JAMB",
+          subjects: [{ id: "s1", name: "Physics", status: "ACTIVE", optional: false }],
+        }),
+      ]),
+    );
     const router = renderPage();
-    await choose("Physics", "Topics");
-    expect(router.state.location.pathname).toBe("/admin/teaching-catalog/s1/topics");
+    await choose("JAMB", "Topics");
+    expect(router.state.location.pathname).toBe("/admin/teaching-catalog/e1/topics");
   });
 
   it.each([
-    ["an exam", item({ kind: "EXAM" })],
-    ["a retired subject", item({ status: "RETIRED" })],
+    ["a subject", item()],
+    ["an exam without subjects", item({ kind: "EXAM" })],
+    [
+      "an exam whose subjects are retired",
+      item({
+        kind: "EXAM",
+        subjects: [{ id: "s9", name: "Latin", status: "RETIRED", optional: false }],
+      }),
+    ],
+    ["a retired exam", item({ kind: "EXAM", status: "RETIRED" })],
     ["a suggestion", item({ status: "PENDING" })],
   ])("offers no topics for %s", async (_what, other) => {
     vi.mocked(teachingApi.listCatalogItems).mockResolvedValue(page([other]));
@@ -218,6 +236,44 @@ describe("TeachingCatalogPage", () => {
       { id: "s1", optional: true },
       { id: "s2", optional: false },
     ]);
+  });
+
+  it("shows only an exam's selected subjects when their count is clicked", async () => {
+    vi.mocked(teachingApi.getTutorFilters).mockResolvedValue({
+      subjects: [
+        { id: "s1", name: "Physics" },
+        { id: "s2", name: "French" },
+      ],
+      exams: [],
+      countries: [],
+    });
+    const jamb = item({
+      id: "e1",
+      kind: "EXAM",
+      name: "JAMB",
+      subjects: [
+        { id: "s1", name: "Physics", status: "ACTIVE", optional: true },
+        { id: "s9", name: "Latin", status: "RETIRED", optional: false },
+      ],
+    });
+    vi.mocked(teachingApi.listCatalogItems).mockResolvedValue(page([jamb]));
+    renderPage();
+    await userEvent.click(screen.getByRole("tab", { name: "Exams" }));
+    await choose("JAMB", "Set subjects");
+
+    await userEvent.click(await screen.findByRole("button", { name: "2 selected" }));
+    expect(screen.getByRole("checkbox", { name: "Physics" })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: /^Latin ?Retired$/ })).toBeChecked();
+    expect(screen.queryByRole("checkbox", { name: "French" })).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "2 selected" }));
+    expect(screen.getByRole("checkbox", { name: "French" })).not.toBeChecked();
+
+    await userEvent.click(screen.getByRole("button", { name: "2 selected" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Physics" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: /^Latin ?Retired$/ }));
+    expect(within(screen.getByRole("dialog")).getByText("Any subject")).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "French" })).toBeInTheDocument();
   });
 
   it("steps back a page when the last item on it is retired", async () => {

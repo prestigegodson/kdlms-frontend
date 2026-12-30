@@ -86,18 +86,12 @@ export function QuestionCard({ question, answer, answered, onChange, renderImage
   return (
     <fieldset className="min-w-0 rounded-card border border-slate-200 bg-white p-4 sm:p-6">
       <legend className="float-left flex w-full items-start justify-between gap-3 text-left">
-        <span className="flex min-w-0 items-start gap-3">
-          <span
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-500 font-display text-base font-semibold text-white mb-2"
-            aria-hidden="true"
-          >
-            {question.position}
-          </span>
+        <span className="min-w-0">
           <span className="sr-only">Question {question.position}:</span>
           <RichContent
             html={question.prompt}
             renderImage={(fileId, alt) => renderImage(fileId, alt, "prompt")}
-            className="min-w-0 space-y-2 break-words pt-1 font-display text-lg font-semibold text-slate-900"
+            className="space-y-2 break-words pb-2 font-display text-lg font-semibold text-slate-900"
           />
         </span>
         <span className="flex shrink-0 items-center gap-1.5 pt-1.5 text-xs font-medium text-slate-500">

@@ -132,6 +132,7 @@ import {
   MockExamPassageRoute,
   MockExamQuestionRoute,
 } from "@/routes/MockExamEditorRoutes";
+import { PublicMockExamRoute } from "@/routes/PublicMockExamRoute";
 import { NewsletterEditorRoute } from "@/routes/NewsletterEditorRoute";
 import { RequireRole } from "@/routes/RequireRole";
 import { TakeHomeQuizEditorRoute } from "@/routes/TakeHomeQuizEditorRoute";
@@ -149,9 +150,10 @@ import { LearnerMockExamsPage } from "@/features/mockExams/LearnerMockExamsPage"
 import { MockExamAttemptPage } from "@/features/mockExams/MockExamAttemptPage";
 import { FailedQuestionsPage } from "@/features/mockExams/FailedQuestionsPage";
 import { MockExamStartPage } from "@/features/mockExams/MockExamStartPage";
+import { MockExamDirectoryPage } from "@/features/mockExams/public/MockExamDirectoryPage";
 import { MockExamsSignupPage } from "@/features/mockExams/MockExamsSignupPage";
 import { QuestionPoolPage } from "@/features/mockExams/admin/QuestionPoolPage";
-import { SubjectTopicsPage } from "@/features/mockExams/admin/SubjectTopicsPage";
+import { ExamTopicsPage } from "@/features/mockExams/admin/ExamTopicsPage";
 import { ClockInPage } from "@/features/staffAttendance/pages/ClockInPage";
 import { GatePage } from "@/features/staffAttendance/pages/GatePage";
 import { StaffDetailPage } from "@/features/staffAttendance/pages/StaffDetailPage";
@@ -200,8 +202,9 @@ export const routes: RouteObject[] = [
       { path: "tutor/complete-profile", element: <CompleteProfilePage /> },
       { path: "creators/signup", element: <RedirectOldCreatorUrl /> },
       { path: "creator/*", element: <RedirectOldCreatorUrl /> },
-      // Public learner sign-up - deliberately not linked from anywhere until learners can take a mock.
-      { path: "mock-exams", element: <MockExamsSignupPage /> },
+      { path: "mock-exams", element: <MockExamDirectoryPage /> },
+      { path: "mock-exams/signup", element: <MockExamsSignupPage /> },
+      { path: "mock-exams/:mockId", element: <PublicMockExamRoute /> },
       { path: "verify-email", element: <VerifyEmailPage /> },
       { path: "unsubscribe", element: <UnsubscribePage /> },
       { path: "invite/:token", element: <InviteAcceptPage /> },
@@ -264,7 +267,7 @@ export const routes: RouteObject[] = [
           { path: "tutors", element: <CreatorsPage /> },
           { path: "tutors/:schoolId", element: <CreatorDetailPage /> },
           { path: "teaching-catalog", element: <TeachingCatalogPage /> },
-          { path: "teaching-catalog/:subjectId/topics", element: <SubjectTopicsPage /> },
+          { path: "teaching-catalog/:examId/topics", element: <ExamTopicsPage /> },
           { path: "mock-exams", element: <QuestionPoolPage /> },
           { path: "mock-exams/packages", element: <MockExamPackagesPage /> },
           { path: "mock-exams/questions/new", element: <MockExamQuestionRoute /> },

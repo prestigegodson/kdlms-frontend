@@ -120,7 +120,7 @@ function author<C extends object>(type: string, initial: C): () => C {
 
 it("offers the types answered in parts for mock exams, not take-home quizzes", () => {
   const parted = ["MULTI_GAP", "PICK_FROM_GROUPS", "IMAGE_GAP", "PLOT_POINTS"];
-  expect(MOCK_QUESTION_TYPES).toEqual(expect.arrayContaining(parted));
+  expect(MOCK_QUESTION_TYPES).toEqual(expect.arrayContaining([...parted, "SEQUENCE"]));
   expect(Object.keys(QUESTION_TYPE_LABELS).sort()).toEqual(
     [...QUIZ_QUESTION_TYPES, ...parted].sort(),
   );

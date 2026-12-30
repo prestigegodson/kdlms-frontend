@@ -136,12 +136,12 @@ export function LoginPage() {
               Sign up as a tutor
             </Link>
           </p>
-          <p className="mt-2 text-center text-sm text-slate-500">
-            Looking for a tutor?{" "}
-            <Link to="/tutors" className="font-medium text-brand-500 hover:text-brand-600">
-              Find a tutor
-            </Link>
-          </p>
+          {/*<p className="mt-2 text-center text-sm text-slate-500">*/}
+          {/*  Looking for a tutor?{" "}*/}
+          {/*  <Link to="/tutors" className="font-medium text-brand-500 hover:text-brand-600">*/}
+          {/*    Find a tutor*/}
+          {/*  </Link>*/}
+          {/*</p>*/}
         </>
       )}
     </AuthLayout>

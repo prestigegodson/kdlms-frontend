@@ -21,6 +21,7 @@ import { FormField } from "@/components/ui/FormField";
 import { Input } from "@/components/ui/Input";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { Switch } from "@/components/ui/Switch";
 import { Textarea } from "@/components/ui/Textarea";
 import { pairName, poolLink } from "./poolLinks";
 
@@ -108,6 +109,7 @@ function MockForm({ editor }: { editor: Loaded }) {
   const [counts, setCounts] = useState<Record<string, string>>(() =>
     Object.fromEntries((mock?.topics ?? []).map((t) => [t.topicId, String(t.questionCount)])),
   );
+  const [free, setFree] = useState(mock?.free ?? false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const list = poolLink(editor.examId, editor.subjectId, "mocks");
@@ -133,6 +135,7 @@ function MockForm({ editor }: { editor: Loaded }) {
       topics: topics
         .map(({ topicId }) => ({ topicId, questionCount: count(topicId) }))
         .filter(({ questionCount }) => questionCount > 0),
+      free,
     };
     try {
       await (mock ? editMock(mock.id, input) : createMock(editor.examId, editor.subjectId, input));
@@ -197,6 +200,12 @@ function MockForm({ editor }: { editor: Loaded }) {
           {pool.total} active {pool.total === 1 ? "question" : "questions"} available in this exam
           and subject.
         </p>
+        <Switch
+          label="Free"
+          hint="Anyone can take it without a package or an account. Visitors without an account see their score, not the answers."
+          checked={free}
+          onChange={setFree}
+        />
       </Card>
       <Card className="space-y-4">
         <div>

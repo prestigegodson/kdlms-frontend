@@ -46,6 +46,9 @@ export interface EditableQuestion {
   scoring: ScoringMode | null;
   /** The `EditableStimulus.key` of the passage this question belongs to - `null` for a standalone question. */
   stimulusKey: string | null;
+  /** Shown in the preview's review. Mock exams only. */
+  explanation?: string | null;
+  explanationVideoFileId?: string | null;
 }
 
 /** Every question type's name - the original three and each interactive plugin's (interactions/registry.ts). */

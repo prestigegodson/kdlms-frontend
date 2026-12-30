@@ -52,7 +52,17 @@ export function MyMocksPanel({ onSeePackages }: { onSeePackages: () => void }) {
         icon={GraduationCap}
         title="No mock exams yet"
         description="Get a package to take the mock exams for the exams it includes."
-        action={<Button onClick={onSeePackages}>See packages</Button>}
+        action={
+          <div className="flex flex-col items-center gap-3">
+            <Button onClick={onSeePackages}>See packages</Button>
+            <Link
+              to="/mock-exams?free=true"
+              className="text-sm font-medium text-brand-500 hover:text-brand-600"
+            >
+              Try a free mock exam
+            </Link>
+          </div>
+        }
       />
     );
   }

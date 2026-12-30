@@ -2,9 +2,11 @@ import { useEffect, useState } from "react";
 import { useParams, useSearchParams } from "react-router";
 import { getErrorMessage } from "@/api/client";
 import {
+  getMyMockVideoUrl,
   listMyFailedQuestions,
   type MyFailedQuestion,
   type MyFailedQuestions,
+  myMockVideoPath,
 } from "@/api/mockExams";
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -96,7 +98,10 @@ export function FailedQuestionsPage() {
                   />
                 )}
                 renderExplanationVideo={(questionId) => (
-                  <ExplanationVideo attemptId={failed[0].attemptId} questionId={questionId} />
+                  <ExplanationVideo
+                    source={myMockVideoPath(failed[0].attemptId, questionId)}
+                    fetchUrl={getMyMockVideoUrl}
+                  />
                 )}
               />
             </Card>

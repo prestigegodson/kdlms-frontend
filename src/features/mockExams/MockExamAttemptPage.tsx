@@ -4,8 +4,10 @@ import { getErrorMessage } from "@/api/client";
 import {
   getMyMockAttempt,
   getMyMockReview,
+  getMyMockVideoUrl,
   type MyMockAttempt,
   type MyMockReview,
+  myMockVideoPath,
   saveMyMockAnswers,
   submitMyMock,
 } from "@/api/mockExams";
@@ -170,7 +172,10 @@ function AttemptResult({ attempt }: { attempt: MyMockAttempt }) {
             <MockExamImage attemptId={attempt.id} fileId={fileId} alt={alt} size="prompt" />
           )}
           renderExplanationVideo={(questionId) => (
-            <ExplanationVideo attemptId={attempt.id} questionId={questionId} />
+            <ExplanationVideo
+              source={myMockVideoPath(attempt.id, questionId)}
+              fetchUrl={getMyMockVideoUrl}
+            />
           )}
         />
       </Card>

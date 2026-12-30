@@ -190,6 +190,8 @@ export function scorePreview(
       response: plugin ? (answer?.interaction ?? null) : null,
       parts,
       stimulusId: view.stimulusId ?? null,
+      explanation: source.explanation,
+      hasExplanationVideo: Boolean(source.explanationVideoFileId),
     });
   }
 

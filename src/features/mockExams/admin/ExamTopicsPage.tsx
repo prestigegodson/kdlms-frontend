@@ -1,15 +1,17 @@
 import { BookOpen, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
-import { useParams } from "react-router";
+import { useParams, useSearchParams } from "react-router";
 import { getErrorMessage } from "@/api/client";
 import {
   addTopic,
+  type ExamSubjectTopics,
+  listExams,
   listTopics,
   MAX_TOPIC_NAME,
+  type MockExamCatalogExam,
   reactivateTopic,
   renameTopic,
   retireTopic,
-  type SubjectTopics,
   type Topic,
   type TopicStatus,
 } from "@/api/mockExams";
@@ -33,16 +35,92 @@ import {
 import { TableSkeleton } from "@/components/ui/TableSkeleton";
 import { NameModal } from "@/features/creators/admin/NameModal";
 
+type PageState =
+  | { kind: "loading" }
+  | { kind: "loaded"; exam: MockExamCatalogExam | undefined }
+  | { kind: "error"; message: string };
+
+/** The topics of each subject added to one exam. The chosen subject lives in the URL. */
+export function ExamTopicsPage() {
+  const { examId = "" } = useParams();
+  const [params, setParams] = useSearchParams();
+  const [state, setState] = useState<PageState>({ kind: "loading" });
+
+  useEffect(() => {
+    let cancelled = false;
+    listExams()
+      .then((exams) => {
+        if (!cancelled) setState({ kind: "loaded", exam: exams.find(({ id }) => id === examId) });
+      })
+      .catch((caught: unknown) => {
+        if (!cancelled) {
+          setState({ kind: "error", message: getErrorMessage(caught, "Failed to load the exam") });
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [examId]);
+
+  const exam = state.kind === "loaded" ? state.exam : undefined;
+  const subjects = exam?.subjectsSet ? exam.subjects : [];
+  const subject = subjects.find(({ id }) => id === params.get("subject")) ?? subjects[0];
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title={exam ? `${exam.name} topics` : "Topics"}
+        description="Each subject of this exam has its own topics."
+        backTo="/admin/teaching-catalog"
+        backLabel="Back to Subjects & Exams"
+      />
+      {state.kind === "loading" && (
+        <Card className="p-0">
+          <TableSkeleton columns={2} />
+        </Card>
+      )}
+      {state.kind === "error" && <Alert variant="error">{state.message}</Alert>}
+      {state.kind === "loaded" && !subject && (
+        <EmptyState
+          icon={BookOpen}
+          title={exam ? "No subjects set" : "Exam not available"}
+          description={
+            exam
+              ? "Set this exam's subjects in Subjects & Exams before adding topics."
+              : "Only an active exam can have topics."
+          }
+        />
+      )}
+      {subject && (
+        <>
+          <FormField label="Subject" htmlFor="topics-subject" className="max-w-sm">
+            <Select
+              id="topics-subject"
+              value={subject.id}
+              onChange={(event) => setParams({ subject: event.target.value }, { replace: true })}
+            >
+              {subjects.map(({ id, name }) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+            </Select>
+          </FormField>
+          <TopicsPanel key={`${examId}/${subject.id}`} examId={examId} subjectId={subject.id} />
+        </>
+      )}
+    </div>
+  );
+}
+
 type State =
   | { kind: "loading" }
-  | { kind: "loaded"; subject: SubjectTopics }
+  | { kind: "loaded"; subject: ExamSubjectTopics }
   | { kind: "error"; message: string };
 
 type Dialog = { kind: "add" } | { kind: "rename" | "retire"; topic: Topic };
 
-/** The topics of one subject, shared by every exam that covers it. */
-export function SubjectTopicsPage() {
-  const { subjectId = "" } = useParams();
+function TopicsPanel({ examId, subjectId }: { examId: string; subjectId: string }) {
   const [state, setState] = useState<State>({ kind: "loading" });
   const [status, setStatus] = useState<TopicStatus>("ACTIVE");
   const [dialog, setDialog] = useState<Dialog | null>(null);
@@ -51,7 +129,7 @@ export function SubjectTopicsPage() {
 
   useEffect(() => {
     let cancelled = false;
-    listTopics(subjectId)
+    listTopics(examId, subjectId)
       .then((subject) => {
         if (!cancelled) setState({ kind: "loaded", subject });
       })
@@ -66,7 +144,7 @@ export function SubjectTopicsPage() {
     return () => {
       cancelled = true;
     };
-  }, [subjectId, reloadKey]);
+  }, [examId, subjectId, reloadKey]);
 
   function reload() {
     setDialog(null);
@@ -98,19 +176,6 @@ export function SubjectTopicsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title={loaded ? `${state.subject.subjectName} topics` : "Topics"}
-        description="Shared by every exam that covers this subject."
-        backTo="/admin/teaching-catalog"
-        backLabel="Back to Subjects & Exams"
-        actions={
-          loaded && (
-            <Button onClick={() => setDialog({ kind: "add" })}>
-              <Plus className="h-4 w-4" aria-hidden /> Add topic
-            </Button>
-          )
-        }
-      />
       {error && <Alert variant="error">{error}</Alert>}
       {state.kind === "loading" && (
         <Card className="p-0">
@@ -119,16 +184,26 @@ export function SubjectTopicsPage() {
       )}
       {state.kind === "error" && <Alert variant="error">{state.message}</Alert>}
       {loaded && (
-        <FormField label="Status" htmlFor="topic-status" className="w-40" labelClassName="sr-only">
-          <Select
-            id="topic-status"
-            value={status}
-            onChange={(event) => setStatus(event.target.value as TopicStatus)}
+        <div className="flex items-center justify-between gap-3">
+          <FormField
+            label="Status"
+            htmlFor="topic-status"
+            className="w-40"
+            labelClassName="sr-only"
           >
-            <option value="ACTIVE">Active</option>
-            <option value="RETIRED">Retired</option>
-          </Select>
-        </FormField>
+            <Select
+              id="topic-status"
+              value={status}
+              onChange={(event) => setStatus(event.target.value as TopicStatus)}
+            >
+              <option value="ACTIVE">Active</option>
+              <option value="RETIRED">Retired</option>
+            </Select>
+          </FormField>
+          <Button onClick={() => setDialog({ kind: "add" })}>
+            <Plus className="h-4 w-4" aria-hidden /> Add topic
+          </Button>
+        </div>
       )}
       {loaded && topics.length === 0 && (
         <EmptyState
@@ -168,7 +243,7 @@ export function SubjectTopicsPage() {
         <NameModal
           title="Add topic"
           maxLength={MAX_TOPIC_NAME}
-          onSave={(name) => addTopic(subjectId, name)}
+          onSave={(name) => addTopic(examId, subjectId, name)}
           onSaved={reload}
           onClose={() => setDialog(null)}
         />
