@@ -1,4 +1,4 @@
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type FormEvent, Suspense, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 import { getErrorMessage } from "@/api/client";
 import { deleteFile } from "@/api/files";
@@ -31,6 +31,7 @@ import {
   QUESTION_TYPE_LABELS,
   toQuestionCommand,
 } from "@/features/takeHomeQuizzes/editableQuestion";
+import { pluginFor } from "@/features/takeHomeQuizzes/interactions/registry";
 import { ExplanationVideoField } from "./components/ExplanationVideoField";
 import { toEditable } from "./editableMockQuestion";
 import { pairName, poolLink } from "./poolLinks";
@@ -77,6 +78,7 @@ function toInput(
     points: command.points,
     options: command.options,
     acceptedAnswers: command.answerKeys.map((key) => key.expectedAnswer),
+    interaction: command.interaction ?? undefined,
     explanation,
     explanationVideoFileId,
   };
@@ -216,8 +218,13 @@ function QuestionForm({ questionId, editor }: { questionId?: string; editor: Loa
 
   /** Options carry over between the two choice types; a single choice keeps only its first correct one. */
   function changeType(questionType: MockQuestionType) {
+    const plugin = pluginFor(questionType);
+    if (plugin) {
+      update({ questionType, options: [], answerKeys: [], interaction: plugin.blank() });
+      return;
+    }
     if (questionType === "FILL_IN_THE_GAP") {
-      update({ questionType, options: [] });
+      update({ questionType, options: [], interaction: null });
       return;
     }
     const options = question.options.length > 0 ? question.options : blankQuestion().options;
@@ -225,6 +232,7 @@ function QuestionForm({ questionId, editor }: { questionId?: string; editor: Loa
     update({
       questionType,
       answerKeys: [],
+      interaction: null,
       options:
         questionType === "SINGLE_CHOICE"
           ? options.map((option, index) => ({ ...option, correct: index === firstCorrect }))
@@ -321,7 +329,9 @@ function QuestionForm({ questionId, editor }: { questionId?: string; editor: Loa
             ariaLabel="Question"
           />
         </FormField>
-        {question.questionType === "FILL_IN_THE_GAP" ? (
+        {question.interaction ? (
+          <PartsFields question={question} onChange={(interaction) => update({ interaction })} />
+        ) : question.questionType === "FILL_IN_THE_GAP" ? (
           <FillInTheGapField
             answerKeys={question.answerKeys}
             onChange={(answerKeys) => update({ answerKeys })}
@@ -373,5 +383,37 @@ function QuestionForm({ questionId, editor }: { questionId?: string; editor: Loa
         </Button>
       </div>
     </form>
+  );
+}
+
+/** The content of a question answered in parts. */
+function PartsFields({
+  question,
+  onChange,
+}: {
+  question: EditableQuestion;
+  onChange: (interaction: object) => void;
+}) {
+  const plugin = pluginFor(question.questionType);
+  if (!plugin) return null;
+  const { Author } = plugin;
+  const parts = plugin.score(question.interaction, null, 1, "PARTIAL").parts.length;
+  return (
+    <div className="space-y-4">
+      <Suspense fallback={<Skeleton className="h-32 w-full" />}>
+        <Author
+          key={question.questionType}
+          value={question.interaction}
+          onChange={onChange}
+          disabled={false}
+          idPrefix={`question-${question.key}`}
+        />
+      </Suspense>
+      {parts > 1 && (
+        <p className="text-sm text-slate-500">
+          The points are shared equally between the {parts} parts.
+        </p>
+      )}
+    </div>
   );
 }

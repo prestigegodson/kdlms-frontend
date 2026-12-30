@@ -130,6 +130,44 @@ describe("MockExamStartPage", () => {
 });
 
 describe("MockExamAttemptPage", () => {
+  it("answers a question in parts, counting it as unanswered once emptied", async () => {
+    vi.mocked(api.saveMyMockAnswers).mockResolvedValue(CLOCK);
+    vi.mocked(api.submitMyMock).mockResolvedValue(undefined);
+    vi.mocked(api.getMyMockReview).mockResolvedValue(REVIEW);
+    vi.mocked(api.getMyMockAttempt).mockResolvedValue({
+      ...ATTEMPT,
+      paper: {
+        ...ATTEMPT.paper!,
+        answers: {},
+        questions: [
+          {
+            ...ATTEMPT.paper!.questions[0],
+            questionType: "MULTI_GAP",
+            playerConfig: { text: "<p>A has [[1]]</p>", gaps: [{ id: "g1", number: 1 }] },
+          },
+        ],
+      },
+    });
+    renderAt("/learner/mock-exams/attempts/a1");
+    const gap = await screen.findByLabelText("Gap 1");
+    await userEvent.type(gap, "4");
+    await userEvent.clear(gap);
+    await userEvent.click(screen.getByRole("button", { name: /^Submit/ }));
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog).toHaveTextContent(/1 .*(unanswered|not answered|haven't)/i);
+    await userEvent.click(within(dialog).getByRole("button", { name: /Submit/ }));
+    await waitFor(() =>
+      expect(api.submitMyMock).toHaveBeenCalledWith("a1", [
+        {
+          questionId: "q1",
+          selectedOptionIds: [],
+          textAnswer: null,
+          interaction: { type: "MULTI_GAP", response: { parts: {} } },
+        },
+      ]),
+    );
+  });
+
   it("resumes with saved answers, submits with a gap and shows the result", async () => {
     vi.mocked(api.getMyMockAttempt).mockResolvedValue(ATTEMPT);
     vi.mocked(api.submitMyMock).mockResolvedValue();

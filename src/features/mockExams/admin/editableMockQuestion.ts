@@ -10,6 +10,7 @@ export function toEditable(question: MockQuestion): EditableQuestion {
     prompt: question.prompt,
     points: String(question.points),
     options: question.options.map((option) => ({ ...option, key: option.id })),
+    interaction: question.interaction ?? null,
     answerKeys: question.acceptedAnswers.map((expectedAnswer) => ({
       key: crypto.randomUUID(),
       id: null,

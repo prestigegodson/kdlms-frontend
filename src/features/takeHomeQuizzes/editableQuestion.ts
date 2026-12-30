@@ -58,7 +58,23 @@ export const QUESTION_TYPE_LABELS: Record<QuestionType, string> = {
   MATCHING: "Matching",
   DIAGRAM_LABEL: "Label the diagram",
   HOTSPOT: "Hotspot",
+  MULTI_GAP: "Multiple gaps",
+  PICK_FROM_GROUPS: "Pick from groups",
+  IMAGE_GAP: "Gaps on a picture",
+  PLOT_POINTS: "Plot points",
 };
+
+/** The types a take-home quiz can have; the rest are for mock exams only. */
+export const QUIZ_QUESTION_TYPES: QuestionType[] = [
+  "SINGLE_CHOICE",
+  "MULTI_CHOICE",
+  "FILL_IN_THE_GAP",
+  "SEQUENCE",
+  "CATEGORIZE",
+  "MATCHING",
+  "DIAGRAM_LABEL",
+  "HOTSPOT",
+];
 
 export const MAX_QUESTION_TAGS = 5;
 export const MAX_QUESTION_TAG_LENGTH = 40;

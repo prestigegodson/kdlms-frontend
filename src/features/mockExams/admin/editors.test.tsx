@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -109,6 +109,34 @@ describe("QuestionEditorPage", () => {
       explanation: "<p></p>",
       explanationVideoFileId: null,
     });
+  });
+
+  it("creates a question answered in parts", async () => {
+    vi.mocked(api.createQuestion).mockResolvedValue(SAVED);
+    renderAt("questions/new?exam=e1&subject=s1");
+    await userEvent.selectOptions(await screen.findByLabelText("Question type"), "Plot points");
+    fireEvent.keyDown(await screen.findByRole("application"), { key: "Enter" });
+    expect(screen.queryByText(/shared equally/)).not.toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole("application"), { key: "ArrowUp" });
+    fireEvent.keyDown(screen.getByRole("application"), { key: "Enter" });
+    expect(screen.getByText(/shared equally between the 2 parts/)).toBeInTheDocument();
+    await save();
+    expect(api.createQuestion).toHaveBeenCalledWith(
+      "e1",
+      "s1",
+      expect.objectContaining({
+        type: "PLOT_POINTS",
+        options: [],
+        acceptedAnswers: [],
+        interaction: expect.objectContaining({
+          xMin: -5,
+          points: [
+            expect.objectContaining({ x: 0, y: 0 }),
+            expect.objectContaining({ x: 0, y: 1 }),
+          ],
+        }),
+      }),
+    );
   });
 
   it("edits a question, keeping its option ids, retired topic and older passage", async () => {

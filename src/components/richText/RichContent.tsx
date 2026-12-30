@@ -6,6 +6,8 @@ export interface RichContentProps {
   html: string;
   /** Resolves an embedded image's `data-file-id` to a renderable element - omit for a caller that has no need to render images here, in which case any `<img>` is silently dropped. */
   renderImage?: (fileId: string, alt: string) => ReactNode;
+  /** Draws a run of text itself, such as one with gaps to type into. */
+  renderText?: (text: string) => ReactNode;
   className?: string;
   /**
    * Letters each top-level paragraph A, B, C... (a take-home quiz reading passage's IELTS-style
@@ -14,6 +16,8 @@ export interface RichContentProps {
    */
   paragraphLabels?: boolean;
 }
+
+type Renderers = Pick<RichContentProps, "renderImage" | "renderText">;
 
 /**
  * Read-only counterpart to `RichTextField` - renders the tiny vocabulary a
@@ -34,14 +38,15 @@ export interface RichContentProps {
  * take-home quiz plan's poor-connectivity note) - `RichTextField`, the
  * authoring editor, is the only place that dependency is paid.
  */
-export function RichContent({ html, renderImage, className, paragraphLabels = false }: RichContentProps) {
+export function RichContent({ html, renderImage, renderText, className, paragraphLabels = false }: RichContentProps) {
   const body = useMemo(() => new DOMParser().parseFromString(html, "text/html").body, [html]);
+  const renderers = { renderImage, renderText };
   return (
     // `whitespace-pre-wrap` mirrors ProseMirror's own editor styling, so a run of spaces the author
     // typed survives - safe because stored HTML never carries formatting whitespace between tags
     // (TipTap's getHTML and the backend sanitizer's `prettyPrint(false)` both emit none).
     <div className={`whitespace-pre-wrap ${className ?? ""}`}>
-      {paragraphLabels ? renderLabelledParagraphs(body, renderImage) : renderChildren(body, renderImage)}
+      {paragraphLabels ? renderLabelledParagraphs(body, renderers) : renderChildren(body, renderers)}
     </div>
   );
 }
@@ -57,12 +62,12 @@ function paragraphLetter(index: number): string {
   return letter;
 }
 
-function renderLabelledParagraphs(body: HTMLElement, renderImage?: RichContentProps["renderImage"]): ReactNode {
+function renderLabelledParagraphs(body: HTMLElement, renderers: Renderers): ReactNode {
   let count = 0;
   return Array.from(body.childNodes).map((node, index) => {
     const isParagraph = node.nodeType === Node.ELEMENT_NODE && (node as Element).tagName === "P";
     if (!isParagraph || (node.textContent ?? "").trim() === "") {
-      return <Fragment key={index}>{renderNode(node, renderImage)}</Fragment>;
+      return <Fragment key={index}>{renderNode(node, renderers)}</Fragment>;
     }
     const letter = paragraphLetter(count++);
     return (
@@ -71,27 +76,28 @@ function renderLabelledParagraphs(body: HTMLElement, renderImage?: RichContentPr
           <span className="sr-only">Paragraph </span>
           {letter}
         </span>
-        <div className="min-w-0 flex-1">{renderNode(node, renderImage)}</div>
+        <div className="min-w-0 flex-1">{renderNode(node, renderers)}</div>
       </div>
     );
   });
 }
 
-function renderChildren(parent: Node, renderImage?: RichContentProps["renderImage"]): ReactNode {
+function renderChildren(parent: Node, renderers: Renderers): ReactNode {
   return Array.from(parent.childNodes).map((node, index) => (
-    <Fragment key={index}>{renderNode(node, renderImage)}</Fragment>
+    <Fragment key={index}>{renderNode(node, renderers)}</Fragment>
   ));
 }
 
-function renderNode(node: Node, renderImage?: RichContentProps["renderImage"]): ReactNode {
+function renderNode(node: Node, renderers: Renderers): ReactNode {
   if (node.nodeType === Node.TEXT_NODE) {
-    return node.textContent;
+    const text = node.textContent ?? "";
+    return renderers.renderText ? renderers.renderText(text) : text;
   }
   if (node.nodeType !== Node.ELEMENT_NODE) {
     return null;
   }
   const element = node as Element;
-  const children = () => renderChildren(element, renderImage);
+  const children = () => renderChildren(element, renderers);
 
   switch (element.tagName) {
     case "BR":
@@ -167,7 +173,7 @@ function renderNode(node: Node, renderImage?: RichContentProps["renderImage"]): 
     case "DIV":
       return renderBlockMathDiv(element);
     case "IMG":
-      return renderImageElement(element, renderImage);
+      return renderImageElement(element, renderers);
     case "SCRIPT":
     case "STYLE":
       // Dropped whole, content included - unlike the generic default below,
@@ -186,7 +192,7 @@ function renderNode(node: Node, renderImage?: RichContentProps["renderImage"]): 
 
 function renderMathSpan(element: Element): ReactNode {
   if (element.getAttribute("data-type") !== "inline-math" || !element.hasAttribute("data-latex")) {
-    return renderChildren(element);
+    return renderChildren(element, {});
   }
   const latex = element.getAttribute("data-latex") ?? "";
   const rendered = renderMathHtml(latex);
@@ -201,7 +207,7 @@ function renderMathSpan(element: Element): ReactNode {
 /** The block-math counterpart to {@link renderMathSpan} - a `<div data-type="block-math" data-latex="...">`, KaTeX's own centred layout (`displayMode: true`). */
 function renderBlockMathDiv(element: Element): ReactNode {
   if (element.getAttribute("data-type") !== "block-math" || !element.hasAttribute("data-latex")) {
-    return renderChildren(element);
+    return renderChildren(element, {});
   }
   const latex = element.getAttribute("data-latex") ?? "";
   const rendered = renderMathHtml(latex, true);
@@ -223,10 +229,10 @@ function attrNumber(element: Element, name: string): number | undefined {
   return Number.isFinite(value) && value > 0 ? value : undefined;
 }
 
-function renderImageElement(element: Element, renderImage?: RichContentProps["renderImage"]): ReactNode {
+function renderImageElement(element: Element, renderers: Renderers): ReactNode {
   const fileId = element.getAttribute("data-file-id");
-  if (!fileId || !renderImage) {
+  if (!fileId || !renderers.renderImage) {
     return null;
   }
-  return renderImage(fileId, element.getAttribute("alt") ?? "");
+  return renderers.renderImage(fileId, element.getAttribute("alt") ?? "");
 }

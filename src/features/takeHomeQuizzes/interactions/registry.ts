@@ -1,3 +1,7 @@
+import { imageGapPlugin } from "@/features/mockExams/interactions/imageGap";
+import { multiGapPlugin } from "@/features/mockExams/interactions/multiGap";
+import { pickFromGroupsPlugin } from "@/features/mockExams/interactions/pickFromGroups";
+import { plotPointsPlugin } from "@/features/mockExams/interactions/plotPoints";
 import { categorizePlugin } from "./categorize";
 import { diagramLabelPlugin } from "./diagramLabel";
 import { hotspotPlugin } from "./hotspot";
@@ -11,7 +15,18 @@ import type { AnyInteractionPlugin } from "./types";
  */
 const PLUGINS: ReadonlyMap<string, AnyInteractionPlugin> = new Map(
   (
-    [sequencePlugin, categorizePlugin, matchingPlugin, diagramLabelPlugin, hotspotPlugin] as AnyInteractionPlugin[]
+    [
+      sequencePlugin,
+      categorizePlugin,
+      matchingPlugin,
+      diagramLabelPlugin,
+      hotspotPlugin,
+      // Mock exams only - see QUIZ_QUESTION_TYPES.
+      multiGapPlugin,
+      pickFromGroupsPlugin,
+      imageGapPlugin,
+      plotPointsPlugin,
+    ] as AnyInteractionPlugin[]
   ).map((plugin) => [plugin.type, plugin]),
 );
 

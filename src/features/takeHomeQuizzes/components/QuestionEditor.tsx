@@ -22,6 +22,7 @@ import {
   fromQuestionCommand,
   isUntouchedQuestion,
   QUESTION_TYPE_LABELS,
+  QUIZ_QUESTION_TYPES,
   toQuestionCommand,
 } from "@/features/takeHomeQuizzes/editableQuestion";
 import {
@@ -330,7 +331,7 @@ export function QuestionEditor({
             onChange={(event) => changeType(index, event.target.value as QuestionType)}
             disabled={structureDisabled}
           >
-            {(Object.keys(QUESTION_TYPE_LABELS) as QuestionType[])
+            {QUIZ_QUESTION_TYPES
               .filter(
                 (type) =>
                   interactiveAllowed || !isInteractive(type) || type === question.questionType,

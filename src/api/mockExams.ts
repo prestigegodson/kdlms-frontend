@@ -9,6 +9,7 @@ import type {
   ReviewQuestionView,
 } from "@/api/publicTakeHomeQuiz";
 import type { BillingCycle, PackagePrice, PackageStatus } from "@/api/packages";
+import type { InteractionConfig } from "@/api/takeHomeQuizzes";
 import type { Page } from "@/api/types";
 import type { SupportedCurrency } from "@/utils/currency";
 
@@ -73,7 +74,14 @@ export function listExams(): Promise<MockExamCatalogExam[]> {
   return apiFetch<MockExamCatalogExam[]>(`${MOCK_EXAMS}/exams`);
 }
 
-export type MockQuestionType = "SINGLE_CHOICE" | "MULTI_CHOICE" | "FILL_IN_THE_GAP";
+export type MockQuestionType = 
+  | "SINGLE_CHOICE"
+  | "MULTI_CHOICE"
+  | "FILL_IN_THE_GAP"
+  | "MULTI_GAP"
+  | "PICK_FROM_GROUPS"
+  | "IMAGE_GAP"
+  | "PLOT_POINTS";
 export type MockQuestionStatus = "ACTIVE" | "RETIRED";
 
 /** Mirrors backend ManageQuestionsUseCase.QuestionSummaryView. */
@@ -109,6 +117,8 @@ export interface MockQuestion {
   points: number;
   options: MockQuestionOption[];
   acceptedAnswers: string[];
+  /** The content of a type answered in parts, whose shape is in features/mockExams/interactions. */
+  interaction?: InteractionConfig;
   explanation?: string;
   explanationVideoFileId?: string;
   status: MockQuestionStatus;
@@ -123,6 +133,7 @@ export interface MockQuestionInput {
   points: number;
   options: { id: string | null; label: string; correct: boolean }[];
   acceptedAnswers: string[];
+  interaction?: InteractionConfig;
   explanation: string;
   explanationVideoFileId: string | null;
 }

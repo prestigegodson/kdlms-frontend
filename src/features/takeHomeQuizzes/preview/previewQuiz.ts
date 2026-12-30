@@ -2,6 +2,7 @@ import type { PublicAnswerView, PublicQuestionView, PublicStimulusView } from "@
 import type { QuizReviewQuestion } from "@/features/takeHomeQuizzes/components/QuizReview";
 import type { EditableQuestion } from "@/features/takeHomeQuizzes/editableQuestion";
 import type { EditableStimulus } from "@/features/takeHomeQuizzes/editableStimulus";
+import { normalizeAnswer } from "@/features/takeHomeQuizzes/interactions/shared/answerText";
 import { pluginFor } from "@/features/takeHomeQuizzes/interactions/registry";
 
 /**
@@ -100,11 +101,6 @@ export function toPreviewQuestions(
       };
     }),
   };
-}
-
-/** The TS twin of backend `AnswerMatchPolicy#normalize`. */
-export function normalizeAnswer(value: string): string {
-  return value.trim().replace(/\s+/g, " ").normalize("NFKC").toUpperCase();
 }
 
 function fillInTheGapMatches(submitted: string | null, expected: string[]): boolean {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { EditableQuestion } from "@/features/takeHomeQuizzes/editableQuestion";
-import { normalizeAnswer, scorePreview, toPreviewQuestions } from "@/features/takeHomeQuizzes/preview/previewQuiz";
+import { normalizeAnswer } from "@/features/takeHomeQuizzes/interactions/shared/answerText";
+import { scorePreview, toPreviewQuestions } from "@/features/takeHomeQuizzes/preview/previewQuiz";
 
 function choice(key: string, type: "SINGLE_CHOICE" | "MULTI_CHOICE", correct: boolean[]): EditableQuestion {
   return {

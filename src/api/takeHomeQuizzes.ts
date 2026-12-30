@@ -12,7 +12,12 @@ export type QuestionType =
   | "CATEGORIZE"
   | "MATCHING"
   | "DIAGRAM_LABEL"
-  | "HOTSPOT";
+  | "HOTSPOT"
+  // Mock exams only.
+  | "MULTI_GAP"
+  | "PICK_FROM_GROUPS"
+  | "IMAGE_GAP"
+  | "PLOT_POINTS";
 
 /** Mirrors backend `takehomequiz.domain.interaction.ScoringMode` - only an interactive question scores partially. */
 export type ScoringMode = "PARTIAL" | "ALL_OR_NOTHING";

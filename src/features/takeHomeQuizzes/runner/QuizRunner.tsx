@@ -86,6 +86,15 @@ function writeCollapsed(bufferKey: string, collapsed: Set<string>) {
   }
 }
 
+/** A mock exam answer given in parts counts once any part is filled in. */
+function hasInteraction(answer: PublicAnswerView | undefined): boolean {
+  const interaction = answer?.interaction;
+  if (!interaction) return false;
+  const parts = "parts" in interaction ? interaction.parts : null;
+  if (!parts || typeof parts !== "object") return true;
+  return Object.values(parts).some((part) => String(part).trim() !== "");
+}
+
 export interface QuizRunnerProps {
   /** The already-started attempt (from the caller's own `start()` call) - this component never itself calls start/resolve. */
   initialAttempt: QuizAttemptView;
@@ -410,7 +419,7 @@ export function QuizRunner({
       const answer = answers[question.id];
       const hasSelection = (answer?.selectedOptionIds?.length ?? 0) > 0;
       const hasText = !!answer?.textAnswer?.trim();
-      if (hasSelection || hasText || !!answer?.interaction) {
+      if (hasSelection || hasText || hasInteraction(answer)) {
         indexes.add(index);
       }
     });

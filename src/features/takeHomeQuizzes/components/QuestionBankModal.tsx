@@ -23,7 +23,7 @@ import { Pagination } from "@/components/ui/Pagination";
 import { SearchInput } from "@/components/ui/SearchInput";
 import { Select } from "@/components/ui/Select";
 import { Spinner } from "@/components/ui/Spinner";
-import { QUESTION_TYPE_LABELS } from "@/features/takeHomeQuizzes/editableQuestion";
+import { QUESTION_TYPE_LABELS, QUIZ_QUESTION_TYPES } from "@/features/takeHomeQuizzes/editableQuestion";
 import { isInteractive } from "@/features/takeHomeQuizzes/interactions/registry";
 
 /**
@@ -58,8 +58,6 @@ interface QuestionBankModalProps {
    */
   interactiveAllowed?: boolean;
 }
-
-const TYPES = Object.keys(QUESTION_TYPE_LABELS) as QuestionType[];
 
 /**
  * Search the question bank and add copies of the chosen questions to the quiz. A copy is never
@@ -199,7 +197,7 @@ export function QuestionBankModal({
               }
             >
               <option value="">Any type</option>
-              {TYPES.map((type) => (
+              {QUIZ_QUESTION_TYPES.map((type) => (
                 <option key={type} value={type}>
                   {QUESTION_TYPE_LABELS[type]}
                 </option>
