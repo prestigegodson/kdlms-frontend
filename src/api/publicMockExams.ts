@@ -14,7 +14,10 @@ import type { Page } from "@/api/types";
 export interface PublicMock {
   id: string;
   title: string;
+  examId: string;
   examName: string;
+  /** Left out when the exam has no logo. */
+  examLogoFileId?: string;
   subjectName: string;
   durationMinutes: number;
   questionCount: number;
@@ -52,6 +55,13 @@ function attemptPath(token: string): string {
 /** The exams and subjects that have a mock. */
 export function listPublicExams(): Promise<MyMockExamsExam[]> {
   return apiFetch<MyMockExamsExam[]>(`${MOCKS}/exams`, { authenticated: false });
+}
+
+/** An `<img src>` for an exam's logo. It is public, so signed-in pages use it too. */
+export function examLogoUrl(examId: string, logoFileId: string): string {
+  return apiUrl(
+    `${MOCKS}/exams/${encodeURIComponent(examId)}/logo?v=${encodeURIComponent(logoFileId)}`,
+  );
 }
 
 /** 12 a page, free ones first. */

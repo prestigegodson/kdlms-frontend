@@ -2,11 +2,13 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import * as filesApi from "@/api/files";
 import * as teachingApi from "@/api/teaching";
 import type { CatalogItem } from "@/api/teaching";
 import { TeachingCatalogPage } from "./TeachingCatalogPage";
 
 vi.mock("@/api/teaching");
+vi.mock("@/api/files");
 
 function item(overrides: Partial<CatalogItem> = {}): CatalogItem {
   return {
@@ -117,6 +119,37 @@ describe("TeachingCatalogPage", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Actions for Physics" }));
     expect(screen.getByRole("menuitem", { name: "Rename" })).toBeInTheDocument();
     expect(screen.queryByRole("menuitem", { name: "Topics" })).not.toBeInTheDocument();
+  });
+
+  it("sets an exam's logo", async () => {
+    vi.mocked(teachingApi.listCatalogItems).mockResolvedValue(
+      page([item({ id: "e1", kind: "EXAM", name: "JAMB" })]),
+    );
+    vi.mocked(filesApi.uploadFile).mockResolvedValue({ fileId: "f1" } as never);
+    vi.mocked(filesApi.downloadFile).mockResolvedValue(new Blob());
+    vi.mocked(teachingApi.setExamLogo).mockResolvedValue(item());
+    renderPage();
+    await choose("JAMB", "Set logo");
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    const input = screen.getByRole("dialog").querySelector<HTMLInputElement>("input[type=file]");
+    await userEvent.upload(input!, new File(["x"], "logo.png", { type: "image/png" }));
+    await screen.findByRole("button", { name: "Replace" });
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(teachingApi.setExamLogo).toHaveBeenCalledWith("e1", "f1");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("removes an exam's logo", async () => {
+    vi.mocked(teachingApi.listCatalogItems).mockResolvedValue(
+      page([item({ id: "e1", kind: "EXAM", name: "JAMB", logoFileId: "f1" })]),
+    );
+    vi.mocked(filesApi.downloadFile).mockResolvedValue(new Blob());
+    vi.mocked(teachingApi.setExamLogo).mockResolvedValue(item());
+    renderPage();
+    await choose("JAMB", "Set logo");
+    await userEvent.click(screen.getByRole("button", { name: "Remove" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(teachingApi.setExamLogo).toHaveBeenCalledWith("e1", null);
   });
 
   it("approves a suggestion", async () => {

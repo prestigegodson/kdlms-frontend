@@ -16,7 +16,10 @@ vi.mock("@/api/mockExamPayments");
 const OFFER: api.MockExamPackageOffer = {
   id: "p1",
   name: "Science",
-  exams: ["JAMB", "WAEC"],
+  exams: [
+    { id: "e1", name: "JAMB", logoFileId: "f1" },
+    { id: "e2", name: "WAEC" },
+  ],
   renewalFailing: false,
   prices: [
     { currency: "NGN", billingCycle: "MONTHLY", amountMinor: 150_000 },
@@ -69,6 +72,16 @@ describe("PackageOffersPanel", () => {
     expect(paymentsApi.startMockExamCheckout).toHaveBeenLastCalledWith("p1", "ANNUAL", "NGN");
   });
 
+  it("shows the logos of the exams that have one", async () => {
+    vi.mocked(api.listMyMockExamPackages).mockResolvedValue([OFFER]);
+    render(<PackageOffersPanel />);
+    expect((await screen.findByText("JAMB")).closest("li")!.querySelector("img")).toHaveAttribute(
+      "src",
+      expect.stringContaining("/exams/e1/logo?v=f1"),
+    );
+    expect(screen.getByText("WAEC").closest("li")!.querySelector("img")).toBeNull();
+  });
+
   it("doesn't sell a package the learner already has", async () => {
     vi.mocked(api.listMyMockExamPackages).mockResolvedValue([
       { ...OFFER, subscribedUntil: "2027-02-10" },
@@ -119,6 +132,7 @@ describe("LearnerMockExamsPage", () => {
       {
         id: "e2",
         name: "WAEC",
+        logoFileId: "f2",
         subjects: [
           { id: "s1", name: "Physics" },
           { id: "s2", name: "Biology" },
@@ -139,6 +153,10 @@ describe("LearnerMockExamsPage", () => {
     expect(await screen.findByRole("link", { name: /Mock 1.*In progress/ })).toHaveAttribute(
       "href",
       "/learner/mock-exams/m1",
+    );
+    expect(document.querySelector("img")).toHaveAttribute(
+      "src",
+      expect.stringContaining("/exams/e2/logo?v=f2"),
     );
     expect(api.listMyMocks).toHaveBeenLastCalledWith("e2", "s2", 0);
     await userEvent.selectOptions(screen.getByLabelText("Exam"), "JAMB");

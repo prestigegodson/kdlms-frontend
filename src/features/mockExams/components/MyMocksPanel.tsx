@@ -16,6 +16,7 @@ import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Pagination } from "@/components/ui/Pagination";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { ExamLogo } from "./ExamLogo";
 import { ExamSubjectPicker } from "./ExamSubjectPicker";
 
 type State<T> =
@@ -70,13 +71,26 @@ export function MyMocksPanel({ onSeePackages }: { onSeePackages: () => void }) {
   return (
     <ExamSubjectPicker exams={state.data}>
       {(examId, subjectId) => (
-        <MockList key={`${examId}/${subjectId}`} examId={examId} subjectId={subjectId} />
+        <MockList
+          key={`${examId}/${subjectId}`}
+          examId={examId}
+          subjectId={subjectId}
+          logoFileId={state.data.find(({ id }) => id === examId)?.logoFileId}
+        />
       )}
     </ExamSubjectPicker>
   );
 }
 
-function MockList({ examId, subjectId }: { examId: string; subjectId: string }) {
+function MockList({
+  examId,
+  subjectId,
+  logoFileId,
+}: {
+  examId: string;
+  subjectId: string;
+  logoFileId?: string;
+}) {
   const [pageIndex, setPageIndex] = useState(0);
   const [state, setState] = useState<State<Page<MyMockSummary>>>({ kind: "loading" });
 
@@ -110,16 +124,19 @@ function MockList({ examId, subjectId }: { examId: string; subjectId: string }) 
         {state.data.content.map((mock) => (
           <li key={mock.id}>
             <Link to={`/learner/mock-exams/${mock.id}`} className="block h-full">
-              <Card className="h-full space-y-1 hover:border-brand-300">
-                <div className="flex items-start justify-between gap-2">
-                  <h2 className="min-w-0 break-words font-display text-lg font-medium text-slate-900">
-                    {mock.title}
-                  </h2>
-                  {mock.attemptId && <Badge variant="warning">In progress</Badge>}
+              <Card className="flex h-full items-start hover:border-brand-300">
+                <ExamLogo examId={examId} logoFileId={logoFileId} className="mr-4" />
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="flex items-start justify-between gap-2">
+                    <h2 className="min-w-0 break-words font-display text-lg font-medium text-slate-900">
+                      {mock.title}
+                    </h2>
+                    {mock.attemptId && <Badge variant="warning">In progress</Badge>}
+                  </div>
+                  <p className="text-sm text-slate-500">
+                    {mock.questionCount} questions · {mock.durationMinutes} minutes
+                  </p>
                 </div>
-                <p className="text-sm text-slate-500">
-                  {mock.questionCount} questions · {mock.durationMinutes} minutes
-                </p>
               </Card>
             </Link>
           </li>

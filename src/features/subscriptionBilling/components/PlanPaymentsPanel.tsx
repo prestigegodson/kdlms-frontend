@@ -5,8 +5,10 @@ import {
   listAdminPaymentTransactions,
   type PaymentTransactionStatus,
   type PaymentTransactionView,
+  retryAdminPaymentTransaction,
 } from "@/api/subscriptionBilling";
 import type { Page } from "@/api/types";
+import { ActionMenu } from "@/components/ui/ActionMenu";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
@@ -26,7 +28,13 @@ import {
 import { TableSkeleton } from "@/components/ui/TableSkeleton";
 import { formatMoney, fromMinor } from "@/utils/currency";
 import { formatInstant } from "@/utils/date";
-import { PAYMENT_STATUS_LABEL, PAYMENT_STATUS_VARIANT } from "../paymentStatus";
+import {
+  PAYMENT_STATUS_LABEL,
+  PAYMENT_STATUS_VARIANT,
+  type RetryNotice,
+  retryNotice,
+} from "../paymentStatus";
+import { PaymentDetailsModal } from "./PaymentDetailsModal";
 
 const PAGE_SIZE = 20;
 const STATUSES: PaymentTransactionStatus[] = ["SUCCESS", "PENDING", "FAILED", "ABANDONED"];
@@ -41,6 +49,10 @@ export function PlanPaymentsPanel() {
   const [status, setStatus] = useState<PaymentTransactionStatus | "">("");
   const [pageIndex, setPageIndex] = useState(0);
   const [state, setState] = useState<State>({ kind: "loading" });
+  const [reloadKey, setReloadKey] = useState(0);
+  const [viewing, setViewing] = useState<PaymentTransactionView | null>(null);
+  const [retrying, setRetrying] = useState(false);
+  const [notice, setNotice] = useState<RetryNotice | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -55,7 +67,34 @@ export function PlanPaymentsPanel() {
     return () => {
       cancelled = true;
     };
-  }, [status, pageIndex]);
+  }, [status, pageIndex, reloadKey]);
+
+  async function retry(payment: PaymentTransactionView) {
+    setRetrying(true);
+    setNotice(null);
+    try {
+      const result = await retryAdminPaymentTransaction(payment.reference);
+      setNotice(retryNotice(result.status));
+      // The last row on a filtered page is about to leave it.
+      if (
+        status &&
+        result.status !== status &&
+        state.kind === "loaded" &&
+        state.page.content.length === 1 &&
+        pageIndex > 0
+      ) {
+        setPageIndex(pageIndex - 1);
+      }
+    } catch (error) {
+      setNotice({
+        variant: "error",
+        message: getErrorMessage(error, "Couldn't retry the payment"),
+      });
+    }
+    setRetrying(false);
+    // After an error too: the payment may have been settled meanwhile.
+    setReloadKey((key) => key + 1);
+  }
 
   return (
     <div className="space-y-6">
@@ -72,6 +111,7 @@ export function PlanPaymentsPanel() {
             onChange={(event) => {
               setStatus(event.target.value as PaymentTransactionStatus | "");
               setPageIndex(0);
+              setNotice(null);
             }}
           >
             <option value="">All statuses</option>
@@ -84,9 +124,10 @@ export function PlanPaymentsPanel() {
         </FormField>
       </StickySubHeader>
 
+      {notice && <Alert variant={notice.variant}>{notice.message}</Alert>}
       {state.kind === "loading" && (
         <Card className="p-0">
-          <TableSkeleton columns={6} />
+          <TableSkeleton columns={7} />
         </Card>
       )}
       {state.kind === "error" && <Alert variant="error">{state.message}</Alert>}
@@ -113,6 +154,9 @@ export function PlanPaymentsPanel() {
                   <TableHeaderCell numeric>Amount</TableHeaderCell>
                   <TableHeaderCell>Status</TableHeaderCell>
                   <TableHeaderCell>Reference</TableHeaderCell>
+                  <TableHeaderCell>
+                    <span className="sr-only">Actions</span>
+                  </TableHeaderCell>
                 </TableRow>
               </TableHead>
               <TableBody>
@@ -144,13 +188,48 @@ export function PlanPaymentsPanel() {
                     <TableCell label="Reference" className="font-mono text-xs text-slate-500">
                       {payment.reference}
                     </TableCell>
+                    <TableCell label="Actions">
+                      <ActionMenu
+                        ariaLabel={`Actions for ${payment.reference}`}
+                        items={[
+                          { label: "View", onSelect: () => setViewing(payment) },
+                          ...(payment.status === "PENDING"
+                            ? [
+                                {
+                                  label: "Retry",
+                                  disabled: retrying,
+                                  onSelect: () => void retry(payment),
+                                },
+                              ]
+                            : []),
+                        ]}
+                      />
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
             </Table>
           </Card>
-          <Pagination page={state.page} onPageChange={setPageIndex} />
+          <Pagination
+            page={state.page}
+            onPageChange={(page) => {
+              setPageIndex(page);
+              setNotice(null);
+            }}
+          />
         </>
+      )}
+
+      {viewing && (
+        <PaymentDetailsModal
+          payment={viewing}
+          payerLabel="Account"
+          payer={viewing.schoolName ?? "—"}
+          productLabel="Plan"
+          product={viewing.planName ?? "—"}
+          renewal={viewing.purpose === "RENEWAL"}
+          onClose={() => setViewing(null)}
+        />
       )}
     </div>
   );

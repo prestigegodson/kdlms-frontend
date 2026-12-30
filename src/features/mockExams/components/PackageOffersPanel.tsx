@@ -20,6 +20,7 @@ import {
   type SupportedCurrency,
 } from "@/utils/currency";
 import { formatLongDate, toIso } from "@/utils/date";
+import { ExamLogo } from "./ExamLogo";
 
 type State =
   | { kind: "loading" }
@@ -127,8 +128,17 @@ export function PackageOffersPanel({
                   <p className="break-words text-sm text-slate-600">{offer.description}</p>
                 )}
                 <ul className="flex-1 space-y-1 text-sm text-slate-700">
-                  {offer.exams.map((exam) => (
-                    <li key={exam}>• {exam}</li>
+                  {offer.exams.map(({ id, name, logoFileId }) => (
+                    <li key={id} className="flex items-center">
+                      <span className="mr-3 flex shrink-0">
+                        {logoFileId ? (
+                          <ExamLogo examId={id} logoFileId={logoFileId} size="sm" />
+                        ) : (
+                          "•"
+                        )}
+                      </span>
+                      <span className="min-w-0 break-words">{name}</span>
+                    </li>
                   ))}
                 </ul>
                 {offer.renewalFailing && (
@@ -184,8 +194,8 @@ export function PackageOffersPanel({
                 access to:
               </p>
               <ul className="space-y-1">
-                {buying.offer.exams.map((exam) => (
-                  <li key={exam}>• {exam}</li>
+                {buying.offer.exams.map(({ id, name }) => (
+                  <li key={id}>• {name}</li>
                 ))}
               </ul>
               <p>

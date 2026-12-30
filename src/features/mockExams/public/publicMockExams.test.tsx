@@ -27,6 +27,7 @@ vi.mock("@/api/publicMockExams", async (importOriginal) => ({
 const FREE: api.PublicMockDetail = {
   id: "m1",
   title: "Physics taster",
+  examId: "e1",
   examName: "JAMB",
   subjectName: "Physics",
   instructions: "Answer all questions.",
@@ -125,6 +126,26 @@ beforeEach(() => {
     },
     { id: "e2", name: "WAEC", subjects: [{ id: "s2", name: "Biology" }] },
   ]);
+});
+
+/** Logos have an empty alt, so no role finds them. */
+function logos() {
+  return [...document.querySelectorAll("img")]
+    .map((image) => image.getAttribute("src") ?? "")
+    .filter((src) => src.includes("/logo?"));
+}
+
+it("shows the logo of an exam that has one", async () => {
+  const logo = { examLogoFileId: "f1" };
+  vi.mocked(api.searchPublicMocks).mockResolvedValue(pageOf([{ ...FREE, ...logo }, PAID]));
+  const router = renderAt("/mock-exams");
+  await screen.findByText("Physics mock");
+  expect(logos()).toEqual([api.examLogoUrl("e1", "f1")]);
+
+  vi.mocked(api.getPublicMock).mockResolvedValue({ ...FREE, ...logo });
+  await router.navigate("/mock-exams/m1");
+  await screen.findByText("Answer all questions.");
+  expect(logos()).toEqual([api.examLogoUrl("e1", "f1")]);
 });
 
 async function choose(label: string, option: string) {

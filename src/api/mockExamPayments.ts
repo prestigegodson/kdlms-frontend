@@ -1,6 +1,6 @@
 import { apiFetch } from "@/api/client";
 import type { BillingCycle } from "@/api/packages";
-import type { PaymentTransactionStatus } from "@/api/subscriptionBilling";
+import type { PaymentRetryResult, PaymentTransactionStatus } from "@/api/subscriptionBilling";
 import type { Page } from "@/api/types";
 import type { SupportedCurrency } from "@/utils/currency";
 
@@ -59,4 +59,12 @@ export function listAdminMockExamPayments(
   const params = new URLSearchParams({ page: String(page), size: String(size) });
   if (status) params.set("status", status);
   return apiFetch<Page<MockExamPayment>>(`/api/v1/admin/payments/mock-exams?${params}`);
+}
+
+/** Asks Paystack for a pending payment's latest result. Never charges anyone. */
+export function retryAdminMockExamPayment(reference: string): Promise<PaymentRetryResult> {
+  return apiFetch<PaymentRetryResult>(
+    `/api/v1/admin/payments/mock-exams/${encodeURIComponent(reference)}/retry`,
+    { method: "POST" },
+  );
 }

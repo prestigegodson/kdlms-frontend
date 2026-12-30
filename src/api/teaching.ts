@@ -105,6 +105,8 @@ export function getTutorFilters(): Promise<TutorFilters> {
 /** Mirrors backend ManageTeachingCatalogUseCase.CatalogItemView. */
 export interface CatalogItem extends TeachingItem {
   kind: CatalogKind;
+  /** An exam's logo, left out when there is none. */
+  logoFileId?: string;
   createdAt: string;
   /** The subjects an exam covers, including retired ones; empty means any. */
   subjects: (TeachingItem & { optional: boolean })[];
@@ -145,6 +147,14 @@ export function setExamSubjects(id: string, subjects: ExamSubjectInput[]): Promi
   return apiFetch<CatalogItem>(`${CATALOG}/${id}/subjects`, {
     method: "PUT",
     body: JSON.stringify({ subjects }),
+  });
+}
+
+/** Sets an active exam's logo; null removes it. */
+export function setExamLogo(id: string, logoFileId: string | null): Promise<CatalogItem> {
+  return apiFetch<CatalogItem>(`${CATALOG}/${id}/logo`, {
+    method: "PUT",
+    body: JSON.stringify({ logoFileId }),
   });
 }
 

@@ -88,6 +88,11 @@ export interface PaymentTransactionView {
   schoolName: string | null;
 }
 
+/** Mirrors backend payment.application.port.in.PaymentRetryView. */
+export interface PaymentRetryResult {
+  status: PaymentTransactionStatus;
+}
+
 /** Mirrors backend payment.application.port.in.CheckoutUseCase.CheckoutResult. */
 export interface CheckoutResult {
   /** A cheaper plan was scheduled for the next renewal - nothing to pay now. */
@@ -199,4 +204,12 @@ export function listAdminPaymentTransactions(
     params.set("schoolId", schoolId);
   }
   return apiFetch<Page<PaymentTransactionView>>(`/api/v1/admin/payments/transactions?${params}`);
+}
+
+/** Asks Paystack for a pending payment's latest result. Never charges anyone. */
+export function retryAdminPaymentTransaction(reference: string): Promise<PaymentRetryResult> {
+  return apiFetch<PaymentRetryResult>(
+    `/api/v1/admin/payments/transactions/${encodeURIComponent(reference)}/retry`,
+    { method: "POST" },
+  );
 }

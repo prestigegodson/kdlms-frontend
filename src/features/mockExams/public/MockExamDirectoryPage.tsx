@@ -28,6 +28,7 @@ import {
 } from "@/features/creators/public/filterOptions";
 import { usePageParam } from "@/hooks/usePageParam";
 import { useAuthStore } from "@/stores/authStore";
+import { ExamLogo } from "../components/ExamLogo";
 import { learnerMockPath } from "../learnerLinks";
 
 /** A finished search, tagged with what it was for - any other search reads as still loading. */
@@ -224,20 +225,27 @@ export function MockExamDirectoryPage() {
                 to={learner ? learnerMockPath(mock.id) : `/mock-exams/${mock.id}`}
                 className="block h-full"
               >
-                <Card className="h-full space-y-1 hover:border-brand-300">
-                  <div className="flex items-start justify-between gap-2">
-                    <h3 className="min-w-0 break-words font-display text-lg font-medium text-slate-900">
-                      {mock.title}
-                    </h3>
-                    {mock.free && <Badge variant="success">Free</Badge>}
+                <Card className="flex h-full items-start hover:border-brand-300">
+                  <ExamLogo
+                    examId={mock.examId}
+                    logoFileId={mock.examLogoFileId}
+                    className="mr-4"
+                  />
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex items-start justify-between gap-2">
+                      <h3 className="min-w-0 break-words font-display text-lg font-medium text-slate-900">
+                        {mock.title}
+                      </h3>
+                      {mock.free && <Badge variant="success">Free</Badge>}
+                    </div>
+                    <p className="break-words text-sm text-slate-700">
+                      {mock.examName} · {mock.subjectName}
+                    </p>
+                    <p className="text-sm text-slate-500">
+                      {mock.questionCount} {mock.questionCount === 1 ? "question" : "questions"} ·{" "}
+                      {mock.durationMinutes} {mock.durationMinutes === 1 ? "minute" : "minutes"}
+                    </p>
                   </div>
-                  <p className="break-words text-sm text-slate-700">
-                    {mock.examName} · {mock.subjectName}
-                  </p>
-                  <p className="text-sm text-slate-500">
-                    {mock.questionCount} {mock.questionCount === 1 ? "question" : "questions"} ·{" "}
-                    {mock.durationMinutes} {mock.durationMinutes === 1 ? "minute" : "minutes"}
-                  </p>
                 </Card>
               </Link>
             </li>

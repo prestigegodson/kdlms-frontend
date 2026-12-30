@@ -440,7 +440,8 @@ export interface MockExamPackageOffer {
   id: string;
   name: string;
   description?: string;
-  exams: string[];
+  /** By name. */
+  exams: { id: string; name: string; logoFileId?: string }[];
   prices: PackagePrice[];
   /** The last day of access, left out unless the learner has it now. */
   subscribedUntil?: string;
@@ -494,6 +495,8 @@ const MY_MOCK_EXAMS = "/api/v1/me/mock-exams";
 export interface MyMockExamsExam {
   id: string;
   name: string;
+  /** Left out when there is none. */
+  logoFileId?: string;
   subjects: { id: string; name: string }[];
 }
 
@@ -529,7 +532,10 @@ export function listMyMocks(
 
 /** Mirrors backend MyMockExamsUseCase.MockDetailView. */
 export interface MyMockDetail extends MyMockSummary {
+  examId: string;
   examName: string;
+  /** Left out when the exam has no logo. */
+  examLogoFileId?: string;
   subjectName: string;
   instructions?: string;
   /** False when the learner needs to subscribe first. */

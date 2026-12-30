@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/Card";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { ExamLogo } from "./components/ExamLogo";
 import { learnerMockExamsPath, mockAttemptPath } from "./learnerLinks";
 
 type State =
@@ -74,6 +75,7 @@ export function MockExamStartPage() {
         backTo={learnerMockExamsPath()}
       />
       <Card className="max-w-2xl space-y-4">
+        <ExamLogo examId={mock.examId} logoFileId={mock.examLogoFileId} />
         <dl className="grid grid-cols-2 gap-3 text-sm">
           <div>
             <dt className="text-slate-500">Questions</dt>

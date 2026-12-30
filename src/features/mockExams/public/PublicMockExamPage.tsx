@@ -27,6 +27,7 @@ import { QUIZ_IMAGE_SIZE_CLASS } from "@/features/takeHomeQuizzes/runner/quizIma
 import type { QuizTransport } from "@/features/takeHomeQuizzes/runner/quizTransport";
 import { hasPassages } from "@/features/takeHomeQuizzes/runner/stimulusGroups";
 import { useAuthStore } from "@/stores/authStore";
+import { ExamLogo } from "../components/ExamLogo";
 import { TopicScoresTable } from "../components/TopicScoresTable";
 import { learnerMockPath } from "../learnerLinks";
 
@@ -214,13 +215,16 @@ function Details({
 
   return (
     <Card className="space-y-4">
-      <div>
-        <h1 className="break-words font-display text-xl font-semibold text-slate-900">
-          {mock.title}
-        </h1>
-        <p className="mt-1 text-sm text-slate-500">
-          {mock.examName} · {mock.subjectName}
-        </p>
+      <div className="flex items-start">
+        <ExamLogo examId={mock.examId} logoFileId={mock.examLogoFileId} className="mr-4" />
+        <div className="min-w-0 flex-1">
+          <h1 className="break-words font-display text-xl font-semibold text-slate-900">
+            {mock.title}
+          </h1>
+          <p className="mt-1 text-sm text-slate-500">
+            {mock.examName} · {mock.subjectName}
+          </p>
+        </div>
       </div>
       <dl className="grid grid-cols-2 gap-3 text-sm">
         <div>

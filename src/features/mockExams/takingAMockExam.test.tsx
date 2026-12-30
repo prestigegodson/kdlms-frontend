@@ -23,6 +23,7 @@ vi.mock("@/api/mockExams", async (importOriginal) => ({
 const MOCK: api.MyMockDetail = {
   id: "m1",
   title: "Mock 1",
+  examId: "e1",
   examName: "JAMB",
   subjectName: "Physics",
   instructions: "Answer all questions.",

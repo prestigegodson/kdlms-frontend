@@ -40,8 +40,10 @@ import {
 } from "@/components/ui/Table";
 import { TableSkeleton } from "@/components/ui/TableSkeleton";
 import { Tabs } from "@/components/ui/Tabs";
+import { ExamLogoModal } from "@/features/creators/admin/ExamLogoModal";
 import { ExamSubjectsModal } from "@/features/creators/admin/ExamSubjectsModal";
 import { NameModal } from "@/features/creators/admin/NameModal";
+import { ExamLogo } from "@/features/mockExams/components/ExamLogo";
 import { formatLongDate, instantToLocalDate } from "@/utils/date";
 
 const PAGE_SIZE = 20;
@@ -55,7 +57,7 @@ type State =
 
 type Dialog =
   | { kind: "add"; itemKind: CatalogKind }
-  | { kind: "rename" | "subjects" | "merge" | "reject" | "retire"; item: CatalogItem };
+  | { kind: "rename" | "subjects" | "logo" | "merge" | "reject" | "retire"; item: CatalogItem };
 
 const NOUN: Record<CatalogKind, string> = { SUBJECT: "subject", EXAM: "exam" };
 const KIND_LABEL: Record<CatalogKind, string> = { SUBJECT: "Subject", EXAM: "Exam" };
@@ -153,6 +155,7 @@ export function TeachingCatalogPage() {
                       },
                     ]
                   : []),
+                { label: "Set logo", onSelect: () => setDialog({ kind: "logo", item }) },
               ]
             : []),
           rename,
@@ -256,7 +259,15 @@ export function TeachingCatalogPage() {
                 {state.page.content.map((item) => (
                   <TableRow key={item.id}>
                     <TableCell label="Name">
-                      <span className="font-medium text-slate-900">{item.name}</span>
+                      <span className="inline-flex items-center">
+                        <ExamLogo
+                          examId={item.id}
+                          logoFileId={item.logoFileId}
+                          size="sm"
+                          className="mr-3"
+                        />
+                        <span className="font-medium text-slate-900">{item.name}</span>
+                      </span>
                     </TableCell>
                     {suggestions && (
                       <TableCell label="Type">
@@ -300,6 +311,9 @@ export function TeachingCatalogPage() {
       )}
       {dialog?.kind === "subjects" && (
         <ExamSubjectsModal exam={dialog.item} onSaved={reload} onClose={() => setDialog(null)} />
+      )}
+      {dialog?.kind === "logo" && (
+        <ExamLogoModal exam={dialog.item} onSaved={reload} onClose={() => setDialog(null)} />
       )}
       {dialog?.kind === "merge" && (
         <MergeModal item={dialog.item} onMerged={reloadWithout} onClose={() => setDialog(null)} />

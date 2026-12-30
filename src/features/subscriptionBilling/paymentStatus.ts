@@ -16,3 +16,13 @@ export const PAYMENT_STATUS_LABEL: Record<PaymentTransactionStatus, string> = {
   FAILED: "Failed",
   ABANDONED: "Not completed",
 };
+
+export type RetryNotice = { variant: "success" | "info" | "error"; message: string };
+
+/** What the system admin is told after retrying a pending payment. */
+export function retryNotice(status: PaymentTransactionStatus): RetryNotice {
+  if (status === "SUCCESS") return { variant: "success", message: "Payment confirmed." };
+  if (status === "PENDING")
+    return { variant: "info", message: "Paystack hasn't confirmed this payment yet." };
+  return { variant: "error", message: "The payment failed." };
+}
