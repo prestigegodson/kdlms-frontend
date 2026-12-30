@@ -1,0 +1,14 @@
+src/features/auth/LoginPage.tsx
+  h_cc241a1d6c8406 139-144
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.3",
+  "base_commit_sha": "2fdb50d66bc9839e2e79f250d5d902713519bd36",
+  "prompts": {},
+  "humans": {
+    "h_cc241a1d6c8406": {
+      "author": "Godson Ositadinma <godson.ositadinma@mediquality.net>"
+    }
+  }
+}
