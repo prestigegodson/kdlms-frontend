@@ -159,6 +159,9 @@ export interface ReviewQuestionView {
   response?: InteractionResponse | null;
   parts?: PartFeedback[];
   stimulusId?: string | null;
+  /** Mock exams only - see `QuizReviewQuestion`. */
+  explanation?: string | null;
+  hasExplanationVideo?: boolean;
 }
 
 /** Mirrors backend `TakeTakeHomeQuizUseCase.QuizReviewView`. `score` is the attempt's effective score - a later teacher adjustment is reflected here too. */

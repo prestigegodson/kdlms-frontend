@@ -146,6 +146,8 @@ import { StudentInsightPage } from "@/features/insights/StudentInsightPage";
 import { MockExamPackagesPage } from "@/features/mockExams/admin/MockExamPackagesPage";
 import { MockExamPaymentPage } from "@/features/mockExams/MockExamPaymentPage";
 import { LearnerMockExamsPage } from "@/features/mockExams/LearnerMockExamsPage";
+import { MockExamAttemptPage } from "@/features/mockExams/MockExamAttemptPage";
+import { MockExamStartPage } from "@/features/mockExams/MockExamStartPage";
 import { MockExamsSignupPage } from "@/features/mockExams/MockExamsSignupPage";
 import { QuestionPoolPage } from "@/features/mockExams/admin/QuestionPoolPage";
 import { SubjectTopicsPage } from "@/features/mockExams/admin/SubjectTopicsPage";
@@ -684,6 +686,8 @@ export const routes: RouteObject[] = [
           { path: "mock-exams", element: <LearnerMockExamsPage /> },
           // Paystack sends the browser back here after checkout.
           { path: "mock-exams/payment", element: <MockExamPaymentPage /> },
+          { path: "mock-exams/attempts/:attemptId", element: <MockExamAttemptPage /> },
+          { path: "mock-exams/:mockId", element: <MockExamStartPage /> },
         ],
       },
       { path: "*", element: <NotFoundPage /> },

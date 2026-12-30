@@ -90,6 +90,29 @@ describe("QuizRunner submit gate", () => {
     expect(screen.getByText("Question q2")).toBeInTheDocument();
   });
 
+  it("submits with gaps from any question after a warning when they are allowed", async () => {
+    const user = userEvent.setup();
+    const quiz = transport();
+    const onSubmitted = vi.fn();
+    render(
+      <QuizRunner
+        initialAttempt={attempt}
+        transport={quiz}
+        onSubmitted={onSubmitted}
+        onError={vi.fn()}
+        allowGaps
+        noun="mock exam"
+      />,
+    );
+    await user.click(screen.getByRole("radio", { name: "q1 yes" }));
+    await user.click(screen.getByRole("button", { name: "Submit" }));
+    const dialog = await screen.findByRole("dialog", { name: "Submit mock exam?" });
+    expect(within(dialog).getByText(/You haven't answered 3 of 4 questions/)).toBeInTheDocument();
+    expect(quiz.submit).not.toHaveBeenCalled();
+    await user.click(within(dialog).getByRole("button", { name: "Submit mock exam" }));
+    await waitFor(() => expect(onSubmitted).toHaveBeenCalled());
+  });
+
   it("still auto-submits a partly answered attempt when time runs out", async () => {
     const quiz = transport();
     const onSubmitted = vi.fn();

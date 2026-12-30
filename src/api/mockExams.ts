@@ -1,4 +1,11 @@
-import { apiFetch } from "@/api/client";
+import { apiFetch, apiFetchBlob } from "@/api/client";
+import type { MediaStreamUrlView } from "@/api/learning";
+import type {
+  AnswerCommand,
+  AttemptClockView,
+  QuizAttemptView,
+  QuizReviewView,
+} from "@/api/publicTakeHomeQuiz";
 import type { BillingCycle, PackagePrice, PackageStatus } from "@/api/packages";
 import type { Page } from "@/api/types";
 import type { SupportedCurrency } from "@/utils/currency";
@@ -458,4 +465,148 @@ export function setMockExamAutoRenew(id: string, enabled: boolean): Promise<void
     method: "PATCH",
     body: JSON.stringify({ enabled }),
   });
+}
+
+const MY_MOCK_EXAMS = "/api/v1/me/mock-exams";
+
+/** An exam the learner has paid for that has a mock to take. Mirrors backend MyMockExamsUseCase.ExamView. */
+export interface MyMockExamsExam {
+  id: string;
+  name: string;
+  subjects: { id: string; name: string }[];
+}
+
+export function listMyExams(): Promise<MyMockExamsExam[]> {
+  return apiFetch<MyMockExamsExam[]>(`${MY_MOCK_EXAMS}/exams`);
+}
+
+/** Mirrors backend MyMockExamsUseCase.MockSummaryView. */
+export interface MyMockSummary {
+  id: string;
+  title: string;
+  durationMinutes: number;
+  questionCount: number;
+  /** The attempt under way, left out when there is none. */
+  attemptId?: string;
+}
+
+/** Oldest first. */
+export function listMyMocks(
+  examId: string,
+  subjectId: string,
+  page = 0,
+  size = 20,
+): Promise<Page<MyMockSummary>> {
+  const params = new URLSearchParams({
+    examId,
+    subjectId,
+    page: String(page),
+    size: String(size),
+  });
+  return apiFetch<Page<MyMockSummary>>(`${MY_MOCK_EXAMS}?${params}`);
+}
+
+/** Mirrors backend MyMockExamsUseCase.MockDetailView. */
+export interface MyMockDetail extends MyMockSummary {
+  examName: string;
+  subjectName: string;
+  instructions?: string;
+  /** False when the learner needs to subscribe first. */
+  canStart: boolean;
+}
+
+export function getMyMock(id: string): Promise<MyMockDetail> {
+  return apiFetch<MyMockDetail>(`${MY_MOCK_EXAMS}/${id}`);
+}
+
+/** Starts a new attempt, or finds the one under way. */
+export function startMyMock(id: string): Promise<{ attemptId: string }> {
+  return apiFetch<{ attemptId: string }>(`${MY_MOCK_EXAMS}/${id}/attempts`, { method: "POST" });
+}
+
+/** Mirrors backend MyMockExamsUseCase.AttemptSummaryView. */
+export interface MyMockAttemptSummary {
+  id: string;
+  title: string;
+  examName: string;
+  subjectName: string;
+  startedAt: string;
+  /** With `score`, left out while unfinished. */
+  submittedAt?: string;
+  /** The time ran out first. */
+  autoSubmitted: boolean;
+  score?: number;
+  totalPoints: number;
+}
+
+/** Unfinished first, then the latest submitted. */
+export function listMyMockAttempts(page = 0, size = 20): Promise<Page<MyMockAttemptSummary>> {
+  const params = new URLSearchParams({ page: String(page), size: String(size) });
+  return apiFetch<Page<MyMockAttemptSummary>>(`${MY_MOCK_EXAMS}/attempts?${params}`);
+}
+
+/** Mirrors backend MyMockExamsUseCase.AttemptView. */
+export interface MyMockAttempt {
+  id: string;
+  mockExamId: string;
+  title: string;
+  submitted: boolean;
+  /** Left out once submitted. */
+  paper?: QuizAttemptView;
+}
+
+export function getMyMockAttempt(id: string): Promise<MyMockAttempt> {
+  return apiFetch<MyMockAttempt>(`${MY_MOCK_EXAMS}/attempts/${id}`);
+}
+
+function answersBody(answers: AnswerCommand[]): string {
+  return JSON.stringify({
+    answers: answers.map(({ questionId, selectedOptionIds, textAnswer }) => ({
+      questionId,
+      selectedOptionIds,
+      textAnswer,
+    })),
+  });
+}
+
+export function saveMyMockAnswers(id: string, answers: AnswerCommand[]): Promise<AttemptClockView> {
+  return apiFetch<AttemptClockView>(`${MY_MOCK_EXAMS}/attempts/${id}/answers`, {
+    method: "PUT",
+    body: answersBody(answers),
+  });
+}
+
+export function submitMyMock(id: string, answers: AnswerCommand[]): Promise<void> {
+  return apiFetch<void>(`${MY_MOCK_EXAMS}/attempts/${id}/submit`, {
+    method: "POST",
+    body: answersBody(answers),
+  });
+}
+
+/** Mirrors backend MyMockExamsUseCase.ReviewView. */
+export interface MyMockReview extends QuizReviewView {
+  autoSubmitted: boolean;
+}
+
+/** 404 until submitted. */
+export function getMyMockReview(id: string): Promise<MyMockReview> {
+  return apiFetch<MyMockReview>(`${MY_MOCK_EXAMS}/attempts/${id}/review`);
+}
+
+/** The `useObjectUrl` key for {@link downloadMyMockImage}. */
+export function myMockImagePath(attemptId: string, fileId: string): string {
+  return `${MY_MOCK_EXAMS}/attempts/${attemptId}/images/${fileId}`;
+}
+
+export function downloadMyMockImage(path: string): Promise<Blob> {
+  return apiFetchBlob(path);
+}
+
+/** The `useMediaStreamUrl` key for {@link getMyMockVideoUrl}. */
+export function myMockVideoPath(attemptId: string, questionId: string): string {
+  return `${MY_MOCK_EXAMS}/attempts/${attemptId}/questions/${questionId}/video`;
+}
+
+export function getMyMockVideoUrl(path: string): Promise<MediaStreamUrlView> {
+  return apiFetch<MediaStreamUrlView>(path);
 }

@@ -32,6 +32,9 @@ export interface QuizReviewQuestion {
   parts?: PartFeedback[];
   /** The shared passage this question belongs to (Phase 20L). */
   stimulusId?: string | null;
+  /** Why the answer is right, as sanitized HTML. Mock exams only. */
+  explanation?: string | null;
+  hasExplanationVideo?: boolean;
 }
 
 interface QuizReviewProps {
@@ -41,6 +44,8 @@ interface QuizReviewProps {
   renderImage: (fileId: string, alt: string) => ReactNode;
   /** "staff" (default) reads "Student's answer"; "self" reads "Your answer", for a student's own reveal-on-submit review. */
   perspective?: "staff" | "self";
+  /** Plays the video explaining a question that has one. */
+  renderExplanationVideo?: (questionId: string) => ReactNode;
 }
 
 /**
@@ -49,7 +54,7 @@ interface QuizReviewProps {
  * and portal paths), so the three surfaces can never render this differently. Extracted from
  * `StudentAnswersModal`, which originally owned this rendering alone.
  */
-export function QuizReview({ questions, stimuli, renderImage, perspective = "staff" }: QuizReviewProps) {
+export function QuizReview({ questions, stimuli, renderImage, perspective = "staff", renderExplanationVideo }: QuizReviewProps) {
   const { Singular } = useParticipantNoun();
   const answerLabel = perspective === "self" ? "Your answer: " : `${Singular}'s answer: `;
   const groups = useMemo(() => stimulusGroups(questions, stimuli), [questions, stimuli]);
@@ -141,6 +146,20 @@ export function QuizReview({ questions, stimuli, renderImage, perspective = "sta
                   <span className="text-slate-500">Accepted answer: </span>
                   {question.acceptedAnswers.join(" / ")}
                 </p>
+              </div>
+            )}
+
+            {(question.explanation || (question.hasExplanationVideo && renderExplanationVideo)) && (
+              <div
+                role="group"
+                aria-label={`Explanation of question ${question.position}`}
+                className="space-y-2 rounded-control bg-slate-50 px-3 py-2 text-sm text-slate-700"
+              >
+                <p className="font-medium text-slate-900">Explanation</p>
+                {question.explanation && (
+                  <RichContent html={question.explanation} renderImage={renderImage} className="space-y-2" />
+                )}
+                {question.hasExplanationVideo && renderExplanationVideo?.(question.id)}
               </div>
             )}
           </div>

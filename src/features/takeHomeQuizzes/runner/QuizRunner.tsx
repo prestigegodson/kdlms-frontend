@@ -100,6 +100,10 @@ export interface QuizRunnerProps {
    * token path, a modal) or just above the portal's `MobileTabBar`.
    */
   dock?: "viewport" | "tabbar";
+  /** Offers Submit throughout and accepts unanswered questions after a warning. Off: every question must be answered. */
+  allowGaps?: boolean;
+  /** What the submit dialog calls this. */
+  noun?: string;
 }
 
 /**
@@ -111,7 +115,15 @@ export interface QuizRunnerProps {
  * submitted/error screens - those differ in chrome (full-viewport vs. portal shell) and stay with
  * each caller; this component starts already in progress, given `initialAttempt`.
  */
-export function QuizRunner({ initialAttempt, transport, onSubmitted, onError, dock = "viewport" }: QuizRunnerProps) {
+export function QuizRunner({
+  initialAttempt,
+  transport,
+  onSubmitted,
+  onError,
+  dock = "viewport",
+  allowGaps = false,
+  noun = "quiz",
+}: QuizRunnerProps) {
   const { bufferKey, saveAnswers, submit, renderQuestionImage } = transport;
   const [attempt, setAttempt] = useState(initialAttempt);
   const [answers, setAnswers] = useState<AnswersState>(() => {
@@ -533,7 +545,7 @@ export function QuizRunner({ initialAttempt, transport, onSubmitted, onError, do
         </div>
       )}
 
-      {reviewing && unansweredIndexes.length > 0 && (
+      {reviewing && !allowGaps && unansweredIndexes.length > 0 && (
         <p className="mt-6 -mb-4 text-right text-sm text-slate-500" data-testid="unanswered-hint">
           Answer {unansweredIndexes.length} more question{unansweredIndexes.length === 1 ? "" : "s"} to
           submit
@@ -554,7 +566,7 @@ export function QuizRunner({ initialAttempt, transport, onSubmitted, onError, do
         >
           <ChevronLeft className="h-4 w-4" aria-hidden="true" />
           {/* Room for the Passage / Next unanswered buttons on a narrow phone - the label stays for screen readers. */}
-          <span className={currentGroup?.stimulus.kind === "PASSAGE" || reviewing ? "max-sm:sr-only" : undefined}>
+          <span className={currentGroup?.stimulus.kind === "PASSAGE" || reviewing || allowGaps ? "max-sm:sr-only" : undefined}>
             Previous
           </span>
         </Button>
@@ -564,9 +576,16 @@ export function QuizRunner({ initialAttempt, transport, onSubmitted, onError, do
           </Button>
         )}
         {!reviewing ? (
-          <Button onClick={() => goTo(Math.min(questions.length - 1, currentIndex + 1))}>
-            Next <ChevronRight className="h-4 w-4" aria-hidden="true" />
-          </Button>
+          <div className="flex items-center gap-2">
+            {allowGaps && (
+              <Button variant="secondary" onClick={() => setConfirmOpen(true)} loading={submitting}>
+                Submit
+              </Button>
+            )}
+            <Button onClick={() => goTo(Math.min(questions.length - 1, currentIndex + 1))}>
+              Next <ChevronRight className="h-4 w-4" aria-hidden="true" />
+            </Button>
+          </div>
         ) : (
           <div className="flex items-center gap-2">
             {nextUnansweredIndex !== null && (
@@ -577,9 +596,10 @@ export function QuizRunner({ initialAttempt, transport, onSubmitted, onError, do
             <Button
               onClick={() => setConfirmOpen(true)}
               loading={submitting}
-              disabled={unansweredIndexes.length > 0}
+              disabled={!allowGaps && unansweredIndexes.length > 0}
             >
-              Submit quiz
+              {/* Short where it shares the bar with Next on a phone. */}
+              {allowGaps ? "Submit" : `Submit ${noun}`}
             </Button>
           </div>
         )}
@@ -605,19 +625,21 @@ export function QuizRunner({ initialAttempt, transport, onSubmitted, onError, do
 
       {confirmOpen && (
         <ConfirmDialog
-          title="Submit quiz?"
-          confirmLabel="Submit quiz"
+          title={`Submit ${noun}?`}
+          confirmLabel={`Submit ${noun}`}
           onConfirm={async () => {
-            // Only the timer may submit with gaps - never a stale confirm dialog.
-            if (unansweredIndexes.length === 0) {
+            // Without allowGaps only the timer may submit with gaps - never a stale confirm dialog.
+            if (allowGaps || unansweredIndexes.length === 0) {
               handleSubmit();
             }
           }}
           onClose={() => setConfirmOpen(false)}
           message={
             <p>
-              You&apos;ve answered all {questions.length} question
-              {questions.length === 1 ? "" : "s"}. Once submitted, you can&apos;t change your answers.
+              {unansweredIndexes.length > 0
+                ? `You haven't answered ${unansweredIndexes.length} of ${questions.length} questions. Unanswered questions count as wrong.`
+                : `You've answered all ${questions.length} question${questions.length === 1 ? "" : "s"}.`}{" "}
+              Once submitted, you can&apos;t change your answers.
             </p>
           }
         />

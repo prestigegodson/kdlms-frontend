@@ -106,6 +106,80 @@ describe("PackageOffersPanel", () => {
 });
 
 describe("LearnerMockExamsPage", () => {
+  function renderPage(url: string) {
+    const router = createMemoryRouter([{ path: "/mocks", element: <LearnerMockExamsPage /> }], {
+      initialEntries: [url],
+    });
+    render(<RouterProvider router={router} />);
+  }
+
+  it("lists the mocks of the exam and subject in the URL", async () => {
+    vi.mocked(api.listMyExams).mockResolvedValue([
+      { id: "e1", name: "JAMB", subjects: [{ id: "s1", name: "Physics" }] },
+      {
+        id: "e2",
+        name: "WAEC",
+        subjects: [
+          { id: "s1", name: "Physics" },
+          { id: "s2", name: "Biology" },
+        ],
+      },
+    ]);
+    vi.mocked(api.listMyMocks).mockResolvedValue({
+      content: [
+        { id: "m1", title: "Mock 1", durationMinutes: 60, questionCount: 40, attemptId: "a1" },
+      ],
+      totalElements: 1,
+      totalPages: 1,
+      number: 0,
+      size: 20,
+    });
+    renderPage("/mocks?exam=e2&subject=s2");
+
+    expect(await screen.findByRole("link", { name: /Mock 1.*In progress/ })).toHaveAttribute(
+      "href",
+      "/learner/mock-exams/m1",
+    );
+    expect(api.listMyMocks).toHaveBeenLastCalledWith("e2", "s2", 0);
+    await userEvent.selectOptions(screen.getByLabelText("Exam"), "JAMB");
+    await waitFor(() => expect(api.listMyMocks).toHaveBeenLastCalledWith("e1", "s1", 0));
+  });
+
+  it("lists results with unfinished attempts to resume", async () => {
+    const attempt = {
+      title: "Mock 1",
+      examName: "JAMB",
+      subjectName: "Physics",
+      startedAt: "2027-01-10T10:00:00Z",
+      totalPoints: 40,
+      autoSubmitted: false,
+    };
+    vi.mocked(api.listMyMockAttempts).mockResolvedValue({
+      content: [
+        { ...attempt, id: "a2" },
+        {
+          ...attempt,
+          id: "a1",
+          submittedAt: "2027-01-09T10:00:00Z",
+          score: 30,
+          autoSubmitted: true,
+        },
+      ],
+      totalElements: 2,
+      totalPages: 1,
+      number: 0,
+      size: 20,
+    });
+    renderPage("/mocks?tab=results");
+    expect(await screen.findByRole("link", { name: "Resume Mock 1" })).toHaveAttribute(
+      "href",
+      "/learner/mock-exams/attempts/a2",
+    );
+    expect(screen.getByRole("link", { name: "Review Mock 1" })).toBeInTheDocument();
+    expect(screen.getByText("30/40 (75%)")).toBeInTheDocument();
+    expect(screen.getByText("Time ran out")).toBeInTheDocument();
+  });
+
   it("lists live and ended subscriptions with past payments", async () => {
     vi.mocked(api.listMyMockExamPackages).mockResolvedValue([]);
     vi.mocked(api.listMyMockExamSubscriptions).mockResolvedValue([
@@ -141,8 +215,11 @@ describe("LearnerMockExamsPage", () => {
       },
     ]);
     vi.mocked(paymentsApi.listMyMockExamPayments).mockResolvedValue(paymentPage([PAYMENT]));
-    render(<LearnerMockExamsPage />);
+    vi.mocked(api.listMyExams).mockResolvedValue([]);
+    renderPage("/mocks");
     expect(await screen.findByText("No mock exams yet")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "See packages" }));
+    expect(screen.getByRole("tab", { name: "Packages" })).toHaveAttribute("aria-selected", "true");
 
     await userEvent.click(screen.getByRole("tab", { name: "My subscriptions" }));
     expect(await screen.findByText("Active")).toBeInTheDocument();
