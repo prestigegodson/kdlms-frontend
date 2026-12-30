@@ -4,12 +4,14 @@ import { Tabs } from "@/components/ui/Tabs";
 import { MyMocksPanel } from "./components/MyMocksPanel";
 import { MyResultsPanel } from "./components/MyResultsPanel";
 import { MySubscriptionsPanel } from "./components/MySubscriptionsPanel";
+import { MyTopicsPanel } from "./components/MyTopicsPanel";
 import { PackageOffersPanel } from "./components/PackageOffersPanel";
 import type { LearnerTab } from "./learnerLinks";
 
 const TABS: { value: LearnerTab; label: string }[] = [
   { value: "mocks", label: "Mock exams" },
   { value: "results", label: "My results" },
+  { value: "topics", label: "My topics" },
   { value: "packages", label: "Packages" },
   { value: "subscriptions", label: "My subscriptions" },
 ];
@@ -32,6 +34,7 @@ export function LearnerMockExamsPage() {
       <Tabs ariaLabel="Mock exams" value={tab} onChange={show} items={TABS} />
       {tab === "mocks" && <MyMocksPanel onSeePackages={() => show("packages")} />}
       {tab === "results" && <MyResultsPanel />}
+      {tab === "topics" && <MyTopicsPanel />}
       {tab === "packages" && <PackageOffersPanel />}
       {tab === "subscriptions" && <MySubscriptionsPanel />}
     </div>

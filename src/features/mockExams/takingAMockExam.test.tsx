@@ -4,6 +4,7 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/api/client";
 import * as api from "@/api/mockExams";
+import { FailedQuestionsPage } from "./FailedQuestionsPage";
 import { MockExamAttemptPage } from "./MockExamAttemptPage";
 import { MockExamStartPage } from "./MockExamStartPage";
 
@@ -16,6 +17,7 @@ vi.mock("@/api/mockExams", async (importOriginal) => ({
   submitMyMock: vi.fn(),
   getMyMockReview: vi.fn(),
   getMyMockVideoUrl: vi.fn(),
+  listMyFailedQuestions: vi.fn(),
 }));
 
 const MOCK: api.MyMockDetail = {
@@ -56,6 +58,10 @@ const REVIEW: api.MyMockReview = {
   score: 1,
   totalPoints: 2,
   stimuli: [],
+  topics: [
+    { topicId: "t1", name: "Mechanics", correct: 1, total: 5, percent: 20, struggling: true },
+    { correct: 1, total: 1, percent: 100, struggling: false },
+  ],
   questions: [
     {
       id: "q1",
@@ -80,6 +86,7 @@ function renderAt(url: string) {
     [
       { path: "/learner/mock-exams", element: <div>Mock exams list</div> },
       { path: "/learner/mock-exams/attempts/:attemptId", element: <MockExamAttemptPage /> },
+      { path: "/learner/mock-exams/topics/:topicId", element: <FailedQuestionsPage /> },
       { path: "/learner/mock-exams/:mockId", element: <MockExamStartPage /> },
     ],
     { initialEntries: [url] },
@@ -140,6 +147,9 @@ describe("MockExamAttemptPage", () => {
     await userEvent.click(within(dialog).getByRole("button", { name: "Submit mock exam" }));
 
     expect(await screen.findByText("Because.")).toBeInTheDocument();
+    expect(screen.getByRole("row", { name: "Mechanics 1 5 20%" })).toBeInTheDocument();
+    expect(screen.getByRole("row", { name: "Other 1 1 100%" })).toBeInTheDocument();
+    expect(screen.queryByText("Struggling")).not.toBeInTheDocument();
     expect(api.submitMyMock).toHaveBeenCalledWith("a1", [
       expect.objectContaining({ questionId: "q1", textAnswer: "9.8" }),
     ]);
@@ -179,5 +189,58 @@ describe("MockExamAttemptPage", () => {
     vi.mocked(api.getMyMockReview).mockResolvedValue({ ...REVIEW, autoSubmitted: true });
     renderAt("/learner/mock-exams/attempts/a1");
     expect(await screen.findByText(/Your time ran out/)).toBeInTheDocument();
+  });
+});
+
+describe("FailedQuestionsPage", () => {
+  const URL = "/learner/mock-exams/topics/t1?exam=e1&subject=s1";
+
+  it("groups the failed questions by attempt and plays each video from its own", async () => {
+    const question = { ...REVIEW.questions[0], textAnswer: "wrong", awardedPoints: 0 };
+    vi.mocked(api.getMyMockVideoUrl).mockResolvedValue({
+      url: "https://bucket.example/v.mp4",
+      expiresAt: CLOCK.deadlineAt,
+    });
+    vi.mocked(api.listMyFailedQuestions).mockResolvedValue({
+      topicName: "Mechanics",
+      stimuli: [],
+      questions: {
+        content: [
+          { attemptId: "a2", title: "Mock 2", submittedAt: CLOCK.serverTime, question },
+          {
+            attemptId: "a1",
+            title: "Mock 1",
+            submittedAt: CLOCK.serverTime,
+            question: { ...question, id: "q7", position: 7 },
+          },
+        ],
+        totalElements: 22,
+        totalPages: 2,
+        number: 0,
+        size: 20,
+      },
+    });
+    renderAt(URL);
+    expect(await screen.findByRole("heading", { name: "Mock 2" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Mock 1" })).toBeInTheDocument();
+    expect(screen.getByText("Question 7")).toBeInTheDocument();
+    expect(screen.getAllByText("Because.")).toHaveLength(2);
+    expect(api.listMyFailedQuestions).toHaveBeenLastCalledWith("t1", "e1", "s1", 0);
+
+    await userEvent.click(screen.getAllByRole("button", { name: "Watch explanation" })[1]);
+    await waitFor(() =>
+      expect(api.getMyMockVideoUrl).toHaveBeenCalledWith(api.myMockVideoPath("a1", "q7")),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Next page" }));
+    await waitFor(() =>
+      expect(api.listMyFailedQuestions).toHaveBeenLastCalledWith("t1", "e1", "s1", 1),
+    );
+  });
+
+  it("offers to try again when loading fails", async () => {
+    vi.mocked(api.listMyFailedQuestions).mockRejectedValue(new ApiError(503, "Try again shortly."));
+    renderAt(URL);
+    expect(await screen.findByText("Try again shortly.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /try again|retry/i })).toBeInTheDocument();
   });
 });

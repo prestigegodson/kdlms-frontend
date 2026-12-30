@@ -1,6 +1,6 @@
 import { GraduationCap } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link } from "react-router";
 import { getErrorMessage } from "@/api/client";
 import {
   listMyExams,
@@ -14,17 +14,15 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { FormField } from "@/components/ui/FormField";
 import { Pagination } from "@/components/ui/Pagination";
-import { Select } from "@/components/ui/Select";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { ExamSubjectPicker } from "./ExamSubjectPicker";
 
 type State<T> =
   { kind: "loading" } | { kind: "loaded"; data: T } | { kind: "error"; message: string };
 
-/** The mocks of the exams the learner has paid for, one exam and subject at a time. The choice lives in the URL. */
+/** The mocks of the exams the learner has paid for, one exam and subject at a time. */
 export function MyMocksPanel({ onSeePackages }: { onSeePackages: () => void }) {
-  const [params, setParams] = useSearchParams();
   const [state, setState] = useState<State<MyMockExamsExam[]>>({ kind: "loading" });
 
   useEffect(() => {
@@ -59,46 +57,12 @@ export function MyMocksPanel({ onSeePackages }: { onSeePackages: () => void }) {
     );
   }
 
-  const exam = state.data.find(({ id }) => id === params.get("exam")) ?? state.data[0];
-  const subject = exam.subjects.find(({ id }) => id === params.get("subject")) ?? exam.subjects[0];
-
-  function choose(examId: string, subjectId: string) {
-    setParams({ exam: examId, subject: subjectId }, { replace: true });
-  }
-
   return (
-    <div className="space-y-6">
-      <div className="grid max-w-2xl gap-4 sm:grid-cols-2">
-        <FormField label="Exam" htmlFor="my-exam">
-          <Select
-            id="my-exam"
-            value={exam.id}
-            // Keeps the subject when the new exam has it too.
-            onChange={(event) => choose(event.target.value, subject.id)}
-          >
-            {state.data.map(({ id, name }) => (
-              <option key={id} value={id}>
-                {name}
-              </option>
-            ))}
-          </Select>
-        </FormField>
-        <FormField label="Subject" htmlFor="my-subject">
-          <Select
-            id="my-subject"
-            value={subject.id}
-            onChange={(event) => choose(exam.id, event.target.value)}
-          >
-            {exam.subjects.map(({ id, name }) => (
-              <option key={id} value={id}>
-                {name}
-              </option>
-            ))}
-          </Select>
-        </FormField>
-      </div>
-      <MockList key={`${exam.id}/${subject.id}`} examId={exam.id} subjectId={subject.id} />
-    </div>
+    <ExamSubjectPicker exams={state.data}>
+      {(examId, subjectId) => (
+        <MockList key={`${examId}/${subjectId}`} examId={examId} subjectId={subjectId} />
+      )}
+    </ExamSubjectPicker>
   );
 }
 

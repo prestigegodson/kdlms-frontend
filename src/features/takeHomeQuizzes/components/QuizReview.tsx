@@ -3,6 +3,7 @@ import type { PublicStimulusView } from "@/api/publicTakeHomeQuiz";
 import type { InteractionConfig, InteractionResponse, PartFeedback, QuestionType } from "@/api/takeHomeQuizzes";
 import { RichContent } from "@/components/richText/RichContent";
 import { Check, X } from "lucide-react";
+import { questionRangeLabel } from "@/features/takeHomeQuizzes/editableStimulus";
 import { pluginFor } from "@/features/takeHomeQuizzes/interactions/registry";
 import { useParticipantNoun } from "@/components/ParticipantNoun";
 import { StimulusPanel } from "@/features/takeHomeQuizzes/runner/StimulusPanel";
@@ -71,7 +72,8 @@ export function QuizReview({ questions, stimuli, renderImage, perspective = "sta
             <StimulusPanel
               stimulus={group.stimulus}
               name={group.name}
-              rangeLabel={group.rangeLabel}
+              // By position, because a list of failed questions skips numbers.
+              rangeLabel={questionRangeLabel(question.position, questions[group.last].position)}
               collapsed={!expanded.has(group.stimulus.id)}
               onToggle={() =>
                 setExpanded((current) => {

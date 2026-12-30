@@ -4,7 +4,9 @@ import type {
   AnswerCommand,
   AttemptClockView,
   QuizAttemptView,
+  PublicStimulusView,
   QuizReviewView,
+  ReviewQuestionView,
 } from "@/api/publicTakeHomeQuiz";
 import type { BillingCycle, PackagePrice, PackageStatus } from "@/api/packages";
 import type { Page } from "@/api/types";
@@ -586,6 +588,62 @@ export function submitMyMock(id: string, answers: AnswerCommand[]): Promise<void
 /** Mirrors backend MyMockExamsUseCase.ReviewView. */
 export interface MyMockReview extends QuizReviewView {
   autoSubmitted: boolean;
+  /** Weakest first. */
+  topics: MyTopicScore[];
+}
+
+/** Mirrors backend MyMockExamsUseCase.TopicScoreView. */
+export interface MyTopicScore {
+  /** With `name`, left out for the questions that have no topic, taken together. */
+  topicId?: string;
+  name?: string;
+  correct: number;
+  total: number;
+  percent: number;
+  struggling: boolean;
+}
+
+/** The exams the learner has submitted an attempt in, even if they no longer have access. */
+export function listMyAttemptedExams(): Promise<MyMockExamsExam[]> {
+  return apiFetch<MyMockExamsExam[]>(`${MY_MOCK_EXAMS}/topics/exams`);
+}
+
+/** Over the last 10 submitted attempts, weakest first. */
+export function listMyTopicScores(examId: string, subjectId: string): Promise<MyTopicScore[]> {
+  const params = new URLSearchParams({ examId, subjectId });
+  return apiFetch<MyTopicScore[]>(`${MY_MOCK_EXAMS}/topics?${params}`);
+}
+
+/** Mirrors backend MyMockExamsUseCase.FailedQuestionView. */
+export interface MyFailedQuestion {
+  attemptId: string;
+  title: string;
+  submittedAt: string;
+  question: ReviewQuestionView;
+}
+
+/** Mirrors backend MyMockExamsUseCase.FailedQuestionsView. */
+export interface MyFailedQuestions {
+  topicName: string;
+  questions: Page<MyFailedQuestion>;
+  stimuli: PublicStimulusView[];
+}
+
+/** From the same attempts as {@link listMyTopicScores}, each question once, the latest attempt first. */
+export function listMyFailedQuestions(
+  topicId: string,
+  examId: string,
+  subjectId: string,
+  page = 0,
+  size = 20,
+): Promise<MyFailedQuestions> {
+  const params = new URLSearchParams({
+    examId,
+    subjectId,
+    page: String(page),
+    size: String(size),
+  });
+  return apiFetch<MyFailedQuestions>(`${MY_MOCK_EXAMS}/topics/${topicId}/failed?${params}`);
 }
 
 /** 404 until submitted. */

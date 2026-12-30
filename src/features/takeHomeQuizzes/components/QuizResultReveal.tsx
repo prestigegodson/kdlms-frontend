@@ -9,6 +9,8 @@ interface QuizResultRevealProps {
   /** Fetches the caller's own score/review - `getTakeHomeQuizReview` (token path) or `getMyQuizReview` (portal path). Memoize with `useCallback` so this only fires once per mount. */
   load: () => Promise<QuizReviewView>;
   renderImage: (fileId: string, alt: string) => ReactNode;
+  /** Shown between the score and the questions. */
+  summary?: ReactNode;
   /** See `QuizReview`. */
   renderExplanationVideo?: (questionId: string) => ReactNode;
 }
@@ -19,7 +21,7 @@ interface QuizResultRevealProps {
  * this inside different page chrome. Renders via the same `QuizReview` a teacher's
  * `StudentAnswersModal` uses, so the two can never disagree on what "correct" looks like.
  */
-export function QuizResultReveal({ load, renderImage, renderExplanationVideo }: QuizResultRevealProps) {
+export function QuizResultReveal({ load, renderImage, summary, renderExplanationVideo }: QuizResultRevealProps) {
   const [review, setReview] = useState<QuizReviewView | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -58,6 +60,7 @@ export function QuizResultReveal({ load, renderImage, renderExplanationVideo }: 
           {review.score} <span className="text-lg font-normal text-slate-500">/ {review.totalPoints}</span>
         </p>
       </div>
+      {summary}
       <QuizReview
         questions={review.questions}
         stimuli={review.stimuli}

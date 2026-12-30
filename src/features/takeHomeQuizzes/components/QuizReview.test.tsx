@@ -33,3 +33,23 @@ describe("QuizReview explanations", () => {
     expect(screen.getByText("Video of q1")).toBeInTheDocument();
   });
 });
+
+describe("QuizReview passages", () => {
+  it("labels a passage with its questions' own numbers", () => {
+    render(
+      <QuizReview
+        questions={[3, 7].map((position) => ({
+          ...QUESTION,
+          id: `q${position}`,
+          position,
+          stimulusId: "s1",
+        }))}
+        stimuli={[
+          { id: "s1", kind: "PASSAGE", title: "Bees", body: "<p>Bees</p>", paragraphLabels: false },
+        ]}
+        renderImage={() => null}
+      />,
+    );
+    expect(screen.getByText(/Questions 3–7/)).toBeInTheDocument();
+  });
+});

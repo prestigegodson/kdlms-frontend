@@ -180,6 +180,36 @@ describe("LearnerMockExamsPage", () => {
     expect(screen.getByText("Time ran out")).toBeInTheDocument();
   });
 
+  it("marks struggling topics and links to their failed questions", async () => {
+    vi.mocked(api.listMyAttemptedExams).mockResolvedValue([
+      { id: "e1", name: "JAMB", subjects: [{ id: "s1", name: "Physics" }] },
+      { id: "e2", name: "WAEC", subjects: [{ id: "s1", name: "Physics" }] },
+    ]);
+    vi.mocked(api.listMyTopicScores).mockResolvedValue([
+      { topicId: "t2", name: "Waves", correct: 0, total: 1, percent: 0, struggling: false },
+      { topicId: "t1", name: "Mechanics", correct: 1, total: 5, percent: 20, struggling: true },
+      { correct: 0, total: 4, percent: 0, struggling: false },
+    ]);
+    renderPage("/mocks?tab=topics");
+    expect(
+      await screen.findByRole("link", { name: "See failed Mechanics questions" }),
+    ).toHaveAttribute("href", "/learner/mock-exams/topics/t1?exam=e1&subject=s1");
+    expect(screen.getAllByText("Struggling")).toHaveLength(1);
+    expect(screen.getAllByRole("link")).toHaveLength(1);
+    expect(screen.getByText("Other")).toBeInTheDocument();
+
+    // Changing the exam stays on this tab.
+    await userEvent.selectOptions(screen.getByLabelText("Exam"), "WAEC");
+    await waitFor(() => expect(api.listMyTopicScores).toHaveBeenLastCalledWith("e2", "s1"));
+    expect(screen.getByRole("tab", { name: "My topics" })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("says when there are no topics yet", async () => {
+    vi.mocked(api.listMyAttemptedExams).mockResolvedValue([]);
+    renderPage("/mocks?tab=topics");
+    expect(await screen.findByText("No topics yet")).toBeInTheDocument();
+  });
+
   it("lists live and ended subscriptions with past payments", async () => {
     vi.mocked(api.listMyMockExamPackages).mockResolvedValue([]);
     vi.mocked(api.listMyMockExamSubscriptions).mockResolvedValue([

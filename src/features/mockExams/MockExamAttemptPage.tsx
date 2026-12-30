@@ -5,6 +5,7 @@ import {
   getMyMockAttempt,
   getMyMockReview,
   type MyMockAttempt,
+  type MyMockReview,
   saveMyMockAnswers,
   submitMyMock,
 } from "@/api/mockExams";
@@ -19,6 +20,7 @@ import { QuizRunner } from "@/features/takeHomeQuizzes/runner/QuizRunner";
 import type { QuizTransport } from "@/features/takeHomeQuizzes/runner/quizTransport";
 import { ExplanationVideo } from "./components/ExplanationVideo";
 import { MockExamImage } from "./components/MockExamImage";
+import { TopicScoresTable } from "./components/TopicScoresTable";
 import { learnerMockExamsPath } from "./learnerLinks";
 
 type State =
@@ -134,11 +136,11 @@ function Paper({
 
 function AttemptResult({ attempt }: { attempt: MyMockAttempt }) {
   const navigate = useNavigate();
-  const [timeRanOut, setTimeRanOut] = useState(false);
+  const [review, setReview] = useState<MyMockReview | null>(null);
   const load = useCallback(async () => {
-    const review = await getMyMockReview(attempt.id);
-    setTimeRanOut(review.autoSubmitted);
-    return review;
+    const loaded = await getMyMockReview(attempt.id);
+    setReview(loaded);
+    return loaded;
   }, [attempt.id]);
 
   return (
@@ -146,7 +148,9 @@ function AttemptResult({ attempt }: { attempt: MyMockAttempt }) {
       <PageHeader
         title={attempt.title}
         description={
-          timeRanOut ? "Your time ran out, so your saved answers were submitted." : undefined
+          review?.autoSubmitted
+            ? "Your time ran out, so your saved answers were submitted."
+            : undefined
         }
         backTo={learnerMockExamsPath("results")}
         actions={
@@ -161,6 +165,7 @@ function AttemptResult({ attempt }: { attempt: MyMockAttempt }) {
       <Card>
         <QuizResultReveal
           load={load}
+          summary={review && <TopicScoresTable topics={review.topics} />}
           renderImage={(fileId, alt) => (
             <MockExamImage attemptId={attempt.id} fileId={fileId} alt={alt} size="prompt" />
           )}
