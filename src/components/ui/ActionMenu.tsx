@@ -56,7 +56,12 @@ interface ActionMenuProps {
  * a modal returns focus to this trigger, not to a menu item that no longer
  * exists in the DOM.
  */
-export function ActionMenu({ items, label = "Actions", ariaLabel, variant = "button" }: ActionMenuProps) {
+export function ActionMenu({
+  items,
+  label = "Actions",
+  ariaLabel,
+  variant = "button",
+}: ActionMenuProps) {
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const [position, setPosition] = useState<{ top: number; left: number } | null>(null);
@@ -80,7 +85,8 @@ export function ActionMenu({ items, label = "Actions", ariaLabel, variant = "but
   function move(current: number | null, direction: 1 | -1): number | null {
     const count = items.length;
     if (count === 0) return null;
-    let index = current === null ? (direction === 1 ? 0 : count - 1) : (current + direction + count) % count;
+    let index =
+      current === null ? (direction === 1 ? 0 : count - 1) : (current + direction + count) % count;
     for (let step = 0; step < count; step += 1) {
       if (!items[index].disabled) return index;
       index = (index + direction + count) % count;
@@ -221,6 +227,8 @@ export function ActionMenu({ items, label = "Actions", ariaLabel, variant = "but
   if (items.length === 0) {
     return null;
   }
+
+  if (items.length === 0) return null;
 
   return (
     <>

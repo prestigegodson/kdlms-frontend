@@ -6,6 +6,9 @@ import * as storageApi from "@/api/storage";
 import type { SchoolStorage, StorageOverview, StorageTieringRun } from "@/api/storage";
 import { AdminStoragePage } from "@/features/storage/AdminStoragePage";
 import { formatStorageSize } from "@/features/storage/format";
+import { signInAsSystemAdmin } from "@/test/systemAdmin";
+
+beforeEach(() => signInAsSystemAdmin());
 
 vi.mock("@/api/storage", async () => {
   const actual = await vi.importActual<typeof import("@/api/storage")>("@/api/storage");
@@ -40,9 +43,30 @@ function overview(overrides: Partial<StorageOverview> = {}): StorageOverview {
     totalFiles: 1000,
     totalBytes: 10 * GB,
     byClass: [
-      { storageClass: "STANDARD", files: 600, bytes: 4 * GB, filePercent: 60, bytePercent: 40, estimatedMonthlyCost: 0.09 },
-      { storageClass: "STANDARD_IA", files: 300, bytes: 4 * GB, filePercent: 30, bytePercent: 40, estimatedMonthlyCost: 0.05 },
-      { storageClass: "GLACIER_IR", files: 100, bytes: 2 * GB, filePercent: 10, bytePercent: 20, estimatedMonthlyCost: 0.01 },
+      {
+        storageClass: "STANDARD",
+        files: 600,
+        bytes: 4 * GB,
+        filePercent: 60,
+        bytePercent: 40,
+        estimatedMonthlyCost: 0.09,
+      },
+      {
+        storageClass: "STANDARD_IA",
+        files: 300,
+        bytes: 4 * GB,
+        filePercent: 30,
+        bytePercent: 40,
+        estimatedMonthlyCost: 0.05,
+      },
+      {
+        storageClass: "GLACIER_IR",
+        files: 100,
+        bytes: 2 * GB,
+        filePercent: 10,
+        bytePercent: 20,
+        estimatedMonthlyCost: 0.01,
+      },
     ],
     estimatedMonthlyCost: 0.15,
     estimatedMonthlyCostIfAllStandard: 0.23,
@@ -59,13 +83,24 @@ const SCHOOLS: SchoolStorage[] = [
     schoolName: "Greenwood Academy",
     files: 900,
     bytes: 8 * GB,
-    byClass: { STANDARD: { files: 500, bytes: 2 * GB }, STANDARD_IA: { files: 400, bytes: 6 * GB } },
+    byClass: {
+      STANDARD: { files: 500, bytes: 2 * GB },
+      STANDARD_IA: { files: 400, bytes: 6 * GB },
+    },
   },
-  { schoolId: null, schoolName: null, files: 100, bytes: 2 * GB, byClass: { STANDARD: { files: 100, bytes: 2 * GB } } },
+  {
+    schoolId: null,
+    schoolName: null,
+    files: 100,
+    bytes: 2 * GB,
+    byClass: { STANDARD: { files: 100, bytes: 2 * GB } },
+  },
 ];
 
 function renderPage() {
-  const router = createMemoryRouter([{ path: "/", element: <AdminStoragePage /> }], { initialEntries: ["/"] });
+  const router = createMemoryRouter([{ path: "/", element: <AdminStoragePage /> }], {
+    initialEntries: ["/"],
+  });
   render(<RouterProvider router={router} />);
 }
 
@@ -83,8 +118,11 @@ describe("AdminStoragePage", () => {
     expect(await screen.findByText("1,000")).toBeInTheDocument();
     expect(screen.getByText("10 GB")).toBeInTheDocument();
     expect(screen.getAllByText("Glacier Instant Retrieval").length).toBeGreaterThan(0);
-    expect(screen.getByRole("img", { name: /Standard 40.0%, Infrequent Access 40.0%, Glacier Instant Retrieval 20.0%/ }))
-      .toBeInTheDocument();
+    expect(
+      screen.getByRole("img", {
+        name: /Standard 40.0%, Infrequent Access 40.0%, Glacier Instant Retrieval 20.0%/,
+      }),
+    ).toBeInTheDocument();
     // 0.23 - 0.15 saved
     expect(screen.getByText("US$0.08")).toBeInTheDocument();
   });
@@ -95,8 +133,11 @@ describe("AdminStoragePage", () => {
 
     fireEvent.click(screen.getByRole("tab", { name: "By files" }));
 
-    expect(screen.getByRole("img", { name: /Standard 60.0%, Infrequent Access 30.0%, Glacier Instant Retrieval 10.0%/ }))
-      .toBeInTheDocument();
+    expect(
+      screen.getByRole("img", {
+        name: /Standard 60.0%, Infrequent Access 30.0%, Glacier Instant Retrieval 10.0%/,
+      }),
+    ).toBeInTheDocument();
   });
 
   it("shows a segment's numbers on hover", async () => {
@@ -116,12 +157,16 @@ describe("AdminStoragePage", () => {
 
     fireEvent.click(screen.getByRole("tab", { name: "% tiered" }));
 
-    const names = screen.getAllByText(/Greenwood Academy|Platform \(system assets\)/).map((node) => node.textContent);
+    const names = screen
+      .getAllByText(/Greenwood Academy|Platform \(system assets\)/)
+      .map((node) => node.textContent);
     expect(names).toEqual(["Greenwood Academy", "Platform (system assets)"]);
   });
 
   it("starts a run and refreshes", async () => {
-    vi.mocked(storageApi.startTieringRun).mockResolvedValue(run({ status: "QUEUED", trigger: "MANUAL" }));
+    vi.mocked(storageApi.startTieringRun).mockResolvedValue(
+      run({ status: "QUEUED", trigger: "MANUAL" }),
+    );
     renderPage();
     await screen.findByText("1,000");
 
@@ -140,7 +185,9 @@ describe("AdminStoragePage", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /Run now/ }));
 
-    expect(await screen.findByText("A storage tiering run is already queued or running.")).toBeInTheDocument();
+    expect(
+      await screen.findByText("A storage tiering run is already queued or running."),
+    ).toBeInTheDocument();
   });
 
   it("disables Run now while tiering is off or a run is active", async () => {

@@ -1,6 +1,7 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { getErrorMessage } from "@/api/client";
 import { getTutorCurrencies, updateTutorCurrencies } from "@/api/tutorCurrencies";
+import { useAdminCan } from "@/auth/useAdminCan";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -21,6 +22,7 @@ type State =
  * subscription in it is left alone.
  */
 export function TutorCurrenciesCard() {
+  const canManage = useAdminCan()("TUTOR_CURRENCY_MANAGE");
   const [state, setState] = useState<State>({ kind: "loading" });
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -117,6 +119,7 @@ export function TutorCurrenciesCard() {
                 <Checkbox
                   id={`tutor-currency-${code}`}
                   checked={enabled.includes(code)}
+                  disabled={!canManage}
                   onChange={() => toggle(code)}
                 />
                 {code}
@@ -131,7 +134,7 @@ export function TutorCurrenciesCard() {
           <Select
             id="tutor-currency-default"
             value={defaultCurrency}
-            disabled={enabled.length === 0}
+            disabled={!canManage || enabled.length === 0}
             onChange={(event) => {
               setState({
                 kind: "loaded",
@@ -148,9 +151,11 @@ export function TutorCurrenciesCard() {
             ))}
           </Select>
         </FormField>
-        <Button type="submit" disabled={saving || enabled.length === 0}>
-          {saving ? "Saving…" : "Save currencies"}
-        </Button>
+        {canManage && (
+          <Button type="submit" disabled={saving || enabled.length === 0}>
+            {saving ? "Saving…" : "Save currencies"}
+          </Button>
+        )}
       </form>
     </Card>
   );

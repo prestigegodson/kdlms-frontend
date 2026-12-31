@@ -43,6 +43,13 @@ describe("router", () => {
             json: () => Promise.resolve({ status: 404, title: "Not Found" }),
           });
         }
+        if (url.includes("/api/v1/auth/me")) {
+          return Promise.resolve({
+            ok: true,
+            status: 200,
+            json: () => Promise.resolve(useAuthStore.getState().user),
+          });
+        }
         // Anything else (e.g. the system-admin schools list) gets a benign empty page,
         // so pages that fetch on mount don't crash rendering in these routing tests.
         return Promise.resolve({
@@ -80,6 +87,7 @@ describe("router", () => {
         firstName: "Sys",
         lastName: "Admin",
         role: "SYSTEM_ADMIN",
+        adminPermissions: ["DASHBOARD_VIEW"],
       },
       accessToken: "access",
       refreshToken: "refresh",

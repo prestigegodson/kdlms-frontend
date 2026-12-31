@@ -9,6 +9,7 @@ import {
   type NewsletterSummaryView,
 } from "@/api/newsletters";
 import type { Page } from "@/api/types";
+import { useAdminCan } from "@/auth/useAdminCan";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -61,6 +62,8 @@ function whenText(newsletter: NewsletterSummaryView): string {
 /** One sender's newsletters, newest first - the platform's for a system admin, or a school's own. */
 export function NewslettersPage({ scope }: { scope: NewsletterScope }) {
   const basePath = NEWSLETTERS_PATH[scope];
+  const adminCan = useAdminCan();
+  const canManage = scope === "school" || adminCan("NEWSLETTER_MANAGE");
   const navigate = useNavigate();
   const [filter, setFilter] = useState<Filter>("ALL");
   const [pageIndex, setPageIndex] = useState(0);
@@ -101,7 +104,9 @@ export function NewslettersPage({ scope }: { scope: NewsletterScope }) {
             >
               Unsubscribed
             </Link>
-            <Button onClick={() => navigate(`${basePath}/new`)}>New newsletter</Button>
+            {canManage && (
+              <Button onClick={() => navigate(`${basePath}/new`)}>New newsletter</Button>
+            )}
           </div>
         }
       />

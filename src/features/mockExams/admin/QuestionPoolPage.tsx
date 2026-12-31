@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { getErrorMessage } from "@/api/client";
 import { listExams, type MockExamCatalogExam } from "@/api/mockExams";
+import { useAdminCan } from "@/auth/useAdminCan";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -29,6 +30,7 @@ type State =
 
 /** KDLMS's own questions, passages and mock exams, one exam and subject at a time. The choice lives in the URL. */
 export function QuestionPoolPage() {
+  const adminCan = useAdminCan();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const [state, setState] = useState<State>({ kind: "loading" });
@@ -76,9 +78,11 @@ export function QuestionPoolPage() {
         title="Mock Exams"
         description="Mock exams and the questions they are drawn from, kept by exam and subject."
         actions={
-          <Button variant="secondary" onClick={() => void navigate("/admin/mock-exams/packages")}>
-            Packages
-          </Button>
+          adminCan("MOCK_EXAM_PACKAGE_VIEW") && (
+            <Button variant="secondary" onClick={() => void navigate("/admin/mock-exams/packages")}>
+              Packages
+            </Button>
+          )
         }
       />
       {state.kind === "loading" && <Skeleton className="h-16 w-full max-w-2xl" />}

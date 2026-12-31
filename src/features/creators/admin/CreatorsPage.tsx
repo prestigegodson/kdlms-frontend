@@ -8,6 +8,7 @@ import {
   type OnboardCreatorResult,
 } from "@/api/creators";
 import type { Page } from "@/api/types";
+import { useAdminCan } from "@/auth/useAdminCan";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -21,10 +22,20 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { Pagination } from "@/components/ui/Pagination";
 import { SearchInput } from "@/components/ui/SearchInput";
 import { StickySubHeader } from "@/components/ui/StickySubHeader";
-import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from "@/components/ui/Table";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeaderCell,
+  TableRow,
+} from "@/components/ui/Table";
 import { TableSkeleton } from "@/components/ui/TableSkeleton";
 import { CreatorsOverview } from "@/features/creators/admin/CreatorsOverview";
-import { CREATOR_STATUS_LABEL, CREATOR_STATUS_VARIANT } from "@/features/creators/admin/creatorStatus";
+import {
+  CREATOR_STATUS_LABEL,
+  CREATOR_STATUS_VARIANT,
+} from "@/features/creators/admin/creatorStatus";
 import { CreatorProfileFields } from "@/features/creators/components/CreatorProfileFields";
 import { emptyCreatorProfile } from "@/features/creators/creatorProfileDefaults";
 
@@ -37,6 +48,7 @@ type ListState =
 
 /** System-admin creators page: the platform-wide overview, then the directory - search every creator, onboard a new one. */
 export function CreatorsPage() {
+  const adminCan = useAdminCan();
   const [query, setQuery] = useState("");
   const [pageIndex, setPageIndex] = useState(0);
   const [state, setState] = useState<ListState>({ kind: "loading" });
@@ -46,7 +58,10 @@ export function CreatorsPage() {
     listCreators(query, pageIndex, PAGE_SIZE)
       .then((page) => setState({ kind: "loaded", page }))
       .catch((error: unknown) =>
-        setState({ kind: "error", message: error instanceof ApiError ? error.message : "Failed to load tutors" }),
+        setState({
+          kind: "error",
+          message: error instanceof ApiError ? error.message : "Failed to load tutors",
+        }),
       );
   }
 
@@ -57,7 +72,11 @@ export function CreatorsPage() {
       <PageHeader
         title="Tutors"
         description="Every tutor on the platform."
-        actions={<Button onClick={() => setOnboardOpen(true)}>Onboard tutor</Button>}
+        actions={
+          adminCan("TUTOR_MANAGE") && (
+            <Button onClick={() => setOnboardOpen(true)}>Onboard tutor</Button>
+          )
+        }
       />
 
       <CreatorsOverview />
@@ -92,7 +111,11 @@ export function CreatorsPage() {
         <EmptyState
           icon={GraduationCap}
           title={query ? "No matching tutors" : "No tutors yet"}
-          description={query ? "Try a different search." : "Tutors appear here once they sign up or are onboarded."}
+          description={
+            query
+              ? "Try a different search."
+              : "Tutors appear here once they sign up or are onboarded."
+          }
         />
       )}
       {state.kind === "loaded" && state.page.content.length > 0 && (
@@ -125,7 +148,9 @@ export function CreatorsPage() {
                       )}
                     </TableCell>
                     <TableCell label="Status">
-                      <Badge variant={CREATOR_STATUS_VARIANT[creator.status]}>{CREATOR_STATUS_LABEL[creator.status]}</Badge>
+                      <Badge variant={CREATOR_STATUS_VARIANT[creator.status]}>
+                        {CREATOR_STATUS_LABEL[creator.status]}
+                      </Badge>
                     </TableCell>
                   </TableRow>
                 ))}
@@ -181,9 +206,13 @@ function OnboardCreatorModal({ onClose, onOnboarded }: OnboardCreatorModalProps)
       <Modal open onClose={onClose} title="Tutor onboarded">
         <div className="space-y-4">
           <Alert variant="success">
-            {result.creator.businessName} can now sign in. Their login details have been emailed to them.
+            {result.creator.businessName} can now sign in. Their login details have been emailed to
+            them.
           </Alert>
-          <CredentialsReveal email={result.creator.email ?? email} temporaryPassword={result.temporaryPassword} />
+          <CredentialsReveal
+            email={result.creator.email ?? email}
+            temporaryPassword={result.temporaryPassword}
+          />
           <div className="flex justify-end">
             <Button onClick={onClose}>Done</Button>
           </div>
@@ -207,7 +236,12 @@ function OnboardCreatorModal({ onClose, onOnboarded }: OnboardCreatorModalProps)
             onChange={(event) => setEmail(event.target.value)}
           />
         </FormField>
-        <CreatorProfileFields value={profile} onChange={setProfile} idPrefix="onboard" preselectDefaultCurrency />
+        <CreatorProfileFields
+          value={profile}
+          onChange={setProfile}
+          idPrefix="onboard"
+          preselectDefaultCurrency
+        />
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>
             Cancel

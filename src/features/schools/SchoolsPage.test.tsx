@@ -5,6 +5,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as schoolsApi from "@/api/schools";
 import type { SchoolView } from "@/api/schools";
 import { SchoolsPage } from "@/features/schools/SchoolsPage";
+import { signInAsSystemAdmin } from "@/test/systemAdmin";
+
+beforeEach(() => signInAsSystemAdmin());
 
 vi.mock("@/api/schools", async () => {
   const actual = await vi.importActual<typeof import("@/api/schools")>("@/api/schools");

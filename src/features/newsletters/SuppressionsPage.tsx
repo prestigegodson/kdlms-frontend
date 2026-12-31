@@ -9,6 +9,7 @@ import {
   type SuppressionView,
 } from "@/api/newsletters";
 import type { Page } from "@/api/types";
+import { useAdminCan } from "@/auth/useAdminCan";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -44,6 +45,8 @@ type State =
  * welcomes, receipts) ignores this list. Each school has its own, separate from the platform's.
  */
 export function SuppressionsPage({ scope }: { scope: NewsletterScope }) {
+  const adminCan = useAdminCan();
+  const canManage = scope === "school" || adminCan("NEWSLETTER_MANAGE");
   const [query, setQuery] = useState("");
   const [pageIndex, setPageIndex] = useState(0);
   const [reload, setReload] = useState(0);
@@ -96,26 +99,28 @@ export function SuppressionsPage({ scope }: { scope: NewsletterScope }) {
         backTo={NEWSLETTERS_PATH[scope]}
       />
 
-      <Card>
-        <form onSubmit={(event) => void add(event)} className="flex flex-col gap-2 sm:flex-row">
-          <Input
-            type="email"
-            aria-label="Email address to unsubscribe"
-            placeholder="name@example.com"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            className="sm:max-w-sm"
-          />
-          <Button type="submit" variant="secondary" loading={adding}>
-            Unsubscribe address
-          </Button>
-        </form>
-        {addError && (
-          <Alert variant="error" className="mt-3">
-            {addError}
-          </Alert>
-        )}
-      </Card>
+      {canManage && (
+        <Card>
+          <form onSubmit={(event) => void add(event)} className="flex flex-col gap-2 sm:flex-row">
+            <Input
+              type="email"
+              aria-label="Email address to unsubscribe"
+              placeholder="name@example.com"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              className="sm:max-w-sm"
+            />
+            <Button type="submit" variant="secondary" loading={adding}>
+              Unsubscribe address
+            </Button>
+          </form>
+          {addError && (
+            <Alert variant="error" className="mt-3">
+              {addError}
+            </Alert>
+          )}
+        </Card>
+      )}
 
       <SearchInput
         value={query}
@@ -173,13 +178,15 @@ export function SuppressionsPage({ scope }: { scope: NewsletterScope }) {
                       {formatInstant(suppression.createdAt)}
                     </TableCell>
                     <TableCell label="Actions">
-                      <button
-                        type="button"
-                        className="inline-flex items-center px-1 text-brand-500 hover:text-brand-600 mobile:min-h-11"
-                        onClick={() => setRemoving(suppression)}
-                      >
-                        Resubscribe
-                      </button>
+                      {canManage && (
+                        <button
+                          type="button"
+                          className="inline-flex items-center px-1 text-brand-500 hover:text-brand-600 mobile:min-h-11"
+                          onClick={() => setRemoving(suppression)}
+                        >
+                          Resubscribe
+                        </button>
+                      )}
                     </TableCell>
                   </TableRow>
                 ))}

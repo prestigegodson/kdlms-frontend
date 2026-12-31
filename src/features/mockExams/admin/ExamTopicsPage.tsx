@@ -16,6 +16,7 @@ import {
   type TopicStatus,
 } from "@/api/mockExams";
 import { ActionMenu, type ActionMenuItem } from "@/components/ui/ActionMenu";
+import { useAdminCan } from "@/auth/useAdminCan";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -121,6 +122,7 @@ type State =
 type Dialog = { kind: "add" } | { kind: "rename" | "retire"; topic: Topic };
 
 function TopicsPanel({ examId, subjectId }: { examId: string; subjectId: string }) {
+  const canManage = useAdminCan()("MOCK_EXAM_CONTENT_MANAGE");
   const [state, setState] = useState<State>({ kind: "loading" });
   const [status, setStatus] = useState<TopicStatus>("ACTIVE");
   const [dialog, setDialog] = useState<Dialog | null>(null);
@@ -163,6 +165,7 @@ function TopicsPanel({ examId, subjectId }: { examId: string; subjectId: string 
   }
 
   function actions(topic: Topic): ActionMenuItem[] {
+    if (!canManage) return [];
     return [
       { label: "Rename", onSelect: () => setDialog({ kind: "rename", topic }) },
       topic.status === "ACTIVE"
@@ -200,9 +203,11 @@ function TopicsPanel({ examId, subjectId }: { examId: string; subjectId: string 
               <option value="RETIRED">Retired</option>
             </Select>
           </FormField>
-          <Button onClick={() => setDialog({ kind: "add" })}>
-            <Plus className="h-4 w-4" aria-hidden /> Add topic
-          </Button>
+          {canManage && (
+            <Button onClick={() => setDialog({ kind: "add" })}>
+              <Plus className="h-4 w-4" aria-hidden /> Add topic
+            </Button>
+          )}
         </div>
       )}
       {loaded && topics.length === 0 && (

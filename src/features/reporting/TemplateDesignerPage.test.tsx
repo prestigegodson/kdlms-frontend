@@ -10,9 +10,13 @@ import {
   buildStandardResultSheetLayout,
 } from "@/features/reporting/components/designer/starterLayouts";
 import type { ReportLayout } from "@/features/reporting/components/designer/layout";
+import { signInAsSystemAdmin } from "@/test/systemAdmin";
+
+beforeEach(() => signInAsSystemAdmin());
 
 vi.mock("@/api/resultTemplates", async () => {
-  const actual = await vi.importActual<typeof import("@/api/resultTemplates")>("@/api/resultTemplates");
+  const actual =
+    await vi.importActual<typeof import("@/api/resultTemplates")>("@/api/resultTemplates");
   return {
     ...actual,
     getResultTemplate: vi.fn(),
@@ -100,17 +104,22 @@ describe("TemplateDesignerPage", () => {
 
     await user.click(screen.getByRole("button", { name: "Save" }));
 
-    await waitFor(() => expect(templatesApi.updateResultTemplate).toHaveBeenCalledWith(
-      "template-1",
-      expect.objectContaining({ name: "Standard result sheet", layout: expect.any(Object) }),
-    ));
+    await waitFor(() =>
+      expect(templatesApi.updateResultTemplate).toHaveBeenCalledWith(
+        "template-1",
+        expect.objectContaining({ name: "Standard result sheet", layout: expect.any(Object) }),
+      ),
+    );
     expect(await screen.findByText("Template saved.")).toBeInTheDocument();
   });
 
   it("Publish saves first, then publishes - fixing the old flow that could publish stale content", async () => {
     const user = userEvent.setup();
     vi.mocked(templatesApi.updateResultTemplate).mockResolvedValue(NUMERIC_TEMPLATE);
-    vi.mocked(templatesApi.publishResultTemplate).mockResolvedValue({ ...NUMERIC_TEMPLATE, status: "PUBLISHED" });
+    vi.mocked(templatesApi.publishResultTemplate).mockResolvedValue({
+      ...NUMERIC_TEMPLATE,
+      status: "PUBLISHED",
+    });
     renderPage();
     await screen.findByDisplayValue("Standard result sheet");
 
@@ -156,7 +165,12 @@ describe("TemplateDesignerPage", () => {
     const user = userEvent.setup();
     const layout: ReportLayout = {
       version: 1,
-      page: { paddingPx: 24, fontFamily: "Helvetica, Arial, sans-serif", fontSizePx: 12, color: "#1a1a1a" },
+      page: {
+        paddingPx: 24,
+        fontFamily: "Helvetica, Arial, sans-serif",
+        fontSizePx: 12,
+        color: "#1a1a1a",
+      },
       rows: [
         {
           id: "row-1",
@@ -192,8 +206,24 @@ describe("TemplateDesignerPage", () => {
     const user = userEvent.setup();
     const layout: ReportLayout = {
       version: 1,
-      page: { paddingPx: 24, fontFamily: "Helvetica, Arial, sans-serif", fontSizePx: 12, color: "#1a1a1a" },
-      rows: [{ id: "row-1", columns: [{ id: "col-1", widthPercent: 100, elements: [{ id: "el-1", type: "TEXT", text: "Only element" }] }] }],
+      page: {
+        paddingPx: 24,
+        fontFamily: "Helvetica, Arial, sans-serif",
+        fontSizePx: 12,
+        color: "#1a1a1a",
+      },
+      rows: [
+        {
+          id: "row-1",
+          columns: [
+            {
+              id: "col-1",
+              widthPercent: 100,
+              elements: [{ id: "el-1", type: "TEXT", text: "Only element" }],
+            },
+          ],
+        },
+      ],
     };
     vi.mocked(templatesApi.getResultTemplate).mockResolvedValue({ ...NUMERIC_TEMPLATE, layout });
     renderPage();

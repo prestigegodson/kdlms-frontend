@@ -5,6 +5,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as mockExamsApi from "@/api/mockExams";
 import type { Topic } from "@/api/mockExams";
 import { ExamTopicsPage } from "./ExamTopicsPage";
+import { signInAsSystemAdmin } from "@/test/systemAdmin";
+
+beforeEach(() => signInAsSystemAdmin());
 
 vi.mock("@/api/mockExams");
 

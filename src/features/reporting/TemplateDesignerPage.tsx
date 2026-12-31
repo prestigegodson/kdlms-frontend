@@ -9,6 +9,7 @@ import {
   type ResultTemplateView,
   updateResultTemplate,
 } from "@/api/resultTemplates";
+import { useAdminCan } from "@/auth/useAdminCan";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -28,7 +29,10 @@ import { validateLayout } from "@/features/reporting/components/designer/layoutV
 import { ReportPreviewFrame } from "@/features/reporting/components/ReportPreviewFrame";
 import { TemplateStatusBadge } from "@/features/reporting/components/TemplateStatusBadge";
 
-type LoadState = { kind: "loading" } | { kind: "loaded"; template: ResultTemplateView } | { kind: "error"; message: string };
+type LoadState =
+  | { kind: "loading" }
+  | { kind: "loaded"; template: ResultTemplateView }
+  | { kind: "error"; message: string };
 
 /**
  * Full-page layout designer for one master template - a purpose-built
@@ -64,7 +68,10 @@ export default function TemplateDesignerPage() {
     getResultTemplate(templateId)
       .then((template) => setState({ kind: "loaded", template }))
       .catch((err: unknown) =>
-        setState({ kind: "error", message: err instanceof ApiError ? err.message : "Failed to load this template" }),
+        setState({
+          kind: "error",
+          message: err instanceof ApiError ? err.message : "Failed to load this template",
+        }),
       );
   }, [templateId]);
 
@@ -95,6 +102,7 @@ export default function TemplateDesignerPage() {
 }
 
 function TemplateDesignerBody({ initialTemplate }: { initialTemplate: ResultTemplateView }) {
+  const canPublish = useAdminCan()("RESULT_TEMPLATE_PUBLISH");
   const [template, setTemplate] = useState(initialTemplate);
   const [name, setName] = useState(initialTemplate.name);
   const [description, setDescription] = useState(initialTemplate.description ?? "");
@@ -118,7 +126,11 @@ function TemplateDesignerBody({ initialTemplate }: { initialTemplate: ResultTemp
       return null;
     }
     try {
-      const updated = await updateResultTemplate(template.id, { name, description: description || undefined, layout: editor.layout });
+      const updated = await updateResultTemplate(template.id, {
+        name,
+        description: description || undefined,
+        layout: editor.layout,
+      });
       setTemplate(updated);
       editor.reset(updated.layout);
       setSaved(true);
@@ -175,17 +187,25 @@ function TemplateDesignerBody({ initialTemplate }: { initialTemplate: ResultTemp
 
       <div className="lg:hidden">
         <Alert variant="info" title="Design on a wider screen">
-          The template designer needs a wider viewport to work well. Open this page on a landscape tablet or desktop
-          to edit the canvas.
+          The template designer needs a wider viewport to work well. Open this page on a landscape
+          tablet or desktop to edit the canvas.
         </Alert>
       </div>
 
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-4">
         <div className="flex flex-1 flex-wrap items-end gap-3">
           <FormField label="Name" htmlFor="designer-name" className="min-w-[220px]">
-            <Input id="designer-name" value={name} onChange={(event) => setName(event.target.value)} />
+            <Input
+              id="designer-name"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+            />
           </FormField>
-          <FormField label="Description" htmlFor="designer-description" className="min-w-[260px] flex-1">
+          <FormField
+            label="Description"
+            htmlFor="designer-description"
+            className="min-w-[260px] flex-1"
+          >
             <Input
               id="designer-description"
               value={description}
@@ -196,7 +216,8 @@ function TemplateDesignerBody({ initialTemplate }: { initialTemplate: ResultTemp
             <TemplateStatusBadge status={template.status} />
             {template.schoolId && <Badge variant="info">School-specific</Badge>}
             <span className="text-xs text-slate-500">
-              {template.assessmentMode === "NUMERIC" ? "Numeric" : "Qualitative"} · {template.baseLevel ?? "Any stage"}
+              {template.assessmentMode === "NUMERIC" ? "Numeric" : "Qualitative"} ·{" "}
+              {template.baseLevel ?? "Any stage"}
             </span>
           </div>
         </div>
@@ -210,15 +231,16 @@ function TemplateDesignerBody({ initialTemplate }: { initialTemplate: ResultTemp
           <Button variant="secondary" onClick={handlePreview} loading={previewing}>
             Preview
           </Button>
-          {template.status === "PUBLISHED" ? (
-            <Button variant="secondary" onClick={handleRetire}>
-              Retire
-            </Button>
-          ) : (
-            <Button variant="secondary" onClick={handlePublish}>
-              Publish
-            </Button>
-          )}
+          {canPublish &&
+            (template.status === "PUBLISHED" ? (
+              <Button variant="secondary" onClick={handleRetire}>
+                Retire
+              </Button>
+            ) : (
+              <Button variant="secondary" onClick={handlePublish}>
+                Publish
+              </Button>
+            ))}
           <Button variant="accent" onClick={handleSave} loading={saving}>
             Save
           </Button>
@@ -241,7 +263,9 @@ function TemplateDesignerBody({ initialTemplate }: { initialTemplate: ResultTemp
             <InspectorPanel editor={editor} />
           </Card>
           <Card className="p-3">
-            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Tokens</h3>
+            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+              Tokens
+            </h3>
             <TokenPanel editor={editor} />
           </Card>
         </div>
@@ -250,7 +274,8 @@ function TemplateDesignerBody({ initialTemplate }: { initialTemplate: ResultTemp
       {previewHtml && (
         <Modal open onClose={() => setPreviewHtml(null)} title="Preview" size="xl">
           <p className="mb-3 text-xs text-slate-500">
-            Rendered by the same server-side pipeline a real report uses - the canvas above is only an approximation.
+            Rendered by the same server-side pipeline a real report uses - the canvas above is only
+            an approximation.
           </p>
           <ReportPreviewFrame html={previewHtml} />
         </Modal>

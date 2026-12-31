@@ -5,6 +5,7 @@ import { setAccessTokenProvider, setRefreshHandler, setUnauthorizedHandler } fro
 import type { Role } from "@/api/types";
 import * as usersApi from "@/api/users";
 import * as wardsApi from "@/api/wards";
+import type { AdminPermission } from "@/auth/adminPermissions";
 import { clearDrafts } from "@/features/virtualclass/whiteboard/boardDrafts";
 import { useAgentStore } from "@/stores/agentStore";
 import { useAcademicContextStore } from "@/stores/academicContextStore";
@@ -46,6 +47,11 @@ export interface AuthenticatedUser {
   profileIncomplete?: boolean;
   /** See api/auth.ts's UserSummary#canChangePassword - undefined behaves as true. */
   canChangePassword?: boolean;
+  /**
+   * What a SYSTEM_ADMIN's role lets them do. Undefined in a session saved before roles existed -
+   * SystemAdminLayout loads it.
+   */
+  adminPermissions?: AdminPermission[];
 }
 
 type AuthStatus = "idle" | "authenticating";
@@ -97,7 +103,11 @@ interface AuthState {
     accessToken: string;
     refreshToken: string;
   }) => void;
-  login: (identifier: string, password: string, subdomain?: string | null) => Promise<AuthenticatedUser>;
+  login: (
+    identifier: string,
+    password: string,
+    subdomain?: string | null,
+  ) => Promise<AuthenticatedUser>;
   /** As login, with a Google ID token instead of a password - see api/auth.ts's googleSignIn. */
   /** `inviteToken` only for intent `ACCEPT_INVITE` - a creator's learner/guardian invite (creators Phase C5). */
   loginWithGoogle: (
@@ -207,7 +217,13 @@ export const useAuthStore = create<AuthState>()(
 
       logout: () => {
         const token = get().refreshToken;
-        set({ user: null, accessToken: null, refreshToken: null, impersonation: null, stashedSession: null });
+        set({
+          user: null,
+          accessToken: null,
+          refreshToken: null,
+          impersonation: null,
+          stashedSession: null,
+        });
         // So a different user signing in next in this tab never inherits
         // the previous one's cached class/subject-teacher capabilities,
         // current-session/term label, linked wards, own student profile,
@@ -315,7 +331,10 @@ function beginImpersonation(session: usersApi.ImpersonationSession, kind: Impers
   resetSessionScopedStores();
 }
 
-function expiredNotice(impersonation: ImpersonationInfo | null, user: AuthenticatedUser | null): string {
+function expiredNotice(
+  impersonation: ImpersonationInfo | null,
+  user: AuthenticatedUser | null,
+): string {
   if (impersonation?.kind === "GUARDIAN") {
     return user
       ? `Your session as ${user.firstName} ${user.lastName} ended. You're back in your own account.`

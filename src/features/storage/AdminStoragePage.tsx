@@ -13,6 +13,7 @@ import {
   type StorageTieringRun,
   startTieringRun,
 } from "@/api/storage";
+import { useAdminCan } from "@/auth/useAdminCan";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -92,6 +93,7 @@ function coldPercent(school: SchoolStorage): number {
 
 /** SYSTEM_ADMIN storage page - how many files the platform holds and how they split across S3 storage classes. */
 export function AdminStoragePage() {
+  const canRun = useAdminCan()("STORAGE_TIERING_RUN");
   const [state, setState] = useState<LoadState>({ kind: "loading" });
   const [retrying, setRetrying] = useState(false);
   const [starting, setStarting] = useState(false);
@@ -150,6 +152,7 @@ export function AdminStoragePage() {
         title="Storage"
         description="Files stored across every school and how they are tiered across S3 storage classes."
         actions={
+          canRun &&
           state.kind === "loaded" && (
             <Button
               onClick={runNow}

@@ -5,6 +5,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "@/api/newsletters";
 import { newsletter } from "./fixtures";
 import { NewslettersPage } from "./NewslettersPage";
+import { signInAsSystemAdmin } from "@/test/systemAdmin";
+
+beforeEach(() => signInAsSystemAdmin());
 
 vi.mock("@/api/newsletters");
 

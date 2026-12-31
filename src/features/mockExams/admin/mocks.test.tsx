@@ -5,6 +5,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "@/api/mockExams";
 import { SamplePaperModal } from "./components/SamplePaperModal";
 import { MockEditorPage } from "./MockEditorPage";
+import { signInAsSystemAdmin } from "@/test/systemAdmin";
+
+beforeEach(() => signInAsSystemAdmin());
 
 vi.mock("@/api/mockExams", async (importActual) => {
   const actual = await importActual<typeof api>();

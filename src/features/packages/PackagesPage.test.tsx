@@ -5,6 +5,9 @@ import * as packagesApi from "@/api/packages";
 import type { PackageView } from "@/api/packages";
 import * as tutorCurrenciesApi from "@/api/tutorCurrencies";
 import { PackagesPage } from "@/features/packages/PackagesPage";
+import { signInAsSystemAdmin } from "@/test/systemAdmin";
+
+beforeEach(() => signInAsSystemAdmin());
 
 vi.mock("@/api/tutorCurrencies");
 vi.mock("@/api/packages", async () => {
@@ -253,7 +256,9 @@ describe("PackagesPage", () => {
     await user.type(within(dialog).getByLabelText("Active student limit"), "50");
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
 
-    expect(await within(dialog).findByText("Enter a price in at least one currency.")).toBeInTheDocument();
+    expect(
+      await within(dialog).findByText("Enter a price in at least one currency."),
+    ).toBeInTheDocument();
     expect(packagesApi.createPackage).not.toHaveBeenCalled();
   });
 
@@ -354,7 +359,9 @@ describe("PackagesPage", () => {
     const annual = within(dialog).getByRole("group", { name: "Annual price" });
     await user.type(within(annual).getByLabelText("NGN"), "50000");
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
-    expect(await within(dialog).findByText(/Enter a monthly price, or change the default/)).toBeInTheDocument();
+    expect(
+      await within(dialog).findByText(/Enter a monthly price, or change the default/),
+    ).toBeInTheDocument();
     expect(packagesApi.createPackage).not.toHaveBeenCalled();
 
     const monthly = within(dialog).getByRole("group", { name: "Monthly price" });

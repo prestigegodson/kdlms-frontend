@@ -6,6 +6,9 @@ import type { CouponView } from "@/api/coupons";
 import * as packagesApi from "@/api/packages";
 import { plan } from "../subscriptionBilling/fixtures";
 import { CouponsPage } from "./CouponsPage";
+import { signInAsSystemAdmin } from "@/test/systemAdmin";
+
+beforeEach(() => signInAsSystemAdmin());
 
 vi.mock("@/api/coupons");
 vi.mock("@/api/packages");
@@ -114,7 +117,9 @@ describe("CouponsPage", () => {
 
     await userEvent.click(await screen.findByRole("button", { name: "Actions for LAUNCH20" }));
     await userEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
-    await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Delete" }));
+    await userEvent.click(
+      within(await screen.findByRole("dialog")).getByRole("button", { name: "Delete" }),
+    );
 
     expect(couponsApi.deleteCoupon).toHaveBeenCalledWith("c1");
   });

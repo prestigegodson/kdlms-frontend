@@ -19,6 +19,7 @@ import {
 } from "@/api/teaching";
 import type { Page } from "@/api/types";
 import { ActionMenu, type ActionMenuItem } from "@/components/ui/ActionMenu";
+import { useAdminCan } from "@/auth/useAdminCan";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -70,6 +71,8 @@ function subjectCount({ subjects }: CatalogItem): string {
 
 /** The subjects and exams tutors pick from, and the ones they've suggested. */
 export function TeachingCatalogPage() {
+  const adminCan = useAdminCan();
+  const canManage = adminCan("EXAM_CATALOG_MANAGE");
   const navigate = useNavigate();
   const [tab, setTab] = useState<Tab>("SUBJECT");
   const [listStatus, setListStatus] = useState<CatalogStatus>("ACTIVE");
@@ -134,12 +137,23 @@ export function TeachingCatalogPage() {
   }
 
   function actions(item: CatalogItem): ActionMenuItem[] {
-    const rename: ActionMenuItem = {
-      label: "Rename",
-      onSelect: () => setDialog({ kind: "rename", item }),
-    };
+    const rename: ActionMenuItem[] = canManage
+      ? [{ label: "Rename", onSelect: () => setDialog({ kind: "rename", item }) }]
+      : [];
+    const topics: ActionMenuItem[] =
+      adminCan("MOCK_EXAM_VIEW") &&
+      item.kind === "EXAM" &&
+      item.subjects.some((subject) => subject.status === "ACTIVE")
+        ? [
+            {
+              label: "Topics",
+              onSelect: () => void navigate(`/admin/teaching-catalog/${item.id}/topics`),
+            },
+          ]
+        : [];
     switch (item.status) {
       case "ACTIVE":
+        if (!canManage) return topics;
         return [
           ...(item.kind === "EXAM"
             ? [
@@ -147,29 +161,24 @@ export function TeachingCatalogPage() {
                   label: "Set subjects",
                   onSelect: () => setDialog({ kind: "subjects", item }),
                 },
-                ...(item.subjects.some((subject) => subject.status === "ACTIVE")
-                  ? [
-                      {
-                        label: "Topics",
-                        onSelect: () => void navigate(`/admin/teaching-catalog/${item.id}/topics`),
-                      },
-                    ]
-                  : []),
+                ...topics,
                 { label: "Set logo", onSelect: () => setDialog({ kind: "logo", item }) },
               ]
             : []),
-          rename,
+          ...rename,
           { label: "Retire", onSelect: () => setDialog({ kind: "retire", item }) },
         ];
       case "RETIRED":
+        if (!canManage) return [];
         return [
-          rename,
+          ...rename,
           { label: "Reactivate", onSelect: () => void run(reactivateCatalogItem(item.id)) },
         ];
       case "PENDING":
+        if (!adminCan("EXAM_CATALOG_REVIEW")) return rename;
         return [
           { label: "Approve", onSelect: () => void run(approveSuggestion(item.id)) },
-          rename,
+          ...rename,
           { label: "Merge", onSelect: () => setDialog({ kind: "merge", item }) },
           {
             label: "Reject",
@@ -187,6 +196,7 @@ export function TeachingCatalogPage() {
         title="Subjects & Exams"
         description="What tutors can choose from, and what they've suggested."
         actions={
+          canManage &&
           kind && (
             <Button onClick={() => setDialog({ kind: "add", itemKind: kind })}>
               <Plus className="h-4 w-4" aria-hidden /> Add {NOUN[kind]}

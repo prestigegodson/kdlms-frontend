@@ -18,7 +18,12 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { ApiError } from "@/api/client";
-import { type AdminDashboardPlatformImpact, type AdminDashboardView, getAdminDashboard } from "@/api/dashboard";
+import {
+  type AdminDashboardPlatformImpact,
+  type AdminDashboardView,
+  getAdminDashboard,
+} from "@/api/dashboard";
+import { useAdminCan } from "@/auth/useAdminCan";
 import { Card } from "@/components/ui/Card";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -58,6 +63,7 @@ const EMPTY_IMPACT: AdminDashboardPlatformImpact = {
 
 /** SYSTEM_ADMIN landing page - platform-wide school and subscription counts. */
 export function AdminDashboardPage() {
+  const schoolsPage = useAdminCan()("SCHOOL_VIEW") ? "/admin/schools" : undefined;
   const [state, setState] = useState<LoadState>({ kind: "loading" });
   const [retrying, setRetrying] = useState(false);
 
@@ -87,7 +93,9 @@ export function AdminDashboardPage() {
     <div className="space-y-6">
       <PageHeader title="Dashboard" description="Platform-wide schools and subscriptions." />
 
-      {state.kind === "error" && <ErrorState message={state.message} onRetry={retryLoad} retrying={retrying} />}
+      {state.kind === "error" && (
+        <ErrorState message={state.message} onRetry={retryLoad} retrying={retrying} />
+      )}
 
       {state.kind === "loading" && (
         <>
@@ -129,10 +137,30 @@ export function AdminDashboardPage() {
           <section className="space-y-3">
             <h2 className="text-sm font-semibold text-slate-900">Schools</h2>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <StatTile icon={Building2} label="Total schools" value={state.view.totalSchools} to="/admin/schools" />
-              <StatTile icon={CheckCircle2} label="Active" value={state.view.activeSchools} to="/admin/schools" />
-              <StatTile icon={PauseCircle} label="Suspended" value={state.view.suspendedSchools} to="/admin/schools" />
-              <StatTile icon={Archive} label="Archived" value={state.view.archivedSchools} to="/admin/schools" />
+              <StatTile
+                icon={Building2}
+                label="Total schools"
+                value={state.view.totalSchools}
+                to={schoolsPage}
+              />
+              <StatTile
+                icon={CheckCircle2}
+                label="Active"
+                value={state.view.activeSchools}
+                to={schoolsPage}
+              />
+              <StatTile
+                icon={PauseCircle}
+                label="Suspended"
+                value={state.view.suspendedSchools}
+                to={schoolsPage}
+              />
+              <StatTile
+                icon={Archive}
+                label="Archived"
+                value={state.view.archivedSchools}
+                to={schoolsPage}
+              />
             </div>
           </section>
 
@@ -154,10 +182,16 @@ export function AdminDashboardPage() {
           <section className="space-y-3">
             <div className="flex items-baseline justify-between gap-2">
               <h2 className="text-sm font-semibold text-slate-900">People</h2>
-              <p className="text-xs text-slate-500">Lifetime totals across every school &middot; updated every few minutes</p>
+              <p className="text-xs text-slate-500">
+                Lifetime totals across every school &middot; updated every few minutes
+              </p>
             </div>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <StatTile icon={GraduationCap} label="Students" value={impact.students.toLocaleString()} />
+              <StatTile
+                icon={GraduationCap}
+                label="Students"
+                value={impact.students.toLocaleString()}
+              />
               <StatTile
                 icon={UserRound}
                 label="Student logins"
@@ -170,7 +204,11 @@ export function AdminDashboardPage() {
                 value={impact.staff.toLocaleString()}
                 hint={`${impact.teachers.toLocaleString()} teachers`}
               />
-              <StatTile icon={UserRound} label="Guardians" value={impact.guardians.toLocaleString()} />
+              <StatTile
+                icon={UserRound}
+                label="Guardians"
+                value={impact.guardians.toLocaleString()}
+              />
             </div>
           </section>
 
@@ -210,7 +248,11 @@ export function AdminDashboardPage() {
                 label="Bill publications"
                 value={impact.billPublications.toLocaleString()}
               />
-              <StatTile icon={Package} label="Stock issues" value={impact.stockIssues.toLocaleString()} />
+              <StatTile
+                icon={Package}
+                label="Stock issues"
+                value={impact.stockIssues.toLocaleString()}
+              />
               <StatTile
                 icon={ClipboardList}
                 label="Requisitions raised"

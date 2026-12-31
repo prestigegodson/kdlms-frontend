@@ -8,7 +8,13 @@ import {
   removeFeatureGrant,
   saveFeatureGrant,
 } from "@/api/featureGrants";
-import { type BillingCycle, getPackage, listPackages, type PackageAudience, type PackageView } from "@/api/packages";
+import {
+  type BillingCycle,
+  getPackage,
+  listPackages,
+  type PackageAudience,
+  type PackageView,
+} from "@/api/packages";
 import {
   activateSchool,
   archiveSchool,
@@ -34,6 +40,7 @@ import {
   type CreateUserResult,
   type SchoolUserView,
 } from "@/api/users";
+import { useAdminCan } from "@/auth/useAdminCan";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -49,15 +56,19 @@ import { Modal } from "@/components/ui/Modal";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Select } from "@/components/ui/Select";
 import { Spinner } from "@/components/ui/Spinner";
-import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from "@/components/ui/Table";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeaderCell,
+  TableRow,
+} from "@/components/ui/Table";
 import { ImpersonateDialog } from "@/features/schools/components/ImpersonateDialog";
 import { formatDateRange, formatInstant, formatLongDate } from "@/utils/date";
 import { cyclesOf } from "@/utils/planPricing";
 
-type PendingAction =
-  | { kind: "suspend" }
-  | { kind: "archive" }
-  | { kind: "restore" };
+type PendingAction = { kind: "suspend" } | { kind: "archive" } | { kind: "restore" };
 
 type LoadState =
   { kind: "loading" } | { kind: "loaded"; school: SchoolView } | { kind: "error"; message: string };
@@ -70,6 +81,7 @@ const STATUS_VARIANT: Record<SchoolView["status"], "success" | "warning" | "dang
 
 /** System-admin view of a single school: profile summary, lifecycle actions, and creating its first school admin. */
 export function SchoolDetailPage() {
+  const adminCan = useAdminCan();
   const { schoolId } = useParams<{ schoolId: string }>();
   const [state, setState] = useState<LoadState>({ kind: "loading" });
   const [actionError, setActionError] = useState<string | null>(null);
@@ -141,7 +153,9 @@ export function SchoolDetailPage() {
             title={state.school.name}
             description={`Code: ${state.school.code}`}
             backTo="/admin/schools"
-            actions={<Badge variant={STATUS_VARIANT[state.school.status]}>{state.school.status}</Badge>}
+            actions={
+              <Badge variant={STATUS_VARIANT[state.school.status]}>{state.school.status}</Badge>
+            }
           />
 
           {actionError && <Alert variant="error">{actionError}</Alert>}
@@ -149,9 +163,11 @@ export function SchoolDetailPage() {
           <Card>
             <div className="flex items-start justify-between gap-2">
               <h2 className="text-sm font-semibold text-slate-900">Profile</h2>
-              <Button variant="ghost" size="sm" onClick={() => setEditOpen(true)}>
-                Edit
-              </Button>
+              {adminCan("SCHOOL_MANAGE") && (
+                <Button variant="ghost" size="sm" onClick={() => setEditOpen(true)}>
+                  Edit
+                </Button>
+              )}
             </div>
             <dl className="mt-3 grid grid-cols-1 gap-x-4 gap-y-2 text-sm sm:grid-cols-2">
               <dt className="text-slate-500">Email</dt>
@@ -169,28 +185,30 @@ export function SchoolDetailPage() {
                 {state.school.freemium ? <Badge variant="success">Freemium</Badge> : "—"}
               </dd>
             </dl>
-            <div className="mt-4 flex flex-wrap gap-2">
-              {state.school.status === "SUSPENDED" && (
-                <Button variant="secondary" onClick={() => runAction(activateSchool)}>
-                  Activate
-                </Button>
-              )}
-              {state.school.status === "ACTIVE" && (
-                <Button variant="secondary" onClick={() => setPending({ kind: "suspend" })}>
-                  Suspend
-                </Button>
-              )}
-              {state.school.status !== "ARCHIVED" && (
-                <Button variant="danger" onClick={() => setPending({ kind: "archive" })}>
-                  Archive
-                </Button>
-              )}
-              {state.school.status === "ARCHIVED" && (
-                <Button variant="secondary" onClick={() => setPending({ kind: "restore" })}>
-                  Restore
-                </Button>
-              )}
-            </div>
+            {adminCan("SCHOOL_STATUS_CHANGE") && (
+              <div className="mt-4 flex flex-wrap gap-2">
+                {state.school.status === "SUSPENDED" && (
+                  <Button variant="secondary" onClick={() => runAction(activateSchool)}>
+                    Activate
+                  </Button>
+                )}
+                {state.school.status === "ACTIVE" && (
+                  <Button variant="secondary" onClick={() => setPending({ kind: "suspend" })}>
+                    Suspend
+                  </Button>
+                )}
+                {state.school.status !== "ARCHIVED" && (
+                  <Button variant="danger" onClick={() => setPending({ kind: "archive" })}>
+                    Archive
+                  </Button>
+                )}
+                {state.school.status === "ARCHIVED" && (
+                  <Button variant="secondary" onClick={() => setPending({ kind: "restore" })}>
+                    Restore
+                  </Button>
+                )}
+              </div>
+            )}
           </Card>
 
           {editOpen && (
@@ -209,8 +227,8 @@ export function SchoolDetailPage() {
               title="Suspend this school?"
               message={
                 <>
-                  <strong>{state.school.name}</strong> will lose access to the school portal until it is
-                  reactivated. This does not affect its data.
+                  <strong>{state.school.name}</strong> will lose access to the school portal until
+                  it is reactivated. This does not affect its data.
                 </>
               }
               confirmLabel="Suspend"
@@ -223,9 +241,9 @@ export function SchoolDetailPage() {
               title="Archive this school?"
               message={
                 <>
-                  <strong>{state.school.name}</strong> will be archived, not deleted - its data is kept, but
-                  the school portal becomes inaccessible. A system admin can restore it later, which returns
-                  it to Suspended (it must then be reactivated separately).
+                  <strong>{state.school.name}</strong> will be archived, not deleted - its data is
+                  kept, but the school portal becomes inaccessible. A system admin can restore it
+                  later, which returns it to Suspended (it must then be reactivated separately).
                 </>
               }
               confirmLabel="Archive"
@@ -250,16 +268,23 @@ export function SchoolDetailPage() {
             />
           )}
 
-          <SubscriptionCard schoolId={state.school.id} />
+          {adminCan("SCHOOL_SUBSCRIPTION_VIEW") && (
+            <>
+              <SubscriptionCard schoolId={state.school.id} />
+              <FeatureGrantsCard schoolId={state.school.id} />
+            </>
+          )}
 
-          <FeatureGrantsCard schoolId={state.school.id} />
+          {adminCan("SCHOOL_USER_VIEW") && (
+            <SchoolAdminsCard schoolId={state.school.id} refreshKey={adminsRefreshKey} />
+          )}
 
-          <SchoolAdminsCard schoolId={state.school.id} refreshKey={adminsRefreshKey} />
-
-          <CreateSchoolAdminCard
-            schoolId={state.school.id}
-            onCreated={() => setAdminsRefreshKey((key) => key + 1)}
-          />
+          {adminCan("SCHOOL_USER_MANAGE") && (
+            <CreateSchoolAdminCard
+              schoolId={state.school.id}
+              onCreated={() => setAdminsRefreshKey((key) => key + 1)}
+            />
+          )}
         </>
       )}
     </div>
@@ -314,7 +339,12 @@ function EditSchoolModal({ school, onClose, onSaved }: EditSchoolModalProps) {
       <form className="space-y-4" onSubmit={handleSubmit}>
         {error && <Alert variant="error">{error}</Alert>}
         <FormField label="School name" htmlFor="edit-school-name">
-          <Input id="edit-school-name" required value={name} onChange={(event) => setName(event.target.value)} />
+          <Input
+            id="edit-school-name"
+            required
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+          />
         </FormField>
         <FormField label="Email" htmlFor="edit-school-email">
           <Input
@@ -325,10 +355,18 @@ function EditSchoolModal({ school, onClose, onSaved }: EditSchoolModalProps) {
           />
         </FormField>
         <FormField label="Phone" htmlFor="edit-school-phone">
-          <Input id="edit-school-phone" value={phone} onChange={(event) => setPhone(event.target.value)} />
+          <Input
+            id="edit-school-phone"
+            value={phone}
+            onChange={(event) => setPhone(event.target.value)}
+          />
         </FormField>
         <FormField label="Address" htmlFor="edit-school-address">
-          <Input id="edit-school-address" value={address} onChange={(event) => setAddress(event.target.value)} />
+          <Input
+            id="edit-school-address"
+            value={address}
+            onChange={(event) => setAddress(event.target.value)}
+          />
         </FormField>
         <FormField label="Subdomain" htmlFor="edit-school-subdomain">
           <Input
@@ -355,7 +393,8 @@ function EditSchoolModal({ school, onClose, onSaved }: EditSchoolModalProps) {
             Mark this school as freemium
           </label>
           <p className="mt-1 text-xs text-slate-500">
-            Keeps the school writable regardless of whatever package it's assigned (or not assigned at all).
+            Keeps the school writable regardless of whatever package it's assigned (or not assigned
+            at all).
           </p>
         </FormField>
         <div className="flex justify-end gap-2">
@@ -371,7 +410,13 @@ function EditSchoolModal({ school, onClose, onSaved }: EditSchoolModalProps) {
   );
 }
 
-function CreateSchoolAdminCard({ schoolId, onCreated }: { schoolId: string; onCreated: () => void }) {
+function CreateSchoolAdminCard({
+  schoolId,
+  onCreated,
+}: {
+  schoolId: string;
+  onCreated: () => void;
+}) {
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
@@ -400,7 +445,9 @@ function CreateSchoolAdminCard({ schoolId, onCreated }: { schoolId: string; onCr
   return (
     <Card>
       <h2 className="text-sm font-semibold text-slate-900">Create a school admin</h2>
-      <p className="mt-1 text-sm text-slate-500">A welcome email with sign-in details is sent to them.</p>
+      <p className="mt-1 text-sm text-slate-500">
+        A welcome email with sign-in details is sent to them.
+      </p>
 
       {created && (
         <Alert variant="success" className="mt-4">
@@ -408,7 +455,10 @@ function CreateSchoolAdminCard({ schoolId, onCreated }: { schoolId: string; onCr
             <strong>{created.user.email}</strong> has been created and sent a welcome email.
           </p>
           <div className="mt-2">
-            <CredentialsReveal email={created.user.email} temporaryPassword={created.temporaryPassword} />
+            <CredentialsReveal
+              email={created.user.email}
+              temporaryPassword={created.temporaryPassword}
+            />
           </div>
         </Alert>
       )}
@@ -466,9 +516,12 @@ const USER_STATUS_VARIANT: Record<SchoolUserView["status"], "success" | "neutral
  * Teachers/guardians aren't shown here; enable/disable stays a school-admin action elsewhere.
  */
 function SchoolAdminsCard({ schoolId, refreshKey }: { schoolId: string; refreshKey: number }) {
+  const adminCan = useAdminCan();
   const [state, setState] = useState<SchoolAdminsLoadState>({ kind: "loading" });
   const [pendingReset, setPendingReset] = useState<SchoolUserView | null>(null);
-  const [justReset, setJustReset] = useState<{ email: string; temporaryPassword: string } | null>(null);
+  const [justReset, setJustReset] = useState<{ email: string; temporaryPassword: string } | null>(
+    null,
+  );
   const [impersonating, setImpersonating] = useState<SchoolUserView | null>(null);
   const [editing, setEditing] = useState<SchoolUserView | null>(null);
 
@@ -505,9 +558,11 @@ function SchoolAdminsCard({ schoolId, refreshKey }: { schoolId: string; refreshK
       <div className="p-6 pb-0">
         <h2 className="text-sm font-semibold text-slate-900">Admins</h2>
         <p className="mt-1 text-sm text-slate-500">
-          This school's SCHOOL_ADMIN and BRANCH_ADMIN users. Edit a SCHOOL_ADMIN's name or email,
-          reset a password for one who's locked out, or impersonate an active SCHOOL_ADMIN to see
-          the portal exactly as they do.
+          This school's SCHOOL_ADMIN and BRANCH_ADMIN users.
+          {adminCan("SCHOOL_USER_MANAGE") && " Edit a SCHOOL_ADMIN's name or email."}
+          {adminCan("SCHOOL_USER_PASSWORD_RESET") && " Reset a password for one who's locked out."}
+          {adminCan("USER_IMPERSONATE") &&
+            " Impersonate an active SCHOOL_ADMIN to see the portal exactly as they do."}
         </p>
       </div>
 
@@ -522,16 +577,25 @@ function SchoolAdminsCard({ schoolId, refreshKey }: { schoolId: string; refreshK
         {justReset && (
           <Alert variant="success" className="mb-4">
             <p>
-              <strong>{justReset.email}</strong>&apos;s password was reset and a new sign-in email was sent.
+              <strong>{justReset.email}</strong>&apos;s password was reset and a new sign-in email
+              was sent.
             </p>
             <div className="mt-2">
-              <CredentialsReveal email={justReset.email} temporaryPassword={justReset.temporaryPassword} />
+              <CredentialsReveal
+                email={justReset.email}
+                temporaryPassword={justReset.temporaryPassword}
+              />
             </div>
           </Alert>
         )}
 
         {state.kind === "loaded" && state.admins.length === 0 && (
-          <EmptyState title="No admins yet" description="Create the school's first admin below." />
+          <EmptyState
+            title="No admins yet"
+            description={
+              adminCan("SCHOOL_USER_MANAGE") ? "Create the school's first admin below." : undefined
+            }
+          />
         )}
 
         {state.kind === "loaded" && state.admins.length > 0 && (
@@ -564,19 +628,23 @@ function SchoolAdminsCard({ schoolId, refreshKey }: { schoolId: string; refreshK
                   </TableCell>
                   <TableCell label="Actions">
                     <div className="flex flex-wrap gap-2">
-                      {admin.role === "SCHOOL_ADMIN" && (
+                      {adminCan("SCHOOL_USER_MANAGE") && admin.role === "SCHOOL_ADMIN" && (
                         <Button variant="secondary" onClick={() => setEditing(admin)}>
                           Edit
                         </Button>
                       )}
-                      <Button variant="secondary" onClick={() => setPendingReset(admin)}>
-                        Reset password
-                      </Button>
-                      {admin.role === "SCHOOL_ADMIN" && admin.status === "ACTIVE" && (
-                        <Button variant="secondary" onClick={() => setImpersonating(admin)}>
-                          Impersonate
+                      {adminCan("SCHOOL_USER_PASSWORD_RESET") && (
+                        <Button variant="secondary" onClick={() => setPendingReset(admin)}>
+                          Reset password
                         </Button>
                       )}
+                      {adminCan("USER_IMPERSONATE") &&
+                        admin.role === "SCHOOL_ADMIN" &&
+                        admin.status === "ACTIVE" && (
+                          <Button variant="secondary" onClick={() => setImpersonating(admin)}>
+                            Impersonate
+                          </Button>
+                        )}
                     </div>
                   </TableCell>
                 </TableRow>
@@ -594,8 +662,8 @@ function SchoolAdminsCard({ schoolId, refreshKey }: { schoolId: string; refreshK
               <strong>
                 {pendingReset.firstName} {pendingReset.lastName}
               </strong>
-              &apos;s current password stops working immediately and they're signed out of any active
-              session. A welcome email with the new sign-in details is sent to them.
+              &apos;s current password stops working immediately and they're signed out of any
+              active session. A welcome email with the new sign-in details is sent to them.
             </>
           }
           confirmLabel="Reset password"
@@ -649,7 +717,12 @@ function EditSchoolAdminModal({ schoolId, admin, onClose, onSaved }: EditSchoolA
     setSubmitting(true);
     setError(null);
     try {
-      await updateSchoolAdmin(schoolId, admin.id, { firstName, lastName, email, phone: phone || undefined });
+      await updateSchoolAdmin(schoolId, admin.id, {
+        firstName,
+        lastName,
+        email,
+        phone: phone || undefined,
+      });
       onSaved();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Failed to update administrator");
@@ -693,7 +766,11 @@ function EditSchoolAdminModal({ schoolId, admin, onClose, onSaved }: EditSchoolA
           Changing the email signs this administrator out of their current session.
         </p>
         <FormField label="Phone" htmlFor="school-admin-phone">
-          <Input id="school-admin-phone" value={phone} onChange={(event) => setPhone(event.target.value)} />
+          <Input
+            id="school-admin-phone"
+            value={phone}
+            onChange={(event) => setPhone(event.target.value)}
+          />
         </FormField>
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>
@@ -737,7 +814,14 @@ const SUBSCRIPTION_STATUS_VARIANT: Record<
  * Also reused by the creator detail page - a creator tenant's id is a school id. `audience`
  * narrows the assignable packages to the tenant's own kind (creators Phase C3).
  */
-export function SubscriptionCard({ schoolId, audience = "SCHOOL" }: { schoolId: string; audience?: PackageAudience }) {
+export function SubscriptionCard({
+  schoolId,
+  audience = "SCHOOL",
+}: {
+  schoolId: string;
+  audience?: PackageAudience;
+}) {
+  const canManage = useAdminCan()("SCHOOL_SUBSCRIPTION_MANAGE");
   const [state, setState] = useState<SubscriptionLoadState>({ kind: "loading" });
   const [assignOpen, setAssignOpen] = useState(false);
   const [pending, setPending] = useState<SubscriptionPendingAction | null>(null);
@@ -779,8 +863,10 @@ export function SubscriptionCard({ schoolId, audience = "SCHOOL" }: { schoolId: 
 
   // Confirmation dialogs call this directly so a failure surfaces inside the
   // dialog (via ConfirmDialog's own error handling) rather than closing it.
-  async function confirmAndRun(action: (schoolId: string, subscriptionId: string) => Promise<void>,
-      subscriptionId: string) {
+  async function confirmAndRun(
+    action: (schoolId: string, subscriptionId: string) => Promise<void>,
+    subscriptionId: string,
+  ) {
     await action(schoolId, subscriptionId);
     setPending(null);
     load();
@@ -813,9 +899,11 @@ export function SubscriptionCard({ schoolId, audience = "SCHOOL" }: { schoolId: 
               ? "No subscription has been assigned yet - this tutor is on the Free plan until one is."
               : "No subscription has been assigned yet - this school's portal is read-only until one is."}
           </p>
-          <Button className="mt-3" onClick={() => setAssignOpen(true)}>
-            Assign package
-          </Button>
+          {canManage && (
+            <Button className="mt-3" onClick={() => setAssignOpen(true)}>
+              Assign package
+            </Button>
+          )}
         </>
       )}
 
@@ -834,26 +922,29 @@ export function SubscriptionCard({ schoolId, audience = "SCHOOL" }: { schoolId: 
               {state.subscription.status}
             </Badge>
           </div>
-          <div className="mt-4 flex flex-wrap gap-2">
-            <Button variant="secondary" onClick={() => setAssignOpen(true)}>
-              Assign new package
-            </Button>
-            {state.subscription.status === "ACTIVE" && (
-              <Button variant="secondary" onClick={() => setPending("suspend")}>
-                Suspend
+          {canManage && (
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Button variant="secondary" onClick={() => setAssignOpen(true)}>
+                Assign new package
               </Button>
-            )}
-            {state.subscription.status === "SUSPENDED" && (
-              <Button variant="secondary" onClick={() => resume(state.subscription.id)}>
-                Resume
-              </Button>
-            )}
-            {(state.subscription.status === "ACTIVE" || state.subscription.status === "SUSPENDED") && (
-              <Button variant="danger" onClick={() => setPending("cancel")}>
-                Cancel
-              </Button>
-            )}
-          </div>
+              {state.subscription.status === "ACTIVE" && (
+                <Button variant="secondary" onClick={() => setPending("suspend")}>
+                  Suspend
+                </Button>
+              )}
+              {state.subscription.status === "SUSPENDED" && (
+                <Button variant="secondary" onClick={() => resume(state.subscription.id)}>
+                  Resume
+                </Button>
+              )}
+              {(state.subscription.status === "ACTIVE" ||
+                state.subscription.status === "SUSPENDED") && (
+                <Button variant="danger" onClick={() => setPending("cancel")}>
+                  Cancel
+                </Button>
+              )}
+            </div>
+          )}
         </>
       )}
 
@@ -906,16 +997,31 @@ interface GrantableFeatureOption {
 }
 
 const GRANTABLE_FEATURES: GrantableFeatureOption[] = [
-  { feature: "COMMUNICATION", label: "Messaging", packageFlag: "communication", audiences: ["SCHOOL", "CREATOR"] },
+  {
+    feature: "COMMUNICATION",
+    label: "Messaging",
+    packageFlag: "communication",
+    audiences: ["SCHOOL", "CREATOR"],
+  },
   { feature: "TIMETABLE", label: "Timetables", packageFlag: "timetable", audiences: ["SCHOOL"] },
-  { feature: "LESSON_NOTES", label: "Lesson notes", packageFlag: "lessonNotes", audiences: ["SCHOOL", "CREATOR"] },
+  {
+    feature: "LESSON_NOTES",
+    label: "Lesson notes",
+    packageFlag: "lessonNotes",
+    audiences: ["SCHOOL", "CREATOR"],
+  },
   {
     feature: "AI_LESSON_NOTES",
     label: "AI lesson notes",
     packageFlag: "aiLessonNotes",
     audiences: ["SCHOOL", "CREATOR"],
   },
-  { feature: "TAKE_HOME_QUIZ", label: "CBT/Quizzes", packageFlag: "takeHomeQuiz", audiences: ["SCHOOL", "CREATOR"] },
+  {
+    feature: "TAKE_HOME_QUIZ",
+    label: "CBT/Quizzes",
+    packageFlag: "takeHomeQuiz",
+    audiences: ["SCHOOL", "CREATOR"],
+  },
   {
     feature: "INTERACTIVE_QUESTIONS",
     label: "Interactive questions",
@@ -935,14 +1041,49 @@ const GRANTABLE_FEATURES: GrantableFeatureOption[] = [
     packageFlag: "learningMedia",
     audiences: ["SCHOOL", "CREATOR"],
   },
-  { feature: "INTERACTIVE_VIDEO", label: "Interactive video", packageFlag: "interactiveVideo", audiences: ["SCHOOL"] },
-  { feature: "STUDENT_LOGINS", label: "Student logins", packageFlag: "studentLogins", audiences: ["SCHOOL"] },
-  { feature: "STAFF_ATTENDANCE", label: "Staff clock-in", packageFlag: "staffAttendance", audiences: ["SCHOOL"] },
-  { feature: "STUDENT_INSIGHTS", label: "Student insights", packageFlag: "studentInsights", audiences: ["SCHOOL"] },
-  { feature: "NEWSLETTERS", label: "Newsletters", packageFlag: "newsletters", audiences: ["SCHOOL"] },
+  {
+    feature: "INTERACTIVE_VIDEO",
+    label: "Interactive video",
+    packageFlag: "interactiveVideo",
+    audiences: ["SCHOOL"],
+  },
+  {
+    feature: "STUDENT_LOGINS",
+    label: "Student logins",
+    packageFlag: "studentLogins",
+    audiences: ["SCHOOL"],
+  },
+  {
+    feature: "STAFF_ATTENDANCE",
+    label: "Staff clock-in",
+    packageFlag: "staffAttendance",
+    audiences: ["SCHOOL"],
+  },
+  {
+    feature: "STUDENT_INSIGHTS",
+    label: "Student insights",
+    packageFlag: "studentInsights",
+    audiences: ["SCHOOL"],
+  },
+  {
+    feature: "NEWSLETTERS",
+    label: "Newsletters",
+    packageFlag: "newsletters",
+    audiences: ["SCHOOL"],
+  },
   { feature: "AI_REMARKS", label: "AI remarks", packageFlag: "aiRemarks", audiences: ["SCHOOL"] },
-  { feature: "AI_AGENT", label: "AI Agent", packageFlag: "aiAgent", audiences: ["SCHOOL", "CREATOR"] },
-  { feature: "GUARDIAN_ACCESS", label: "Guardian access", packageFlag: "guardianAccess", audiences: ["CREATOR"] },
+  {
+    feature: "AI_AGENT",
+    label: "AI Agent",
+    packageFlag: "aiAgent",
+    audiences: ["SCHOOL", "CREATOR"],
+  },
+  {
+    feature: "GUARDIAN_ACCESS",
+    label: "Guardian access",
+    packageFlag: "guardianAccess",
+    audiences: ["CREATOR"],
+  },
   {
     feature: "PLATFORM_VIDEO",
     label: "Platform Video Conferencing",
@@ -972,7 +1113,14 @@ type FeatureGrantsLoadState =
  * already includes shows as "In package" and can't be toggled here. A grant only counts while the
  * school has an active subscription. Each checkbox saves right away.
  */
-export function FeatureGrantsCard({ schoolId, audience = "SCHOOL" }: { schoolId: string; audience?: PackageAudience }) {
+export function FeatureGrantsCard({
+  schoolId,
+  audience = "SCHOOL",
+}: {
+  schoolId: string;
+  audience?: PackageAudience;
+}) {
+  const canManage = useAdminCan()("SCHOOL_FEATURE_GRANT_MANAGE");
   const [state, setState] = useState<FeatureGrantsLoadState>({ kind: "loading" });
   const [busy, setBusy] = useState<GrantableFeature | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -1045,8 +1193,8 @@ export function FeatureGrantsCard({ schoolId, audience = "SCHOOL" }: { schoolId:
     <Card>
       <h2 className="text-sm font-semibold text-slate-900">Extra features</h2>
       <p className="mt-1 text-sm text-slate-500">
-        Turn a feature on for this {audience === "CREATOR" ? "tutor" : "school"} only, without changing its
-        package. Extra features only work while there is an active subscription.
+        Turn a feature on for this {audience === "CREATOR" ? "tutor" : "school"} only, without
+        changing its package. Extra features only work while there is an active subscription.
       </p>
 
       {state.kind === "loading" && (
@@ -1072,12 +1220,15 @@ export function FeatureGrantsCard({ schoolId, audience = "SCHOOL" }: { schoolId:
             const inPackage = state.currentPackage?.[option.packageFlag] === true;
             const id = `feature-grant-${option.feature}`;
             return (
-              <li key={option.feature} className="flex flex-wrap items-center justify-between gap-2 py-2">
+              <li
+                key={option.feature}
+                className="flex flex-wrap items-center justify-between gap-2 py-2"
+              >
                 <label htmlFor={id} className="flex items-center gap-2 text-sm text-slate-900">
                   <Checkbox
                     id={id}
                     checked={inPackage || grant !== undefined}
-                    disabled={inPackage || busy !== null}
+                    disabled={!canManage || inPackage || busy !== null}
                     onChange={() => toggle(option.feature, grant !== undefined)}
                   />
                   {option.label}
@@ -1094,23 +1245,32 @@ export function FeatureGrantsCard({ schoolId, audience = "SCHOOL" }: { schoolId:
                         type="number"
                         min={1}
                         className="w-24"
+                        disabled={!canManage}
                         value={aiLimits[option.feature] ?? ""}
                         onChange={(event) =>
-                          setAiLimits((current) => ({ ...current, [option.feature]: event.target.value }))
+                          setAiLimits((current) => ({
+                            ...current,
+                            [option.feature]: event.target.value,
+                          }))
                         }
                       />
-                      {grant && (
+                      {canManage && grant && (
                         <Button
                           variant="secondary"
                           size="sm"
-                          disabled={busy !== null || aiLimits[option.feature] === String(grant.aiGenerationLimit)}
+                          disabled={
+                            busy !== null ||
+                            aiLimits[option.feature] === String(grant.aiGenerationLimit)
+                          }
                           onClick={() => {
                             const limit = Number(aiLimits[option.feature] ?? "");
                             if (!Number.isInteger(limit) || limit < 1) {
                               setActionError(`${limitLabel(option.feature)} must be at least 1.`);
                               return;
                             }
-                            void run(option.feature, () => saveFeatureGrant(schoolId, option.feature, limit));
+                            void run(option.feature, () =>
+                              saveFeatureGrant(schoolId, option.feature, limit),
+                            );
                           }}
                         >
                           Save
@@ -1137,7 +1297,12 @@ interface AssignSubscriptionModalProps {
   onAssigned: () => void;
 }
 
-function AssignSubscriptionModal({ schoolId, audience, onClose, onAssigned }: AssignSubscriptionModalProps) {
+function AssignSubscriptionModal({
+  schoolId,
+  audience,
+  onClose,
+  onAssigned,
+}: AssignSubscriptionModalProps) {
   const [packages, setPackages] = useState<PackageView[] | null>(null);
   const [packageId, setPackageId] = useState("");
   const [billingCycle, setBillingCycle] = useState<BillingCycle | "">("");

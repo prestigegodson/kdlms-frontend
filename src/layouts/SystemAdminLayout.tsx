@@ -1,56 +1,53 @@
-import {
-  BookOpen,
-  Bot,
-  Building2,
-  ClipboardList,
-  CreditCard,
-  FileText,
-  GraduationCap,
-  HardDrive,
-  Inbox,
-  LayoutDashboard,
-  LifeBuoy,
-  Mail,
-  Package,
-  Ticket,
-} from "lucide-react";
-import { useEffect } from "react";
-import { type NavItem, PortalShell } from "@/layouts/PortalShell";
+import { useEffect, useState } from "react";
+import { me } from "@/api/auth";
+import { hasAdminPermission } from "@/auth/adminPermissions";
+import { Alert } from "@/components/ui/Alert";
+import { Spinner } from "@/components/ui/Spinner";
+import { PortalShell } from "@/layouts/PortalShell";
+import { SYSTEM_ADMIN_NAV } from "@/layouts/systemAdminNav";
+import { useAuthStore } from "@/stores/authStore";
 import { useContactEnquiriesUnreadStore } from "@/stores/contactEnquiriesUnreadStore";
 
-// Only the first four are tab-bar primary (MobileTabBar caps at 4), so
-// Creators, Subjects & Exams, Mock Exams, Enquiries, Newsletters, Payments, Coupons, Support Contact, AI and Storage live in the drawer behind "More" below `lg`.
-const NAV_ITEMS: NavItem[] = [
-  { label: "Dashboard", href: "/admin", icon: LayoutDashboard, primary: ["SYSTEM_ADMIN"] },
-  { label: "Schools", href: "/admin/schools", icon: Building2, primary: ["SYSTEM_ADMIN"] },
-  { label: "Packages", href: "/admin/packages", icon: Package, primary: ["SYSTEM_ADMIN"] },
-  { label: "Result Templates", href: "/admin/templates", icon: FileText, primary: ["SYSTEM_ADMIN"] },
-  { label: "Tutors", href: "/admin/tutors", icon: GraduationCap },
-  { label: "Subjects & Exams", href: "/admin/teaching-catalog", icon: BookOpen },
-  { label: "Mock Exams", href: "/admin/mock-exams", icon: ClipboardList },
-  {
-    label: "Enquiries",
-    href: "/admin/enquiries",
-    icon: Inbox,
-    // "Contact us" enquiries from the public website that nobody has opened yet.
-    badge: () => useContactEnquiriesUnreadStore.getState().count,
-  },
-  { label: "Newsletters", href: "/admin/newsletters", icon: Mail },
-  { label: "Payments", href: "/admin/payments", icon: CreditCard },
-  { label: "Coupons", href: "/admin/coupons", icon: Ticket },
-  { label: "Support Contact", href: "/admin/support", icon: LifeBuoy },
-  { label: "AI", href: "/admin/ai", icon: Bot },
-  { label: "Storage", href: "/admin/storage", icon: HardDrive },
-];
-
 export function SystemAdminLayout() {
+  const user = useAuthStore((state) => state.user);
+  const userId = user?.id;
+  const canViewEnquiries = hasAdminPermission(user, "ENQUIRY_VIEW");
+  const [failed, setFailed] = useState(false);
   const fetchUnreadEnquiries = useContactEnquiriesUnreadStore((state) => state.fetchIfNeeded);
   // Subscribed only to re-render once the fetch resolves, so the Enquiries badge() re-evaluates.
   useContactEnquiriesUnreadStore((state) => state.count);
 
+  // Their role may have changed since this session was saved, or it may predate roles.
   useEffect(() => {
-    void fetchUnreadEnquiries();
-  }, [fetchUnreadEnquiries]);
+    me()
+      .then(({ adminPermissions = [] }) => {
+        const current = useAuthStore.getState().user;
+        if (current && current.id === userId) {
+          useAuthStore.setState({ user: { ...current, adminPermissions } });
+        }
+      })
+      .catch(() => setFailed(true));
+  }, [userId]);
 
-  return <PortalShell portalName="System Admin" navItems={NAV_ITEMS} />;
+  useEffect(() => {
+    if (canViewEnquiries) void fetchUnreadEnquiries();
+  }, [canViewEnquiries, fetchUnreadEnquiries]);
+
+  if (!user?.adminPermissions) {
+    return (
+      <div className="p-6">
+        {failed ? (
+          <Alert variant="error">
+            Couldn&apos;t load your permissions. Refresh the page to try again.
+          </Alert>
+        ) : (
+          <div className="flex items-center gap-2 text-sm text-slate-500">
+            <Spinner /> Loading…
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  return <PortalShell portalName="System Admin" navItems={SYSTEM_ADMIN_NAV} />;
 }

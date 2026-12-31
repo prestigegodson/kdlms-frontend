@@ -2,6 +2,7 @@ import { type FormEvent, useEffect, useState } from "react";
 import { ApiError } from "@/api/client";
 import { createSchool, listSchools, type SchoolView } from "@/api/schools";
 import { Building2 } from "lucide-react";
+import { useAdminCan } from "@/auth/useAdminCan";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -35,6 +36,7 @@ const STATUS_VARIANT: Record<SchoolView["status"], "success" | "warning" | "dang
 
 /** System-admin school directory: list every tenant, onboard a new one. */
 export function SchoolsPage() {
+  const adminCan = useAdminCan();
   const [state, setState] = useState<ListState>({ kind: "loading" });
   const [modalOpen, setModalOpen] = useState(false);
 
@@ -63,7 +65,11 @@ export function SchoolsPage() {
       <PageHeader
         title="Schools"
         description="Every school (tenant) on the platform."
-        actions={<Button onClick={() => setModalOpen(true)}>Onboard school</Button>}
+        actions={
+          adminCan("SCHOOL_MANAGE") && (
+            <Button onClick={() => setModalOpen(true)}>Onboard school</Button>
+          )
+        }
       />
 
       {state.kind === "loading" && (
@@ -208,7 +214,11 @@ function CreateSchoolModal({ open, onClose, onCreated }: CreateSchoolModalProps)
             value={subdomain}
             onChange={(event) => setSubdomain(event.target.value)}
           />
-          {subdomain && <p className="mt-1 text-xs text-slate-500">Login page: {subdomain.toLowerCase()}.kdlms.com</p>}
+          {subdomain && (
+            <p className="mt-1 text-xs text-slate-500">
+              Login page: {subdomain.toLowerCase()}.kdlms.com
+            </p>
+          )}
         </FormField>
         <FormField label="Freemium" htmlFor="school-freemium">
           <label className="flex items-center gap-2 text-sm text-slate-700">
@@ -220,7 +230,8 @@ function CreateSchoolModal({ open, onClose, onCreated }: CreateSchoolModalProps)
             Mark this school as freemium
           </label>
           <p className="mt-1 text-xs text-slate-500">
-            Keeps the school writable regardless of whatever package it's assigned (or not assigned at all).
+            Keeps the school writable regardless of whatever package it's assigned (or not assigned
+            at all).
           </p>
         </FormField>
         <div className="flex justify-end gap-2">

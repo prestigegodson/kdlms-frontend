@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router";
+import { Navigate, useNavigate, useParams } from "react-router";
 import { getErrorMessage } from "@/api/client";
 import {
   type AudiencePreview,
@@ -21,6 +21,7 @@ import {
 } from "@/api/newsletters";
 import { RichTextField } from "@/components/richText/RichTextField";
 import { richTextIsBlank } from "@/components/richText/richTextIsBlank";
+import { useAdminCan } from "@/auth/useAdminCan";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -67,6 +68,9 @@ type MobilePane = "compose" | "preview";
 export function NewsletterEditorPage({ scope }: { scope: NewsletterScope }) {
   const isSchool = scope === "school";
   const basePath = NEWSLETTERS_PATH[scope];
+  const adminCan = useAdminCan();
+  const canManage = isSchool || adminCan("NEWSLETTER_MANAGE");
+  const canSend = isSchool || adminCan("NEWSLETTER_SEND");
   const { newsletterId } = useParams<{ newsletterId: string }>();
   const navigate = useNavigate();
   const userEmail = useAuthStore((state) => state.user?.email ?? "");
@@ -136,7 +140,8 @@ export function NewsletterEditorPage({ scope }: { scope: NewsletterScope }) {
     return () => clearInterval(interval);
   }, [scope, sendingId]);
 
-  const editable = newsletter === null || newsletter.status === "DRAFT";
+  const isDraft = newsletter === null || newsletter.status === "DRAFT";
+  const editable = isDraft && canManage;
 
   function edit<T>(setter: (value: T) => void) {
     return (value: T) => {
@@ -223,6 +228,8 @@ export function NewsletterEditorPage({ scope }: { scope: NewsletterScope }) {
     setDialog(next);
   }
 
+  if (!newsletterId && !canManage) return <Navigate to={basePath} replace />;
+
   if (loadState.kind !== "ready") {
     return (
       <div className="space-y-6">
@@ -264,9 +271,11 @@ export function NewsletterEditorPage({ scope }: { scope: NewsletterScope }) {
       {notice && <Alert variant="success">{notice}</Alert>}
       {actionError && <Alert variant="error">{actionError}</Alert>}
 
-      {newsletter && !editable && (
+      {newsletter && !isDraft && (
         <DeliveryCard
           newsletter={newsletter}
+          canManage={canManage}
+          canSend={canSend}
           onUnschedule={() =>
             void run(
               () => unscheduleNewsletter(scope, newsletter.id),
@@ -395,28 +404,36 @@ export function NewsletterEditorPage({ scope }: { scope: NewsletterScope }) {
         />
       </Card>
 
-      {editable && (
+      {isDraft && (canManage || canSend) && (
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-          {newsletter && (
+          {canManage && newsletter && (
             <Button variant="ghost" onClick={() => openDialog("delete")} className="sm:mr-auto">
               Delete draft
             </Button>
           )}
-          <Button
-            variant="secondary"
-            onClick={() => void saveDraft()}
-            loading={saving}
-            className={newsletter ? "" : "sm:ml-auto"}
-          >
-            Save draft
-          </Button>
-          <Button variant="secondary" onClick={() => openDialog("test")}>
-            Send test
-          </Button>
-          <Button onClick={() => openDialog("schedule")}>Schedule</Button>
-          <Button variant="accent" onClick={() => openDialog("send")}>
-            Send now
-          </Button>
+          {canManage && (
+            <>
+              <Button
+                variant="secondary"
+                onClick={() => void saveDraft()}
+                loading={saving}
+                className={newsletter ? "" : "sm:ml-auto"}
+              >
+                Save draft
+              </Button>
+              <Button variant="secondary" onClick={() => openDialog("test")}>
+                Send test
+              </Button>
+            </>
+          )}
+          {canSend && (
+            <>
+              <Button onClick={() => openDialog("schedule")}>Schedule</Button>
+              <Button variant="accent" onClick={() => openDialog("send")}>
+                Send now
+              </Button>
+            </>
+          )}
         </div>
       )}
 
@@ -515,6 +532,8 @@ export function NewsletterEditorPage({ scope }: { scope: NewsletterScope }) {
 
 interface DeliveryCardProps {
   newsletter: NewsletterView;
+  canManage: boolean;
+  canSend: boolean;
   onUnschedule: () => void;
   onCancel: () => void;
   onDuplicate: () => void;
@@ -524,6 +543,8 @@ interface DeliveryCardProps {
 /** Where a non-draft newsletter stands - when it goes out, or how its send went - and what can still be done. */
 function DeliveryCard({
   newsletter,
+  canManage,
+  canSend,
   onUnschedule,
   onCancel,
   onDuplicate,
@@ -580,20 +601,22 @@ function DeliveryCard({
         <p className="text-xs text-slate-500">Cancelled {formatInstant(newsletter.completedAt)}.</p>
       )}
       <div className="flex flex-wrap gap-2">
-        {newsletter.status === "SCHEDULED" && (
+        {canSend && newsletter.status === "SCHEDULED" && (
           <Button variant="secondary" onClick={onUnschedule}>
             Unschedule
           </Button>
         )}
-        {(newsletter.status === "SCHEDULED" || newsletter.status === "SENDING") && (
+        {canSend && (newsletter.status === "SCHEDULED" || newsletter.status === "SENDING") && (
           <Button variant="danger" onClick={onCancel}>
             {newsletter.status === "SENDING" ? "Stop sending" : "Cancel"}
           </Button>
         )}
-        <Button variant="secondary" onClick={onDuplicate}>
-          Duplicate
-        </Button>
-        {newsletter.status === "CANCELLED" && (
+        {canManage && (
+          <Button variant="secondary" onClick={onDuplicate}>
+            Duplicate
+          </Button>
+        )}
+        {canManage && newsletter.status === "CANCELLED" && (
           <Button variant="ghost" onClick={onDelete}>
             Delete
           </Button>

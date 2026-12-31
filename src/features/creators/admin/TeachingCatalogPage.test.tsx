@@ -6,6 +6,9 @@ import * as filesApi from "@/api/files";
 import * as teachingApi from "@/api/teaching";
 import type { CatalogItem } from "@/api/teaching";
 import { TeachingCatalogPage } from "./TeachingCatalogPage";
+import { signInAsSystemAdmin } from "@/test/systemAdmin";
+
+beforeEach(() => signInAsSystemAdmin());
 
 vi.mock("@/api/teaching");
 vi.mock("@/api/files");

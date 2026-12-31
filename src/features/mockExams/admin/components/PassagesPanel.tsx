@@ -4,6 +4,7 @@ import { Link, useNavigate } from "react-router";
 import { getErrorMessage } from "@/api/client";
 import { deletePassage, listPassages, type MockPassageSummary } from "@/api/mockExams";
 import type { Page } from "@/api/types";
+import { useAdminCan } from "@/auth/useAdminCan";
 import { ActionMenu } from "@/components/ui/ActionMenu";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
@@ -34,6 +35,7 @@ interface PassagesPanelProps {
 
 /** The texts one exam and subject's questions share, newest first. */
 export function PassagesPanel({ examId, subjectId }: PassagesPanelProps) {
+  const canManage = useAdminCan()("MOCK_EXAM_CONTENT_MANAGE");
   const navigate = useNavigate();
   const [pageIndex, setPageIndex] = useState(0);
   const [state, setState] = useState<State>({ kind: "loading" });
@@ -69,11 +71,13 @@ export function PassagesPanel({ examId, subjectId }: PassagesPanelProps) {
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-end">
-        <Button onClick={() => void navigate(newPassageLink(examId, subjectId))}>
-          <Plus className="h-4 w-4" aria-hidden /> Add passage
-        </Button>
-      </div>
+      {canManage && (
+        <div className="flex justify-end">
+          <Button onClick={() => void navigate(newPassageLink(examId, subjectId))}>
+            <Plus className="h-4 w-4" aria-hidden /> Add passage
+          </Button>
+        </div>
+      )}
       {state.kind === "loading" && (
         <Card className="p-0">
           <TableSkeleton columns={3} />
@@ -104,35 +108,43 @@ export function PassagesPanel({ examId, subjectId }: PassagesPanelProps) {
                 {state.page.content.map((passage) => (
                   <TableRow key={passage.id}>
                     <TableCell label="Title">
-                      <Link
-                        to={passageLink(passage.id)}
-                        className="break-words font-medium text-slate-900 hover:underline"
-                      >
-                        {passage.title}
-                      </Link>
+                      {canManage ? (
+                        <Link
+                          to={passageLink(passage.id)}
+                          className="break-words font-medium text-slate-900 hover:underline"
+                        >
+                          {passage.title}
+                        </Link>
+                      ) : (
+                        <span className="break-words font-medium text-slate-900">
+                          {passage.title}
+                        </span>
+                      )}
                     </TableCell>
                     <TableCell label="Questions">{passage.questionCount}</TableCell>
                     <TableCell label="Actions">
-                      <ActionMenu
-                        ariaLabel={`Actions for ${passage.title}`}
-                        items={[
-                          {
-                            label: "Edit",
-                            onSelect: () => void navigate(passageLink(passage.id)),
-                          },
-                          {
-                            label: "Add question",
-                            onSelect: () =>
-                              void navigate(newQuestionLink(examId, subjectId, passage.id)),
-                          },
-                          {
-                            label: "Delete",
-                            variant: "danger",
-                            separated: true,
-                            onSelect: () => setDeleting(passage),
-                          },
-                        ]}
-                      />
+                      {canManage && (
+                        <ActionMenu
+                          ariaLabel={`Actions for ${passage.title}`}
+                          items={[
+                            {
+                              label: "Edit",
+                              onSelect: () => void navigate(passageLink(passage.id)),
+                            },
+                            {
+                              label: "Add question",
+                              onSelect: () =>
+                                void navigate(newQuestionLink(examId, subjectId, passage.id)),
+                            },
+                            {
+                              label: "Delete",
+                              variant: "danger",
+                              separated: true,
+                              onSelect: () => setDeleting(passage),
+                            },
+                          ]}
+                        />
+                      )}
                     </TableCell>
                   </TableRow>
                 ))}

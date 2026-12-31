@@ -10,6 +10,7 @@ import {
 } from "@/api/coupons";
 import type { Page } from "@/api/types";
 import { ActionMenu, type ActionMenuItem } from "@/components/ui/ActionMenu";
+import { useAdminCan } from "@/auth/useAdminCan";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -64,6 +65,7 @@ function validity(coupon: CouponView): string {
 
 /** The system admin's coupons (creators.md §6.2, Phase C9): issue, edit, disable, and see who used them. */
 export function CouponsPage() {
+  const canManage = useAdminCan()("COUPON_MANAGE");
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<CouponStatus | "">("");
   const [pageIndex, setPageIndex] = useState(0);
@@ -107,9 +109,14 @@ export function CouponsPage() {
   }
 
   function actions(coupon: CouponView): ActionMenuItem[] {
+    const redemptions = {
+      label: "Redemptions",
+      onSelect: () => setDialog({ kind: "redemptions", coupon }),
+    };
+    if (!canManage) return [redemptions];
     const items: ActionMenuItem[] = [
       { label: "Edit", onSelect: () => setDialog({ kind: "edit", coupon }) },
-      { label: "Redemptions", onSelect: () => setDialog({ kind: "redemptions", coupon }) },
+      redemptions,
       coupon.status === "ACTIVE"
         ? { label: "Disable", onSelect: () => void setCouponStatus(coupon, "DISABLED") }
         : { label: "Enable", onSelect: () => void setCouponStatus(coupon, "ACTIVE") },
@@ -131,9 +138,11 @@ export function CouponsPage() {
         title="Coupons"
         description="Discounts tutors and schools can apply when they pay for a plan."
         actions={
-          <Button onClick={() => setDialog({ kind: "create" })}>
-            <Plus className="h-4 w-4" aria-hidden /> New coupon
-          </Button>
+          canManage && (
+            <Button onClick={() => setDialog({ kind: "create" })}>
+              <Plus className="h-4 w-4" aria-hidden /> New coupon
+            </Button>
+          )
         }
       />
 

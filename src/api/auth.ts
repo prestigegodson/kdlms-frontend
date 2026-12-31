@@ -1,5 +1,6 @@
 import { apiFetch } from "@/api/client";
 import type { Role } from "@/api/types";
+import type { AdminPermission } from "@/auth/adminPermissions";
 
 /** Mirrors backend identity.application.port.in.UserSummary. */
 export interface UserSummary {
@@ -48,6 +49,8 @@ export interface UserSummary {
    * test-fixture reason as mustChangePassword; undefined behaves as true.
    */
   canChangePassword?: boolean;
+  /** What a SYSTEM_ADMIN's role lets them do; empty for every other role. */
+  adminPermissions?: AdminPermission[];
 }
 
 export interface SessionResponse {
@@ -69,7 +72,11 @@ export interface SessionResponse {
  * restriction. See `AuthenticationService#requireMatchingHost` (backend)
  * for what a school subdomain actually does with it.
  */
-export function login(identifier: string, password: string, subdomain?: string | null): Promise<SessionResponse> {
+export function login(
+  identifier: string,
+  password: string,
+  subdomain?: string | null,
+): Promise<SessionResponse> {
   return apiFetch<SessionResponse>("/api/v1/auth/login", {
     method: "POST",
     authenticated: false,
@@ -194,7 +201,8 @@ export function stopImpersonation(): Promise<void> {
 }
 
 /** A learner's verification link opened without being signed in to that account - the link stays usable. */
-export const VERIFICATION_SIGN_IN_REQUIRED = "https://kdlms.com/problems/verification-sign-in-required";
+export const VERIFICATION_SIGN_IN_REQUIRED =
+  "https://kdlms.com/problems/verification-sign-in-required";
 
 /**
  * The token comes from the emailed /verify-email link. Refresh the session afterward to clear the

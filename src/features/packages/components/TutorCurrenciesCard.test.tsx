@@ -4,6 +4,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/api/client";
 import * as tutorCurrenciesApi from "@/api/tutorCurrencies";
 import { TutorCurrenciesCard } from "./TutorCurrenciesCard";
+import { signInAsSystemAdmin } from "@/test/systemAdmin";
+
+beforeEach(() => signInAsSystemAdmin());
 
 vi.mock("@/api/tutorCurrencies");
 

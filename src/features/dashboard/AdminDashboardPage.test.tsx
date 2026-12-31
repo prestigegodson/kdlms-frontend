@@ -5,6 +5,9 @@ import * as dashboardApi from "@/api/dashboard";
 import type { AdminDashboardPlatformImpact } from "@/api/dashboard";
 import { ApiError } from "@/api/client";
 import { AdminDashboardPage } from "@/features/dashboard/AdminDashboardPage";
+import { signInAsSystemAdmin } from "@/test/systemAdmin";
+
+beforeEach(() => signInAsSystemAdmin());
 
 vi.mock("@/api/dashboard", async () => {
   const actual = await vi.importActual<typeof import("@/api/dashboard")>("@/api/dashboard");
@@ -12,11 +15,15 @@ vi.mock("@/api/dashboard", async () => {
 });
 
 function renderPage() {
-  const router = createMemoryRouter([{ path: "/", element: <AdminDashboardPage /> }], { initialEntries: ["/"] });
+  const router = createMemoryRouter([{ path: "/", element: <AdminDashboardPage /> }], {
+    initialEntries: ["/"],
+  });
   render(<RouterProvider router={router} />);
 }
 
-function impact(overrides: Partial<AdminDashboardPlatformImpact> = {}): AdminDashboardPlatformImpact {
+function impact(
+  overrides: Partial<AdminDashboardPlatformImpact> = {},
+): AdminDashboardPlatformImpact {
   return {
     students: 0,
     studentsWithLogin: 0,

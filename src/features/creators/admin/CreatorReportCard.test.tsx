@@ -6,6 +6,9 @@ import type { CreatorReportView } from "@/api/dashboard";
 import * as billingApi from "@/api/subscriptionBilling";
 import type { PaymentTransactionView } from "@/api/subscriptionBilling";
 import { CreatorReportCard } from "@/features/creators/admin/CreatorReportCard";
+import { signInAsSystemAdmin } from "@/test/systemAdmin";
+
+beforeEach(() => signInAsSystemAdmin());
 
 vi.mock("@/api/dashboard", async () => {
   const actual = await vi.importActual<typeof import("@/api/dashboard")>("@/api/dashboard");
@@ -13,7 +16,9 @@ vi.mock("@/api/dashboard", async () => {
 });
 
 vi.mock("@/api/subscriptionBilling", async () => {
-  const actual = await vi.importActual<typeof import("@/api/subscriptionBilling")>("@/api/subscriptionBilling");
+  const actual = await vi.importActual<typeof import("@/api/subscriptionBilling")>(
+    "@/api/subscriptionBilling",
+  );
   return { ...actual, listAdminPaymentTransactions: vi.fn() };
 });
 
@@ -109,9 +114,13 @@ const TRANSACTION: PaymentTransactionView = {
 };
 
 function page(content: PaymentTransactionView[]) {
-  return { content, totalElements: content.length, totalPages: 1, number: 0, size: 5 } as unknown as Awaited<
-    ReturnType<typeof billingApi.listAdminPaymentTransactions>
-  >;
+  return {
+    content,
+    totalElements: content.length,
+    totalPages: 1,
+    number: 0,
+    size: 5,
+  } as unknown as Awaited<ReturnType<typeof billingApi.listAdminPaymentTransactions>>;
 }
 
 describe("CreatorReportCard", () => {

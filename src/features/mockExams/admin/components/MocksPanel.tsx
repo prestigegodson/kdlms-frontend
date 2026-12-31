@@ -4,6 +4,7 @@ import { Link, useNavigate } from "react-router";
 import { getErrorMessage } from "@/api/client";
 import { listMocks, type MockExamSummary, publishMock, unpublishMock } from "@/api/mockExams";
 import type { Page } from "@/api/types";
+import { useAdminCan } from "@/auth/useAdminCan";
 import { ActionMenu, type ActionMenuItem } from "@/components/ui/ActionMenu";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
@@ -40,6 +41,8 @@ interface MocksPanelProps {
 
 /** The mock exams drawn from one exam and subject's questions, newest first. */
 export function MocksPanel({ examId, subjectId }: MocksPanelProps) {
+  const adminCan = useAdminCan();
+  const canManage = adminCan("MOCK_EXAM_MANAGE");
   const navigate = useNavigate();
   const [pageIndex, setPageIndex] = useState(0);
   const [state, setState] = useState<State>({ kind: "loading" });
@@ -78,22 +81,31 @@ export function MocksPanel({ examId, subjectId }: MocksPanelProps) {
   }
 
   function actions(mock: MockExamSummary): ActionMenuItem[] {
-    return [
-      { label: "Edit", onSelect: () => void navigate(mockLink(mock.id)) },
+    const items: ActionMenuItem[] = [
       { label: "Preview a sample paper", onSelect: () => setPreviewing(mock) },
-      mock.status === "DRAFT"
-        ? { label: "Publish", onSelect: () => void publish(mock) }
-        : { label: "Unpublish", onSelect: () => setUnpublishing(mock) },
     ];
+    if (canManage) {
+      items.unshift({ label: "Edit", onSelect: () => void navigate(mockLink(mock.id)) });
+    }
+    if (adminCan("MOCK_EXAM_PUBLISH")) {
+      items.push(
+        mock.status === "DRAFT"
+          ? { label: "Publish", onSelect: () => void publish(mock) }
+          : { label: "Unpublish", onSelect: () => setUnpublishing(mock) },
+      );
+    }
+    return items;
   }
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-end">
-        <Button onClick={() => void navigate(newMockLink(examId, subjectId))}>
-          <Plus className="h-4 w-4" aria-hidden /> Add mock exam
-        </Button>
-      </div>
+      {canManage && (
+        <div className="flex justify-end">
+          <Button onClick={() => void navigate(newMockLink(examId, subjectId))}>
+            <Plus className="h-4 w-4" aria-hidden /> Add mock exam
+          </Button>
+        </div>
+      )}
       {error && <Alert variant="error">{error}</Alert>}
       {state.kind === "loading" && (
         <Card className="p-0">
@@ -127,12 +139,16 @@ export function MocksPanel({ examId, subjectId }: MocksPanelProps) {
                 {state.page.content.map((mock) => (
                   <TableRow key={mock.id}>
                     <TableCell label="Title">
-                      <Link
-                        to={mockLink(mock.id)}
-                        className="break-words font-medium text-slate-900 hover:underline"
-                      >
-                        {mock.title}
-                      </Link>
+                      {canManage ? (
+                        <Link
+                          to={mockLink(mock.id)}
+                          className="break-words font-medium text-slate-900 hover:underline"
+                        >
+                          {mock.title}
+                        </Link>
+                      ) : (
+                        <span className="break-words font-medium text-slate-900">{mock.title}</span>
+                      )}
                       {mock.free && (
                         <Badge variant="info" className="ml-2">
                           Free

@@ -14,6 +14,7 @@ import {
 } from "@/api/resultTemplates";
 import { listSchools, type SchoolView } from "@/api/schools";
 import { ActionMenu, type ActionMenuItem } from "@/components/ui/ActionMenu";
+import { useAdminCan } from "@/auth/useAdminCan";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -26,7 +27,14 @@ import { Modal } from "@/components/ui/Modal";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Select } from "@/components/ui/Select";
 import { StickySubHeader } from "@/components/ui/StickySubHeader";
-import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from "@/components/ui/Table";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeaderCell,
+  TableRow,
+} from "@/components/ui/Table";
 import { TableSkeleton } from "@/components/ui/TableSkeleton";
 import { BASE_LEVELS } from "@/features/reporting/components/baseLevels";
 import { starterLayoutsForMode } from "@/features/reporting/components/designer/starterLayouts";
@@ -48,6 +56,9 @@ type ListState =
  * `TemplateDesignerPage` and `starterLayouts.ts`.
  */
 export function ResultTemplatesPage() {
+  const adminCan = useAdminCan();
+  const canManage = adminCan("RESULT_TEMPLATE_MANAGE");
+  const canViewSchools = adminCan("SCHOOL_VIEW");
   const navigate = useNavigate();
   const [state, setState] = useState<ListState>({ kind: "loading" });
   const [createOpen, setCreateOpen] = useState(false);
@@ -55,20 +66,28 @@ export function ResultTemplatesPage() {
   const [retiring, setRetiring] = useState<ResultTemplateSummary | null>(null);
   const [deleting, setDeleting] = useState<ResultTemplateSummary | null>(null);
   const [changingStage, setChangingStage] = useState<ResultTemplateSummary | null>(null);
-  const [changingAvailability, setChangingAvailability] = useState<ResultTemplateSummary | null>(null);
+  const [changingAvailability, setChangingAvailability] = useState<ResultTemplateSummary | null>(
+    null,
+  );
   const [duplicating, setDuplicating] = useState<ResultTemplateSummary | null>(null);
   const [schoolFilter, setSchoolFilter] = useState("");
 
   function fetchTemplates() {
-    Promise.all([listResultTemplates(0, 200), listSchools(0, 500)])
-      .then(([page, schoolPage]) => setState({ kind: "loaded", templates: page.content, schools: schoolPage.content }))
+    Promise.all([listResultTemplates(0, 200), canViewSchools ? listSchools(0, 500) : null])
+      .then(([page, schoolPage]) =>
+        setState({ kind: "loaded", templates: page.content, schools: schoolPage?.content ?? [] }),
+      )
       .catch((error: unknown) =>
-        setState({ kind: "error", message: error instanceof ApiError ? error.message : "Failed to load templates" }),
+        setState({
+          kind: "error",
+          message: error instanceof ApiError ? error.message : "Failed to load templates",
+        }),
       );
   }
 
   // Mount-only fetch: the initial state above is already "loading", so no synchronous
   // setState is needed here - only load() (used by user-triggered reloads below) resets it.
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- load() refetches after each change
   useEffect(fetchTemplates, []);
 
   function load() {
@@ -96,27 +115,45 @@ export function ResultTemplatesPage() {
     return map;
   }, [state]);
 
-  const hasAnyBoundTemplate = state.kind === "loaded" && state.templates.some((template) => template.schoolId);
+  const hasAnyBoundTemplate =
+    state.kind === "loaded" && state.templates.some((template) => template.schoolId);
 
   function templateActions(template: ResultTemplateSummary): ActionMenuItem[] {
-    const items: ActionMenuItem[] = [
-      { label: "Open designer", icon: LayoutTemplate, onSelect: () => navigate(`/admin/templates/${template.id}`) },
-      { label: "Change stage", icon: Pencil, onSelect: () => setChangingStage(template) },
-      { label: "Change school", icon: School, onSelect: () => setChangingAvailability(template) },
-      { label: "Duplicate", icon: Copy, onSelect: () => setDuplicating(template) },
-    ];
-    if (template.status !== "PUBLISHED") {
-      items.push({ label: "Publish", icon: Play, onSelect: () => handlePublish(template) });
-    } else {
-      items.push({ label: "Retire", icon: Play, onSelect: () => setRetiring(template) });
+    const items: ActionMenuItem[] = [];
+    if (canManage) {
+      items.push(
+        {
+          label: "Open designer",
+          icon: LayoutTemplate,
+          onSelect: () => navigate(`/admin/templates/${template.id}`),
+        },
+        { label: "Change stage", icon: Pencil, onSelect: () => setChangingStage(template) },
+      );
+      if (canViewSchools) {
+        items.push({
+          label: "Change school",
+          icon: School,
+          onSelect: () => setChangingAvailability(template),
+        });
+      }
+      items.push({ label: "Duplicate", icon: Copy, onSelect: () => setDuplicating(template) });
     }
-    items.push({
-      label: "Delete",
-      icon: Trash2,
-      variant: "danger",
-      separated: true,
-      onSelect: () => setDeleting(template),
-    });
+    if (adminCan("RESULT_TEMPLATE_PUBLISH")) {
+      items.push(
+        template.status !== "PUBLISHED"
+          ? { label: "Publish", icon: Play, onSelect: () => handlePublish(template) }
+          : { label: "Retire", icon: Play, onSelect: () => setRetiring(template) },
+      );
+    }
+    if (canManage) {
+      items.push({
+        label: "Delete",
+        icon: Trash2,
+        variant: "danger",
+        separated: true,
+        onSelect: () => setDeleting(template),
+      });
+    }
     return items;
   }
 
@@ -138,7 +175,7 @@ export function ResultTemplatesPage() {
       <PageHeader
         title="Result Templates"
         description="Design result-sheet templates schools personalize and use for their result reports."
-        actions={<Button onClick={() => setCreateOpen(true)}>New template</Button>}
+        actions={canManage && <Button onClick={() => setCreateOpen(true)}>New template</Button>}
       />
 
       {actionError && <Alert variant="error">{actionError}</Alert>}
@@ -196,15 +233,23 @@ export function ResultTemplatesPage() {
             </TableHead>
             <TableBody>
               {visibleTemplates.map((template) => (
-                <TableRow key={template.id} to={`/admin/templates/${template.id}`}>
+                <TableRow
+                  key={template.id}
+                  to={canManage ? `/admin/templates/${template.id}` : undefined}
+                >
                   <TableCell label="Name" className="font-medium text-slate-900">
                     {template.name}
                   </TableCell>
-                  <TableCell label="Mode">{template.assessmentMode === "NUMERIC" ? "Numeric" : "Qualitative"}</TableCell>
+                  <TableCell label="Mode">
+                    {template.assessmentMode === "NUMERIC" ? "Numeric" : "Qualitative"}
+                  </TableCell>
                   <TableCell label="Stage">{template.baseLevel ?? "Any"}</TableCell>
                   <TableCell label="Availability">
                     {template.schoolId ? (
-                      <Badge variant="info">{schoolNameById.get(template.schoolId) ?? "Unknown school"}</Badge>
+                      <Badge variant="info">
+                        {schoolNameById.get(template.schoolId) ??
+                          (canViewSchools ? "Unknown school" : "One school")}
+                      </Badge>
                     ) : (
                       <span className="text-slate-500">All schools</span>
                     )}
@@ -221,7 +266,10 @@ export function ResultTemplatesPage() {
                     onKeyDown={(event) => event.stopPropagation()}
                   >
                     <div className="flex justify-end sm:justify-start">
-                      <ActionMenu items={templateActions(template)} ariaLabel={`Actions for ${template.name}`} />
+                      <ActionMenu
+                        items={templateActions(template)}
+                        ariaLabel={`Actions for ${template.name}`}
+                      />
                     </div>
                   </TableCell>
                 </TableRow>
@@ -306,6 +354,7 @@ interface CreateTemplateModalProps {
 }
 
 function CreateTemplateModal({ schools, onClose, onCreated }: CreateTemplateModalProps) {
+  const canViewSchools = useAdminCan()("SCHOOL_VIEW");
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [assessmentMode, setAssessmentMode] = useState<ReportAssessmentMode>("NUMERIC");
@@ -327,7 +376,8 @@ function CreateTemplateModal({ schools, onClose, onCreated }: CreateTemplateModa
     setSubmitting(true);
     setError(null);
     try {
-      const starter = availableStarters.find((option) => option.id === starterId) ?? availableStarters[0];
+      const starter =
+        availableStarters.find((option) => option.id === starterId) ?? availableStarters[0];
       const template = await createResultTemplate({
         name,
         description: description || undefined,
@@ -348,7 +398,12 @@ function CreateTemplateModal({ schools, onClose, onCreated }: CreateTemplateModa
       <form className="space-y-4" onSubmit={handleSubmit}>
         {error && <Alert variant="error">{error}</Alert>}
         <FormField label="Name" htmlFor="template-name">
-          <Input id="template-name" required value={name} onChange={(event) => setName(event.target.value)} />
+          <Input
+            id="template-name"
+            required
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+          />
         </FormField>
         <FormField label="Description" htmlFor="template-description">
           <Input
@@ -368,7 +423,11 @@ function CreateTemplateModal({ schools, onClose, onCreated }: CreateTemplateModa
           </Select>
         </FormField>
         <FormField label="Stage" htmlFor="template-base-level">
-          <Select id="template-base-level" value={baseLevel} onChange={(event) => setBaseLevel(event.target.value)}>
+          <Select
+            id="template-base-level"
+            value={baseLevel}
+            onChange={(event) => setBaseLevel(event.target.value)}
+          >
             <option value="">Any stage sharing this mode</option>
             {BASE_LEVELS.map((level) => (
               <option key={level} value={level}>
@@ -378,7 +437,11 @@ function CreateTemplateModal({ schools, onClose, onCreated }: CreateTemplateModa
           </Select>
         </FormField>
         <FormField label="Start from" htmlFor="template-starter">
-          <Select id="template-starter" value={starterId} onChange={(event) => setStarterId(event.target.value)}>
+          <Select
+            id="template-starter"
+            value={starterId}
+            onChange={(event) => setStarterId(event.target.value)}
+          >
             {availableStarters.map((option) => (
               <option key={option.id} value={option.id}>
                 {option.label}
@@ -386,19 +449,22 @@ function CreateTemplateModal({ schools, onClose, onCreated }: CreateTemplateModa
             ))}
           </Select>
         </FormField>
-        <FormField label="Available to" htmlFor="template-school">
-          <SchoolSelect
-            id="template-school"
-            schools={schools}
-            value={schoolId}
-            onChange={setSchoolId}
-            allOptionLabel="All schools"
-          />
-        </FormField>
+        {canViewSchools && (
+          <FormField label="Available to" htmlFor="template-school">
+            <SchoolSelect
+              id="template-school"
+              schools={schools}
+              value={schoolId}
+              onChange={setSchoolId}
+              allOptionLabel="All schools"
+            />
+          </FormField>
+        )}
         <p className="text-xs text-slate-500">
-          The mode can't be changed after creation - a different shape needs a new template. The stage and the school
-          it's available to can both be changed later (the school only while no school has it assigned to a class).
-          The starter layout is just a starting point on the canvas - rearrange or clear it freely.
+          The mode can't be changed after creation - a different shape needs a new template. The
+          stage and the school it's available to can both be changed later (the school only while no
+          school has it assigned to a class). The starter layout is just a starting point on the
+          canvas - rearrange or clear it freely.
         </p>
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>
@@ -426,7 +492,13 @@ interface DuplicateTemplateModalProps {
  * source but are otherwise ordinary fields - the copy doesn't have to keep
  * them, only the mode and layout carry over.
  */
-function DuplicateTemplateModal({ template, schools, onClose, onDuplicated }: DuplicateTemplateModalProps) {
+function DuplicateTemplateModal({
+  template,
+  schools,
+  onClose,
+  onDuplicated,
+}: DuplicateTemplateModalProps) {
+  const canViewSchools = useAdminCan()("SCHOOL_VIEW");
   const [name, setName] = useState(`Copy of ${template.name}`);
   const [description, setDescription] = useState(template.description ?? "");
   const [baseLevel, setBaseLevel] = useState(template.baseLevel ?? "");
@@ -457,7 +529,12 @@ function DuplicateTemplateModal({ template, schools, onClose, onDuplicated }: Du
       <form className="space-y-4" onSubmit={handleSubmit}>
         {error && <Alert variant="error">{error}</Alert>}
         <FormField label="Name" htmlFor="duplicate-template-name">
-          <Input id="duplicate-template-name" required value={name} onChange={(event) => setName(event.target.value)} />
+          <Input
+            id="duplicate-template-name"
+            required
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+          />
         </FormField>
         <FormField label="Description" htmlFor="duplicate-template-description">
           <Input
@@ -480,18 +557,21 @@ function DuplicateTemplateModal({ template, schools, onClose, onDuplicated }: Du
             ))}
           </Select>
         </FormField>
-        <FormField label="Available to" htmlFor="duplicate-template-school">
-          <SchoolSelect
-            id="duplicate-template-school"
-            schools={schools}
-            value={schoolId}
-            onChange={setSchoolId}
-            allOptionLabel="All schools"
-          />
-        </FormField>
+        {canViewSchools && (
+          <FormField label="Available to" htmlFor="duplicate-template-school">
+            <SchoolSelect
+              id="duplicate-template-school"
+              schools={schools}
+              value={schoolId}
+              onChange={setSchoolId}
+              allOptionLabel="All schools"
+            />
+          </FormField>
+        )}
         <p className="text-xs text-slate-500">
-          The assessment mode ({template.assessmentMode === "NUMERIC" ? "Numeric" : "Qualitative"}) and layout are
-          copied from "{template.name}". The copy always starts as a Draft, with no schools assigned to it yet.
+          The assessment mode ({template.assessmentMode === "NUMERIC" ? "Numeric" : "Qualitative"})
+          and layout are copied from "{template.name}". The copy always starts as a Draft, with no
+          schools assigned to it yet.
         </p>
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>

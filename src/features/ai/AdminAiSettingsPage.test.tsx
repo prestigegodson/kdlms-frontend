@@ -3,6 +3,9 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as aiSettingsApi from "@/api/aiSettings";
 import { AdminAiSettingsPage } from "@/features/ai/AdminAiSettingsPage";
+import { signInAsSystemAdmin } from "@/test/systemAdmin";
+
+beforeEach(() => signInAsSystemAdmin());
 
 vi.mock("@/api/aiSettings", async () => {
   const actual = await vi.importActual<typeof import("@/api/aiSettings")>("@/api/aiSettings");
@@ -129,6 +132,9 @@ describe("AdminAiSettingsPage", () => {
     vi.mocked(aiSettingsApi.getAiUsage).mockResolvedValue([]);
     render(<AdminAiSettingsPage />);
 
-    expect(await screen.findByLabelText("Temperature")).toHaveAttribute("placeholder", "Provider default");
+    expect(await screen.findByLabelText("Temperature")).toHaveAttribute(
+      "placeholder",
+      "Provider default",
+    );
   });
 });

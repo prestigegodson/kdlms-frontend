@@ -10,6 +10,7 @@ import {
 import type { BillingCycle, PackagePrice } from "@/api/packages";
 import type { Page } from "@/api/types";
 import { ActionMenu, type ActionMenuItem } from "@/components/ui/ActionMenu";
+import { useAdminCan } from "@/auth/useAdminCan";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -46,6 +47,8 @@ function priceList(prices: PackagePrice[], cycle: BillingCycle): string {
 
 /** The packages of exams learners can buy, active and retired. */
 export function MockExamPackagesPage() {
+  const adminCan = useAdminCan();
+  const canManage = adminCan("MOCK_EXAM_PACKAGE_MANAGE");
   const [pageIndex, setPageIndex] = useState(0);
   const [state, setState] = useState<State>({ kind: "loading" });
   const [reloadKey, setReloadKey] = useState(0);
@@ -87,6 +90,7 @@ export function MockExamPackagesPage() {
   }
 
   function actions(item: MockExamPackage): ActionMenuItem[] {
+    if (!canManage) return [];
     return [
       { label: "Edit", onSelect: () => setEditing(item) },
       item.status === "ACTIVE"
@@ -100,12 +104,14 @@ export function MockExamPackagesPage() {
       <PageHeader
         title="Mock Exam Packages"
         description="What learners can buy: the exams in each package and its price."
-        backTo="/admin/mock-exams"
+        backTo={adminCan("MOCK_EXAM_VIEW") ? "/admin/mock-exams" : undefined}
         backLabel="Mock Exams"
         actions={
-          <Button onClick={() => setEditing("new")}>
-            <Plus className="h-4 w-4" aria-hidden /> Add package
-          </Button>
+          canManage && (
+            <Button onClick={() => setEditing("new")}>
+              <Plus className="h-4 w-4" aria-hidden /> Add package
+            </Button>
+          )
         }
       />
       {error && <Alert variant="error">{error}</Alert>}

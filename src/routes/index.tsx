@@ -1,4 +1,10 @@
-import { createBrowserRouter, Navigate, useLocation, useParams, type RouteObject } from "react-router";
+import {
+  createBrowserRouter,
+  Navigate,
+  useLocation,
+  useParams,
+  type RouteObject,
+} from "react-router";
 import { NotFoundPage } from "@/components/ui/NotFoundPage";
 import { RouteErrorBoundary } from "@/components/ui/RouteErrorBoundary";
 import { ClassDetailPage } from "@/features/academics/ClassDetailPage";
@@ -6,6 +12,7 @@ import { ClassesPage } from "@/features/academics/ClassesPage";
 import { LevelsPage } from "@/features/academics/LevelsPage";
 import { SessionsPage } from "@/features/academics/SessionsPage";
 import { SubjectsPage } from "@/features/academics/SubjectsPage";
+import { SystemAdminsPage } from "@/features/systemAdmins/SystemAdminsPage";
 import { AdministratorsPage } from "@/features/administrators/AdministratorsPage";
 import { AdminAiSettingsPage } from "@/features/ai/AdminAiSettingsPage";
 import { AssessmentsPage } from "@/features/assessments/AssessmentsPage";
@@ -134,6 +141,7 @@ import {
 } from "@/routes/MockExamEditorRoutes";
 import { PublicMockExamRoute } from "@/routes/PublicMockExamRoute";
 import { NewsletterEditorRoute } from "@/routes/NewsletterEditorRoute";
+import { RequireAdminPermission } from "@/routes/RequireAdminPermission";
 import { RequireRole } from "@/routes/RequireRole";
 import { TakeHomeQuizEditorRoute } from "@/routes/TakeHomeQuizEditorRoute";
 import { TakeHomeQuizResultsRoute } from "@/routes/TakeHomeQuizResultsRoute";
@@ -246,9 +254,8 @@ export const routes: RouteObject[] = [
             {
               path: "dev/whiteboard",
               lazy: async () => ({
-                Component: (
-                  await import("@/features/virtualclass/whiteboard/WhiteboardDevPage")
-                ).WhiteboardDevPage,
+                Component: (await import("@/features/virtualclass/whiteboard/WhiteboardDevPage"))
+                  .WhiteboardDevPage,
               }),
             },
           ]
@@ -261,37 +268,112 @@ export const routes: RouteObject[] = [
           </RequireRole>
         ),
         children: [
-          { index: true, element: <AdminDashboardPage /> },
-          { path: "schools", element: <SchoolsPage /> },
-          { path: "schools/:schoolId", element: <SchoolDetailPage /> },
-          { path: "tutors", element: <CreatorsPage /> },
-          { path: "tutors/:schoolId", element: <CreatorDetailPage /> },
-          { path: "teaching-catalog", element: <TeachingCatalogPage /> },
-          { path: "teaching-catalog/:examId/topics", element: <ExamTopicsPage /> },
-          { path: "mock-exams", element: <QuestionPoolPage /> },
-          { path: "mock-exams/packages", element: <MockExamPackagesPage /> },
-          { path: "mock-exams/questions/new", element: <MockExamQuestionRoute /> },
-          { path: "mock-exams/questions/:questionId", element: <MockExamQuestionRoute /> },
-          { path: "mock-exams/passages/new", element: <MockExamPassageRoute /> },
-          { path: "mock-exams/passages/:passageId", element: <MockExamPassageRoute /> },
-          { path: "mock-exams/mocks/new", element: <MockExamMockRoute /> },
-          { path: "mock-exams/mocks/:mockId", element: <MockExamMockRoute /> },
-          { path: "creators/*", element: <RedirectOldCreatorUrl /> },
-          { path: "packages", element: <PackagesPage /> },
-          { path: "templates", element: <ResultTemplatesPage /> },
-          { path: "templates/:templateId", element: <TemplateDesignerRoute /> },
-          { path: "support", element: <AdminSupportContactPage /> },
-          { path: "ai", element: <AdminAiSettingsPage /> },
-          { path: "storage", element: <AdminStoragePage /> },
-          { path: "payments", element: <PaymentTransactionsPage /> },
-          { path: "coupons", element: <CouponsPage /> },
-          { path: "enquiries", element: <EnquiriesPage /> },
-          { path: "enquiries/:enquiryId", element: <EnquiryDetailPage /> },
-          { path: "newsletters", element: <NewslettersPage scope="platform" /> },
-          { path: "newsletters/unsubscribed", element: <SuppressionsPage scope="platform" /> },
-          // `new` and `:newsletterId` render the same editor, so the first save's URL change keeps its state.
-          { path: "newsletters/new", element: <NewsletterEditorRoute scope="platform" /> },
-          { path: "newsletters/:newsletterId", element: <NewsletterEditorRoute scope="platform" /> },
+          {
+            element: <RequireAdminPermission permission="DASHBOARD_VIEW" />,
+            children: [{ index: true, element: <AdminDashboardPage /> }],
+          },
+          {
+            element: <RequireAdminPermission permission="SCHOOL_VIEW" />,
+            children: [
+              { path: "schools", element: <SchoolsPage /> },
+              { path: "schools/:schoolId", element: <SchoolDetailPage /> },
+            ],
+          },
+          {
+            element: <RequireAdminPermission permission="TUTOR_VIEW" />,
+            children: [
+              { path: "tutors", element: <CreatorsPage /> },
+              { path: "tutors/:schoolId", element: <CreatorDetailPage /> },
+              { path: "creators/*", element: <RedirectOldCreatorUrl /> },
+            ],
+          },
+          {
+            element: <RequireAdminPermission permission="EXAM_CATALOG_VIEW" />,
+            children: [{ path: "teaching-catalog", element: <TeachingCatalogPage /> }],
+          },
+          {
+            element: <RequireAdminPermission permission="MOCK_EXAM_VIEW" />,
+            children: [
+              { path: "teaching-catalog/:examId/topics", element: <ExamTopicsPage /> },
+              { path: "mock-exams", element: <QuestionPoolPage /> },
+            ],
+          },
+          {
+            element: <RequireAdminPermission permission="MOCK_EXAM_PACKAGE_VIEW" />,
+            children: [{ path: "mock-exams/packages", element: <MockExamPackagesPage /> }],
+          },
+          {
+            element: <RequireAdminPermission permission="MOCK_EXAM_CONTENT_MANAGE" />,
+            children: [
+              { path: "mock-exams/questions/new", element: <MockExamQuestionRoute /> },
+              { path: "mock-exams/questions/:questionId", element: <MockExamQuestionRoute /> },
+              { path: "mock-exams/passages/new", element: <MockExamPassageRoute /> },
+              { path: "mock-exams/passages/:passageId", element: <MockExamPassageRoute /> },
+            ],
+          },
+          {
+            element: <RequireAdminPermission permission="MOCK_EXAM_MANAGE" />,
+            children: [
+              { path: "mock-exams/mocks/new", element: <MockExamMockRoute /> },
+              { path: "mock-exams/mocks/:mockId", element: <MockExamMockRoute /> },
+            ],
+          },
+          {
+            element: <RequireAdminPermission permission="PACKAGE_VIEW" />,
+            children: [{ path: "packages", element: <PackagesPage /> }],
+          },
+          {
+            element: <RequireAdminPermission permission="RESULT_TEMPLATE_VIEW" />,
+            children: [{ path: "templates", element: <ResultTemplatesPage /> }],
+          },
+          {
+            element: <RequireAdminPermission permission="RESULT_TEMPLATE_MANAGE" />,
+            children: [{ path: "templates/:templateId", element: <TemplateDesignerRoute /> }],
+          },
+          {
+            element: <RequireAdminPermission permission="SUPPORT_CONTACT_VIEW" />,
+            children: [{ path: "support", element: <AdminSupportContactPage /> }],
+          },
+          {
+            element: <RequireAdminPermission permission="AI_SETTINGS_VIEW" />,
+            children: [{ path: "ai", element: <AdminAiSettingsPage /> }],
+          },
+          {
+            element: <RequireAdminPermission permission="STORAGE_VIEW" />,
+            children: [{ path: "storage", element: <AdminStoragePage /> }],
+          },
+          {
+            element: <RequireAdminPermission permission="PAYMENT_VIEW" />,
+            children: [{ path: "payments", element: <PaymentTransactionsPage /> }],
+          },
+          {
+            element: <RequireAdminPermission permission="COUPON_VIEW" />,
+            children: [{ path: "coupons", element: <CouponsPage /> }],
+          },
+          {
+            element: <RequireAdminPermission permission="ENQUIRY_VIEW" />,
+            children: [
+              { path: "enquiries", element: <EnquiriesPage /> },
+              { path: "enquiries/:enquiryId", element: <EnquiryDetailPage /> },
+            ],
+          },
+          {
+            element: <RequireAdminPermission permission="NEWSLETTER_VIEW" />,
+            children: [
+              { path: "newsletters", element: <NewslettersPage scope="platform" /> },
+              { path: "newsletters/unsubscribed", element: <SuppressionsPage scope="platform" /> },
+              // `new` and `:newsletterId` render the same editor, so the first save's URL change keeps its state.
+              { path: "newsletters/new", element: <NewsletterEditorRoute scope="platform" /> },
+              {
+                path: "newsletters/:newsletterId",
+                element: <NewsletterEditorRoute scope="platform" />,
+              },
+            ],
+          },
+          {
+            element: <RequireAdminPermission permission="ADMIN_VIEW" />,
+            children: [{ path: "system-admins", element: <SystemAdminsPage /> }],
+          },
           { path: "help", element: <HowToGuidesPage /> },
         ],
       },
@@ -409,7 +491,10 @@ export const routes: RouteObject[] = [
               </RequireRole>
             ),
           },
-          { path: "academics/levels", element: <Navigate to="/school/academics/classes" replace /> },
+          {
+            path: "academics/levels",
+            element: <Navigate to="/school/academics/classes" replace />,
+          },
           { path: "academics/subjects", element: <SubjectsPage /> },
           { path: "academics/classrooms", element: <ClassesPage /> },
           { path: "academics/classrooms/:classId", element: <ClassDetailPage /> },
@@ -617,7 +702,10 @@ export const routes: RouteObject[] = [
           { path: "settings", element: <NotificationSettingsPage /> },
           { path: "online-classes", element: <OnlineClassesPage /> },
           { path: "class-messages", element: <MemberMessagesPage audience="GUARDIAN" /> },
-          { path: "class-lesson-notes", element: <ClassLessonNotesReaderPage audience="GUARDIAN" /> },
+          {
+            path: "class-lesson-notes",
+            element: <ClassLessonNotesReaderPage audience="GUARDIAN" />,
+          },
           { path: "class-quizzes", element: <ClassQuizzesPage audience="GUARDIAN" /> },
           { path: "class-resources", element: <ClassResourcesPage audience="GUARDIAN" /> },
           {
@@ -686,7 +774,10 @@ export const routes: RouteObject[] = [
           { path: "quizzes", element: <ClassQuizzesPage audience="LEARNER" /> },
           { path: "quizzes/:classId/:quizId", element: <LearnerClassQuizPage /> },
           { path: "resources", element: <ClassResourcesPage audience="LEARNER" /> },
-          { path: "resources/:classId/:resourceId", element: <ClassResourceDetailPage audience="LEARNER" /> },
+          {
+            path: "resources/:classId/:resourceId",
+            element: <ClassResourceDetailPage audience="LEARNER" />,
+          },
           { path: "mock-exams", element: <LearnerMockExamsPage /> },
           // Paystack sends the browser back here after checkout.
           { path: "mock-exams/payment", element: <MockExamPaymentPage /> },

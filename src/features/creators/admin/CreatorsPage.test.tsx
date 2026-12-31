@@ -6,6 +6,9 @@ import * as creatorsApi from "@/api/creators";
 import * as dashboardApi from "@/api/dashboard";
 import type { CreatorAdminView } from "@/api/creators";
 import { CreatorsPage } from "@/features/creators/admin/CreatorsPage";
+import { signInAsSystemAdmin } from "@/test/systemAdmin";
+
+beforeEach(() => signInAsSystemAdmin());
 
 vi.mock("@/api/tutorCurrencies");
 vi.mock("@/api/creators", async () => {

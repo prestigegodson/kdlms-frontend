@@ -6,6 +6,9 @@ import * as api from "@/api/contactEnquiries";
 import { useContactEnquiriesUnreadStore } from "@/stores/contactEnquiriesUnreadStore";
 import { EnquiryDetailPage } from "./EnquiryDetailPage";
 import { enquiry } from "./fixtures";
+import { signInAsSystemAdmin } from "@/test/systemAdmin";
+
+beforeEach(() => signInAsSystemAdmin());
 
 vi.mock("@/api/contactEnquiries");
 
@@ -47,6 +50,16 @@ describe("EnquiryDetailPage", () => {
     );
     expect(screen.getByText("Please tell us about pricing.")).toBeInTheDocument();
     await waitFor(() => expect(useContactEnquiriesUnreadStore.getState().count).toBe(0));
+  });
+
+  it("leaves a new enquiry unread for someone who may only view it", async () => {
+    signInAsSystemAdmin(["ENQUIRY_VIEW"]);
+    vi.mocked(api.getContactEnquiry).mockResolvedValue(enquiry());
+    renderPage();
+
+    expect(await screen.findByText("Please tell us about pricing.")).toBeInTheDocument();
+    expect(api.setContactEnquiryStatus).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 
   it("leaves an already-read enquiry's status alone and can resolve it", async () => {

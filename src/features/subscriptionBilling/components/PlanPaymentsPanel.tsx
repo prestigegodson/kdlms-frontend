@@ -8,6 +8,7 @@ import {
   retryAdminPaymentTransaction,
 } from "@/api/subscriptionBilling";
 import type { Page } from "@/api/types";
+import { useAdminCan } from "@/auth/useAdminCan";
 import { ActionMenu } from "@/components/ui/ActionMenu";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
@@ -46,6 +47,7 @@ type State =
 
 /** Every tenant's Paystack payments for a plan (creators.md §6.1, Phase C8). */
 export function PlanPaymentsPanel() {
+  const canRetry = useAdminCan()("PAYMENT_RETRY");
   const [status, setStatus] = useState<PaymentTransactionStatus | "">("");
   const [pageIndex, setPageIndex] = useState(0);
   const [state, setState] = useState<State>({ kind: "loading" });
@@ -193,7 +195,7 @@ export function PlanPaymentsPanel() {
                         ariaLabel={`Actions for ${payment.reference}`}
                         items={[
                           { label: "View", onSelect: () => setViewing(payment) },
-                          ...(payment.status === "PENDING"
+                          ...(canRetry && payment.status === "PENDING"
                             ? [
                                 {
                                   label: "Retry",

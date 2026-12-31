@@ -6,9 +6,13 @@ import * as templatesApi from "@/api/resultTemplates";
 import type { ResultTemplateSummary } from "@/api/resultTemplates";
 import * as schoolsApi from "@/api/schools";
 import { ResultTemplatesPage } from "@/features/reporting/ResultTemplatesPage";
+import { signInAsSystemAdmin } from "@/test/systemAdmin";
+
+beforeEach(() => signInAsSystemAdmin());
 
 vi.mock("@/api/resultTemplates", async () => {
-  const actual = await vi.importActual<typeof import("@/api/resultTemplates")>("@/api/resultTemplates");
+  const actual =
+    await vi.importActual<typeof import("@/api/resultTemplates")>("@/api/resultTemplates");
   return {
     ...actual,
     listResultTemplates: vi.fn(),
@@ -34,7 +38,10 @@ const TEMPLATE: ResultTemplateSummary = {
   updatedAt: "2026-01-01T00:00:00Z",
 };
 
-async function openRowMenu(user: ReturnType<typeof userEvent.setup>, name = "Standard result sheet") {
+async function openRowMenu(
+  user: ReturnType<typeof userEvent.setup>,
+  name = "Standard result sheet",
+) {
   await user.click(await screen.findByRole("button", { name: `Actions for ${name}` }));
 }
 
@@ -130,7 +137,12 @@ describe("ResultTemplatesPage", () => {
       baseLevel: undefined,
       layout: {
         version: 1,
-        page: { paddingPx: 24, fontFamily: "Helvetica, Arial, sans-serif", fontSizePx: 12, color: "#000" },
+        page: {
+          paddingPx: 24,
+          fontFamily: "Helvetica, Arial, sans-serif",
+          fontSizePx: 12,
+          color: "#000",
+        },
         rows: [],
       },
       createdBy: "user-1",
@@ -164,7 +176,12 @@ describe("ResultTemplatesPage", () => {
       baseLevel: "PRIMARY",
       layout: {
         version: 1,
-        page: { paddingPx: 24, fontFamily: "Helvetica, Arial, sans-serif", fontSizePx: 12, color: "#000" },
+        page: {
+          paddingPx: 24,
+          fontFamily: "Helvetica, Arial, sans-serif",
+          fontSizePx: 12,
+          color: "#000",
+        },
         rows: [],
       },
       status: "DRAFT",

@@ -3,9 +3,13 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as supportContactApi from "@/api/supportContact";
 import { AdminSupportContactPage } from "@/features/support/AdminSupportContactPage";
+import { signInAsSystemAdmin } from "@/test/systemAdmin";
+
+beforeEach(() => signInAsSystemAdmin());
 
 vi.mock("@/api/supportContact", async () => {
-  const actual = await vi.importActual<typeof import("@/api/supportContact")>("@/api/supportContact");
+  const actual =
+    await vi.importActual<typeof import("@/api/supportContact")>("@/api/supportContact");
   return { ...actual, getAdminSupportContact: vi.fn(), updateSupportContact: vi.fn() };
 });
 

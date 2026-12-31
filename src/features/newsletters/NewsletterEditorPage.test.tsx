@@ -6,6 +6,9 @@ import * as api from "@/api/newsletters";
 import { listPackages } from "@/api/packages";
 import { audiencePreview, newsletter } from "./fixtures";
 import { NewsletterEditorPage } from "./NewsletterEditorPage";
+import { signInAsSystemAdmin } from "@/test/systemAdmin";
+
+beforeEach(() => signInAsSystemAdmin());
 
 vi.mock("@/api/newsletters");
 vi.mock("@/api/packages");

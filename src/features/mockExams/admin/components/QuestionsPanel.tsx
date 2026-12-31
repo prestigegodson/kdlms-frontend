@@ -14,6 +14,7 @@ import {
   type Topic,
 } from "@/api/mockExams";
 import type { Page } from "@/api/types";
+import { useAdminCan } from "@/auth/useAdminCan";
 import { ActionMenu, type ActionMenuItem } from "@/components/ui/ActionMenu";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
@@ -54,6 +55,7 @@ interface QuestionsPanelProps {
 
 /** One exam and subject's questions, newest first. */
 export function QuestionsPanel({ examId, subjectId }: QuestionsPanelProps) {
+  const canManage = useAdminCan()("MOCK_EXAM_CONTENT_MANAGE");
   const navigate = useNavigate();
   const [filter, setFilter] = useState<MockQuestionFilter>({
     examId,
@@ -131,9 +133,11 @@ export function QuestionsPanel({ examId, subjectId }: QuestionsPanelProps) {
   }
 
   function actions(question: MockQuestionSummary): ActionMenuItem[] {
+    const preview = { label: "Preview", onSelect: () => setPreviewing(question) };
+    if (!canManage) return [preview];
     return [
       { label: "Edit", onSelect: () => void navigate(questionLink(question.id)) },
-      { label: "Preview", onSelect: () => setPreviewing(question) },
+      preview,
       { label: "Duplicate", onSelect: () => void navigate(duplicateQuestionLink(question.id)) },
       question.status === "ACTIVE"
         ? { label: "Retire", onSelect: () => setRetiring(question) }
@@ -145,11 +149,13 @@ export function QuestionsPanel({ examId, subjectId }: QuestionsPanelProps) {
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-end">
-        <Button onClick={() => void navigate(newQuestionLink(examId, subjectId))}>
-          <Plus className="h-4 w-4" aria-hidden /> Add question
-        </Button>
-      </div>
+      {canManage && (
+        <div className="flex justify-end">
+          <Button onClick={() => void navigate(newQuestionLink(examId, subjectId))}>
+            <Plus className="h-4 w-4" aria-hidden /> Add question
+          </Button>
+        </div>
+      )}
       <div className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <FormField label="Search" htmlFor="question-search">
           <SearchInput
@@ -239,12 +245,18 @@ export function QuestionsPanel({ examId, subjectId }: QuestionsPanelProps) {
                   return (
                     <TableRow key={question.id}>
                       <TableCell label="Question">
-                        <Link
-                          to={questionLink(question.id)}
-                          className="line-clamp-2 max-w-xl break-words font-medium text-slate-900 hover:underline"
-                        >
-                          {text}
-                        </Link>
+                        {canManage ? (
+                          <Link
+                            to={questionLink(question.id)}
+                            className="line-clamp-2 max-w-xl break-words font-medium text-slate-900 hover:underline"
+                          >
+                            {text}
+                          </Link>
+                        ) : (
+                          <span className="line-clamp-2 max-w-xl break-words font-medium text-slate-900">
+                            {text}
+                          </span>
+                        )}
                         {question.hasPassage && (
                           <span className="block text-xs text-slate-500">Uses a passage</span>
                         )}

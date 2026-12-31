@@ -8,6 +8,7 @@ import {
   getContactEnquiry,
   setContactEnquiryStatus,
 } from "@/api/contactEnquiries";
+import { useAdminCan } from "@/auth/useAdminCan";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -26,8 +27,10 @@ type State =
   | { kind: "loaded"; enquiry: ContactEnquiryView }
   | { kind: "error"; message: string };
 
-/** One "contact us" enquiry. Opening a new one marks it read. */
+/** One "contact us" enquiry. Opening a new one marks it read, for an admin who may change its status. */
 export function EnquiryDetailPage() {
+  const adminCan = useAdminCan();
+  const canManage = adminCan("ENQUIRY_MANAGE");
   const { enquiryId } = useParams<{ enquiryId: string }>();
   const navigate = useNavigate();
   const refreshUnread = useContactEnquiriesUnreadStore((store) => store.refresh);
@@ -42,7 +45,7 @@ export function EnquiryDetailPage() {
     (async () => {
       try {
         let enquiry = await getContactEnquiry(enquiryId);
-        if (enquiry.status === "NEW") {
+        if (canManage && enquiry.status === "NEW") {
           enquiry = await setContactEnquiryStatus(enquiryId, "READ");
           void refreshUnread();
         }
@@ -58,7 +61,7 @@ export function EnquiryDetailPage() {
     return () => {
       cancelled = true;
     };
-  }, [enquiryId, refreshUnread]);
+  }, [enquiryId, refreshUnread, canManage]);
 
   async function changeStatus(status: ContactEnquiryStatus) {
     if (!enquiryId) return;
@@ -148,23 +151,26 @@ export function EnquiryDetailPage() {
       </Card>
 
       <div className="flex flex-wrap gap-2">
-        {enquiry.status === "RESOLVED" ? (
-          <Button variant="secondary" disabled={busy} onClick={() => void changeStatus("READ")}>
-            Reopen
-          </Button>
-        ) : (
-          <Button disabled={busy} onClick={() => void changeStatus("RESOLVED")}>
-            Mark resolved
-          </Button>
-        )}
-        {enquiry.status !== "NEW" && (
+        {canManage &&
+          (enquiry.status === "RESOLVED" ? (
+            <Button variant="secondary" disabled={busy} onClick={() => void changeStatus("READ")}>
+              Reopen
+            </Button>
+          ) : (
+            <Button disabled={busy} onClick={() => void changeStatus("RESOLVED")}>
+              Mark resolved
+            </Button>
+          ))}
+        {canManage && enquiry.status !== "NEW" && (
           <Button variant="secondary" disabled={busy} onClick={() => void changeStatus("NEW")}>
             Mark unread
           </Button>
         )}
-        <Button variant="danger" disabled={busy} onClick={() => setConfirmDelete(true)}>
-          Delete
-        </Button>
+        {adminCan("ENQUIRY_DELETE") && (
+          <Button variant="danger" disabled={busy} onClick={() => setConfirmDelete(true)}>
+            Delete
+          </Button>
+        )}
       </div>
 
       {confirmDelete && (

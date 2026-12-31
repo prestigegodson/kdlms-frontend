@@ -12,15 +12,29 @@ import {
 import { useEffect, useState } from "react";
 import { getErrorMessage } from "@/api/client";
 import { type CreatorReportView, getCreatorReport } from "@/api/dashboard";
-import { listAdminPaymentTransactions, type PaymentTransactionView } from "@/api/subscriptionBilling";
+import {
+  listAdminPaymentTransactions,
+  type PaymentTransactionView,
+} from "@/api/subscriptionBilling";
+import { useAdminCan } from "@/auth/useAdminCan";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import { StatTile } from "@/components/ui/StatTile";
 import { StatTileSkeleton } from "@/components/ui/StatTileSkeleton";
-import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from "@/components/ui/Table";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeaderCell,
+  TableRow,
+} from "@/components/ui/Table";
 import { Tabs } from "@/components/ui/Tabs";
-import { PAYMENT_STATUS_LABEL, PAYMENT_STATUS_VARIANT } from "@/features/subscriptionBilling/paymentStatus";
+import {
+  PAYMENT_STATUS_LABEL,
+  PAYMENT_STATUS_VARIANT,
+} from "@/features/subscriptionBilling/paymentStatus";
 import { quizStatusLabel, quizStatusVariant } from "@/features/takeHomeQuizzes/takeHomeQuizStatus";
 import { formatMoney, fromMinor } from "@/utils/currency";
 import { formatInstant } from "@/utils/date";
@@ -43,24 +57,29 @@ const hours = (value: number) => `${value.toLocaleString()} h`;
  * the tutor detail page. Render it with `key={schoolId}` so a different tutor starts from loading.
  */
 export function CreatorReportCard({ schoolId }: { schoolId: string }) {
+  const canViewPayments = useAdminCan()("PAYMENT_VIEW");
   const [state, setState] = useState<State>({ kind: "loading" });
 
   useEffect(() => {
     let cancelled = false;
     Promise.all([
       getCreatorReport(schoolId),
-      listAdminPaymentTransactions("", 0, RECENT_TRANSACTIONS, schoolId),
+      canViewPayments ? listAdminPaymentTransactions("", 0, RECENT_TRANSACTIONS, schoolId) : null,
     ])
       .then(([report, page]) => {
-        if (!cancelled) setState({ kind: "loaded", report, transactions: page.content });
+        if (!cancelled) setState({ kind: "loaded", report, transactions: page?.content ?? [] });
       })
       .catch((error: unknown) => {
-        if (!cancelled) setState({ kind: "error", message: getErrorMessage(error, "Failed to load the tutor report") });
+        if (!cancelled)
+          setState({
+            kind: "error",
+            message: getErrorMessage(error, "Failed to load the tutor report"),
+          });
       });
     return () => {
       cancelled = true;
     };
-  }, [schoolId]);
+  }, [schoolId, canViewPayments]);
 
   return (
     <section className="space-y-4" aria-labelledby="tutor-report-heading">
@@ -79,7 +98,9 @@ export function CreatorReportCard({ schoolId }: { schoolId: string }) {
         <>
           <ActivityTiles report={state.report} />
           <QuizzesSection report={state.report} />
-          <PaymentsSection report={state.report} transactions={state.transactions} />
+          {canViewPayments && (
+            <PaymentsSection report={state.report} transactions={state.transactions} />
+          )}
         </>
       )}
     </section>
@@ -172,7 +193,9 @@ function QuizzesSection({ report }: { report: CreatorReportView }) {
                   </TableCell>
                   <TableCell label="Class">{quiz.className ?? "—"}</TableCell>
                   <TableCell label="Status">
-                    <Badge variant={quizStatusVariant(quiz.status, null)}>{quizStatusLabel(quiz.status, null)}</Badge>
+                    <Badge variant={quizStatusVariant(quiz.status, null)}>
+                      {quizStatusLabel(quiz.status, null)}
+                    </Badge>
                   </TableCell>
                   <TableCell label="Created">{formatInstant(quiz.createdAt)}</TableCell>
                   <TableCell label="Learners attempted" numeric>
@@ -213,7 +236,9 @@ function PaymentsSection({
         <div>
           <h3 className="text-sm font-semibold text-slate-900">Plan payments</h3>
           <p className="text-xs text-slate-500">
-            {report.lastPaidAt ? `Last payment ${formatInstant(report.lastPaidAt)}` : "No successful payment yet"}
+            {report.lastPaidAt
+              ? `Last payment ${formatInstant(report.lastPaidAt)}`
+              : "No successful payment yet"}
           </p>
         </div>
         {report.payments.length > 1 && current && (
@@ -274,16 +299,22 @@ function PaymentsSection({
             <TableBody>
               {transactions.map((payment) => (
                 <TableRow key={payment.id}>
-                  <TableCell label="Date">{formatInstant(payment.paidAt ?? payment.createdAt)}</TableCell>
+                  <TableCell label="Date">
+                    {formatInstant(payment.paidAt ?? payment.createdAt)}
+                  </TableCell>
                   <TableCell label="Plan">
                     {payment.planName ?? "—"}
-                    {payment.purpose === "RENEWAL" && <span className="ml-1 text-xs text-slate-500">(renewal)</span>}
+                    {payment.purpose === "RENEWAL" && (
+                      <span className="ml-1 text-xs text-slate-500">(renewal)</span>
+                    )}
                   </TableCell>
                   <TableCell label="Amount" numeric>
                     {formatMoney(fromMinor(payment.amountMinor), payment.currency)}
                   </TableCell>
                   <TableCell label="Status">
-                    <Badge variant={PAYMENT_STATUS_VARIANT[payment.status]}>{PAYMENT_STATUS_LABEL[payment.status]}</Badge>
+                    <Badge variant={PAYMENT_STATUS_VARIANT[payment.status]}>
+                      {PAYMENT_STATUS_LABEL[payment.status]}
+                    </Badge>
                   </TableCell>
                   <TableCell label="Reference" className="font-mono text-xs text-slate-500">
                     {payment.reference}

@@ -7,6 +7,7 @@ import {
 } from "@/api/newsletters";
 import { listPackages, type PackageView } from "@/api/packages";
 import { listSchools, type SchoolView } from "@/api/schools";
+import { useAdminCan } from "@/auth/useAdminCan";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { FormField } from "@/components/ui/FormField";
 import { SearchInput } from "@/components/ui/SearchInput";
@@ -42,6 +43,7 @@ function toggle<T>(list: T[], item: T): T[] {
  * would be, so duplicates and unsubscribed addresses are already taken out.
  */
 export function AudiencePicker({ value, onChange, onPreview, disabled }: AudiencePickerProps) {
+  const canViewSchools = useAdminCan()("SCHOOL_VIEW");
   const [emailsText, setEmailsText] = useState(() => value.customEmails.join("\n"));
   const [invalidEmails, setInvalidEmails] = useState<string[]>([]);
   const [packages, setPackages] = useState<PackageView[]>([]);
@@ -58,11 +60,11 @@ export function AudiencePicker({ value, onChange, onPreview, disabled }: Audienc
   }, []);
 
   useEffect(() => {
-    if (!pickSchools || schools !== null) return;
+    if (!canViewSchools || !pickSchools || schools !== null) return;
     listSchools(0, 1000)
       .then((page) => setSchools(page.content))
       .catch(() => setSchools([]));
-  }, [pickSchools, schools]);
+  }, [canViewSchools, pickSchools, schools]);
 
   function update(patch: Partial<NewsletterAudience>) {
     onChange({ ...value, ...patch });
@@ -141,60 +143,68 @@ export function AudiencePicker({ value, onChange, onPreview, disabled }: Audienc
               </fieldset>
             )}
 
-            <div className="space-y-2">
-              <label className="flex items-center gap-2 text-sm text-slate-700">
-                <Checkbox
-                  checked={pickSchools}
-                  onChange={(event) => {
-                    setPickSchools(event.target.checked);
-                    if (!event.target.checked) update({ schoolIds: [] });
-                  }}
-                  disabled={disabled}
-                />
-                Only specific schools
-                {value.schoolIds.length > 0 && (
-                  <span className="text-xs text-slate-500">
-                    ({value.schoolIds.length} selected)
-                  </span>
-                )}
-              </label>
-              {pickSchools && (
-                <div className="space-y-2">
-                  <SearchInput
-                    value={schoolQuery}
-                    onChange={setSchoolQuery}
-                    placeholder="Search schools"
-                    className="w-full sm:w-72"
+            {canViewSchools && (
+              <div className="space-y-2">
+                <label className="flex items-center gap-2 text-sm text-slate-700">
+                  <Checkbox
+                    checked={pickSchools}
+                    onChange={(event) => {
+                      setPickSchools(event.target.checked);
+                      if (!event.target.checked) update({ schoolIds: [] });
+                    }}
                     disabled={disabled}
                   />
-                  <div className="max-h-56 overflow-y-auto overscroll-contain rounded-control border border-slate-200 p-2">
-                    {schools === null ? (
-                      <div className="flex items-center gap-2 p-2 text-sm text-slate-500">
-                        <Spinner /> Loading schools…
-                      </div>
-                    ) : visibleSchools.length === 0 ? (
-                      <p className="p-2 text-sm text-slate-500">No schools match.</p>
-                    ) : (
-                      visibleSchools.map((school) => (
-                        <label
-                          key={school.id}
-                          className="flex items-center gap-2 rounded px-2 py-1.5 text-sm text-slate-700 hover:bg-slate-50"
-                        >
-                          <Checkbox
-                            checked={value.schoolIds.includes(school.id)}
-                            onChange={() =>
-                              update({ schoolIds: toggle(value.schoolIds, school.id) })
-                            }
-                            disabled={disabled}
-                          />
-                          {school.name}
-                        </label>
-                      ))
-                    )}
+                  Only specific schools
+                  {value.schoolIds.length > 0 && (
+                    <span className="text-xs text-slate-500">
+                      ({value.schoolIds.length} selected)
+                    </span>
+                  )}
+                </label>
+                {pickSchools && (
+                  <div className="space-y-2">
+                    <SearchInput
+                      value={schoolQuery}
+                      onChange={setSchoolQuery}
+                      placeholder="Search schools"
+                      className="w-full sm:w-72"
+                      disabled={disabled}
+                    />
+                    <div className="max-h-56 overflow-y-auto overscroll-contain rounded-control border border-slate-200 p-2">
+                      {schools === null ? (
+                        <div className="flex items-center gap-2 p-2 text-sm text-slate-500">
+                          <Spinner /> Loading schools…
+                        </div>
+                      ) : visibleSchools.length === 0 ? (
+                        <p className="p-2 text-sm text-slate-500">No schools match.</p>
+                      ) : (
+                        visibleSchools.map((school) => (
+                          <label
+                            key={school.id}
+                            className="flex items-center gap-2 rounded px-2 py-1.5 text-sm text-slate-700 hover:bg-slate-50"
+                          >
+                            <Checkbox
+                              checked={value.schoolIds.includes(school.id)}
+                              onChange={() =>
+                                update({ schoolIds: toggle(value.schoolIds, school.id) })
+                              }
+                              disabled={disabled}
+                            />
+                            {school.name}
+                          </label>
+                        ))
+                      )}
+                    </div>
                   </div>
-                </div>
-              )}
-            </div>
+                )}
+              </div>
+            )}
+            {!canViewSchools && value.schoolIds.length > 0 && (
+              <p className="text-sm text-slate-500">
+                Only {value.schoolIds.length} chosen{" "}
+                {value.schoolIds.length === 1 ? "school" : "schools"}.
+              </p>
+            )}
           </div>
         )}
       </div>

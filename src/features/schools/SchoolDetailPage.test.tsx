@@ -4,11 +4,13 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as schoolsApi from "@/api/schools";
 import type { SchoolView } from "@/api/schools";
+import * as subscriptionsApi from "@/api/subscriptions";
 import * as usersApi from "@/api/users";
 import type { SchoolUserView } from "@/api/users";
 import { SchoolDetailPage } from "@/features/schools/SchoolDetailPage";
 import { resetAuthStore, useAuthStore } from "@/stores/authStore";
 import { formatInstant } from "@/utils/date";
+import { signInAsSystemAdmin } from "@/test/systemAdmin";
 
 vi.mock("@/api/schools", async () => {
   const actual = await vi.importActual<typeof import("@/api/schools")>("@/api/schools");
@@ -103,11 +105,7 @@ describe("SchoolDetailPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     resetAuthStore();
-    useAuthStore.setState({
-      user: { id: "sysadmin-1", email: "root@kdlms.com", firstName: "Root", lastName: "Admin", role: "SYSTEM_ADMIN" },
-      accessToken: "sysadmin-access",
-      refreshToken: "sysadmin-refresh",
-    });
+    signInAsSystemAdmin();
   });
 
   it("shows a School heading while loading, so the mobile app bar keeps a title and back chevron", () => {
@@ -116,6 +114,34 @@ describe("SchoolDetailPage", () => {
     // Asserted synchronously, before the mocked getSchool() promise resolves -
     // this is the "loading" branch's PageHeader, not the loaded one.
     expect(screen.getByText("School")).toBeInTheDocument();
+  });
+
+  it("shows an admin with view-only permissions the school and its admins, and nothing they can't use", async () => {
+    signInAsSystemAdmin(["SCHOOL_VIEW", "SCHOOL_USER_VIEW"]);
+    const getSubscription = vi.spyOn(subscriptionsApi, "getCurrentSubscription");
+    renderDetailPage(ACTIVE_SCHOOL, [ACTIVE_SCHOOL_ADMIN]);
+
+    expect(await screen.findByText(ACTIVE_SCHOOL_ADMIN.email)).toBeInTheDocument();
+    for (const name of [
+      "Edit",
+      "Suspend",
+      "Archive",
+      "Reset password",
+      "Impersonate",
+      "Create school admin",
+    ]) {
+      expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
+    }
+    expect(screen.queryByRole("heading", { name: "Subscription" })).not.toBeInTheDocument();
+    expect(getSubscription).not.toHaveBeenCalled();
+  });
+
+  it("doesn't ask for a school's admins without permission to see them", async () => {
+    signInAsSystemAdmin(["SCHOOL_VIEW"]);
+    renderDetailPage(ACTIVE_SCHOOL);
+
+    expect(await screen.findByRole("heading", { name: "Profile" })).toBeInTheDocument();
+    expect(usersApi.listSchoolAdmins).not.toHaveBeenCalled();
   });
 
   it("shows Restore, not Activate, for an archived school", async () => {
@@ -163,7 +189,7 @@ describe("SchoolDetailPage", () => {
     expect(screen.getByText("Ikeja")).toBeInTheDocument();
   });
 
-  it("shows a formatted last-login timestamp for an admin who has logged in, and \"Never\" for one who hasn't", async () => {
+  it('shows a formatted last-login timestamp for an admin who has logged in, and "Never" for one who hasn\'t', async () => {
     renderDetailPage(ACTIVE_SCHOOL, [BRANCH_ADMIN, ACTIVE_SCHOOL_ADMIN]);
 
     const branchAdminRow = (await screen.findByText("sam@bsa.example")).closest("tr");
@@ -230,12 +256,16 @@ describe("SchoolDetailPage", () => {
 
     await user.click(within(dialog).getByRole("button", { name: "Save changes" }));
 
-    expect(usersApi.updateSchoolAdmin).toHaveBeenCalledWith(ACTIVE_SCHOOL.id, ACTIVE_SCHOOL_ADMIN.id, {
-      firstName: "Grace",
-      lastName: "Okafor",
-      email: "grace.new@bsa.example",
-      phone: undefined,
-    });
+    expect(usersApi.updateSchoolAdmin).toHaveBeenCalledWith(
+      ACTIVE_SCHOOL.id,
+      ACTIVE_SCHOOL_ADMIN.id,
+      {
+        firstName: "Grace",
+        lastName: "Okafor",
+        email: "grace.new@bsa.example",
+        phone: undefined,
+      },
+    );
     // The list is reloaded after saving - listSchoolAdmins is called again beyond the initial load.
     expect(usersApi.listSchoolAdmins).toHaveBeenCalledTimes(2);
   });
@@ -277,7 +307,10 @@ describe("SchoolDetailPage", () => {
 
     await user.click(await screen.findByRole("button", { name: "Impersonate" }));
     const dialog = await screen.findByRole("dialog");
-    await user.type(within(dialog).getByLabelText(/Reason/), "Support ticket #4321 - checking a report bug");
+    await user.type(
+      within(dialog).getByLabelText(/Reason/),
+      "Support ticket #4321 - checking a report bug",
+    );
     await user.click(within(dialog).getByRole("button", { name: "Start impersonating" }));
 
     expect(usersApi.impersonate).toHaveBeenCalledWith(

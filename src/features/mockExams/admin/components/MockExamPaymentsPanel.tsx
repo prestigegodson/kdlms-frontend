@@ -8,6 +8,7 @@ import {
 } from "@/api/mockExamPayments";
 import type { PaymentTransactionStatus } from "@/api/subscriptionBilling";
 import type { Page } from "@/api/types";
+import { useAdminCan } from "@/auth/useAdminCan";
 import { ActionMenu } from "@/components/ui/ActionMenu";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
@@ -46,6 +47,7 @@ type State =
 
 /** Every learner's payments for mock exam packages, newest first. */
 export function MockExamPaymentsPanel() {
+  const canRetry = useAdminCan()("PAYMENT_RETRY");
   const [status, setStatus] = useState<PaymentTransactionStatus | "">("");
   const [pageIndex, setPageIndex] = useState(0);
   const [state, setState] = useState<State>({ kind: "loading" });
@@ -197,7 +199,7 @@ export function MockExamPaymentsPanel() {
                         ariaLabel={`Actions for ${payment.reference}`}
                         items={[
                           { label: "View", onSelect: () => setViewing(payment) },
-                          ...(payment.status === "PENDING"
+                          ...(canRetry && payment.status === "PENDING"
                             ? [
                                 {
                                   label: "Retry",

@@ -16,6 +16,14 @@ describe("LoginPage", () => {
     resetAuthStore();
     resetPublicBrandingStore();
     vi.clearAllMocks();
+    vi.mocked(authApi.me).mockResolvedValue({
+      id: "1",
+      email: "admin@kdlms.com",
+      firstName: "Sys",
+      lastName: "Admin",
+      role: "SYSTEM_ADMIN",
+      adminPermissions: ["DASHBOARD_VIEW"],
+    });
     // Anything the post-login destination page fetches on mount gets a benign empty page.
     vi.stubGlobal(
       "fetch",
@@ -40,6 +48,7 @@ describe("LoginPage", () => {
         firstName: "Sys",
         lastName: "Admin",
         role: "SYSTEM_ADMIN",
+        adminPermissions: ["DASHBOARD_VIEW"],
       },
     });
 
@@ -129,7 +138,10 @@ describe("LoginPage", () => {
 
   it("shows the school-suspended message on a 403 and stays on the login page", async () => {
     vi.mocked(authApi.login).mockRejectedValue(
-      new ApiError(403, "Your school's account is currently suspended. Contact your administrator or KDLMS support."),
+      new ApiError(
+        403,
+        "Your school's account is currently suspended. Contact your administrator or KDLMS support.",
+      ),
     );
 
     const router = createMemoryRouter(routes, { initialEntries: ["/login"] });
@@ -166,7 +178,9 @@ describe("LoginPage", () => {
     const router = createMemoryRouter(routes, { initialEntries: ["/login"] });
     render(<RouterProvider router={router} />);
 
-    expect(await screen.findByRole("heading", { name: "Sign in to Greenwood Academy" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "Sign in to Greenwood Academy" }),
+    ).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Greenwood Academy" })).toBeInTheDocument();
     expect(screen.queryByText("KDLMS")).not.toBeInTheDocument();
   });
@@ -195,8 +209,12 @@ describe("LoginPage", () => {
     await user.type(screen.getByLabelText("Password"), "ChangeMe123!");
     await user.click(screen.getByRole("button", { name: "Sign in" }));
 
-    expect(await screen.findByText("This account isn't registered at Greenwood Academy.")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Sign in at the main site instead" })).toBeInTheDocument();
+    expect(
+      await screen.findByText("This account isn't registered at Greenwood Academy."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Sign in at the main site instead" }),
+    ).toBeInTheDocument();
   });
 
   it("offers tutor sign-up when Google finds no account to sign in to", async () => {
@@ -211,11 +229,18 @@ describe("LoginPage", () => {
         },
       },
     };
-    vi.mocked(authApi.getAuthConfig).mockResolvedValue({ googleClientId: "client.apps.googleusercontent.com", captchaSiteKey: null });
+    vi.mocked(authApi.getAuthConfig).mockResolvedValue({
+      googleClientId: "client.apps.googleusercontent.com",
+      captchaSiteKey: null,
+    });
     vi.mocked(authApi.googleSignIn).mockRejectedValue(
-      new ApiError(401, "We couldn't find an account you can sign in to with this Google account.", {
-        type: "https://kdlms.com/problems/google-account-not-found",
-      }),
+      new ApiError(
+        401,
+        "We couldn't find an account you can sign in to with this Google account.",
+        {
+          type: "https://kdlms.com/problems/google-account-not-found",
+        },
+      ),
     );
 
     const router = createMemoryRouter(routes, { initialEntries: ["/login"] });
@@ -226,10 +251,14 @@ describe("LoginPage", () => {
     googleCallback?.({ credential: "google-id-token" });
 
     expect(
-      await screen.findByText("We couldn't find an account you can sign in to with this Google account."),
+      await screen.findByText(
+        "We couldn't find an account you can sign in to with this Google account.",
+      ),
     ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Create a tutor account" })).toBeInTheDocument();
-    expect(authApi.googleSignIn).toHaveBeenCalledWith("google-id-token", "LOGIN", { subdomain: null });
+    expect(authApi.googleSignIn).toHaveBeenCalledWith("google-id-token", "LOGIN", {
+      subdomain: null,
+    });
     delete window.google;
   });
 
@@ -245,14 +274,19 @@ describe("LoginPage", () => {
     await user.click(screen.getByRole("button", { name: "Sign in" }));
 
     expect(await screen.findByText("Invalid login or password.")).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Sign in at the main site instead" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "Sign in at the main site instead" }),
+    ).not.toBeInTheDocument();
   });
 
   it("links to the tutor directory on the platform host only", async () => {
     const { unmount } = render(
       <RouterProvider router={createMemoryRouter(routes, { initialEntries: ["/login"] })} />,
     );
-    expect(await screen.findByRole("link", { name: "Find a tutor" })).toHaveAttribute("href", "/tutors");
+    expect(await screen.findByRole("link", { name: "Find a tutor" })).toHaveAttribute(
+      "href",
+      "/tutors",
+    );
     unmount();
 
     vi.stubEnv("VITE_DEV_SUBDOMAIN", "greenwood");

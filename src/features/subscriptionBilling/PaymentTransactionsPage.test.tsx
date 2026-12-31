@@ -5,6 +5,9 @@ import * as mockExamPaymentsApi from "@/api/mockExamPayments";
 import * as billingApi from "@/api/subscriptionBilling";
 import { EMPTY_PAGE, payment } from "./fixtures";
 import { PaymentTransactionsPage } from "./PaymentTransactionsPage";
+import { signInAsSystemAdmin } from "@/test/systemAdmin";
+
+beforeEach(() => signInAsSystemAdmin());
 
 vi.mock("@/api/mockExamPayments");
 vi.mock("@/api/subscriptionBilling");

@@ -1,6 +1,11 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { ApiError } from "@/api/client";
-import { getAdminSupportContact, type SupportContactView, updateSupportContact } from "@/api/supportContact";
+import {
+  getAdminSupportContact,
+  type SupportContactView,
+  updateSupportContact,
+} from "@/api/supportContact";
+import { useAdminCan } from "@/auth/useAdminCan";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -16,6 +21,7 @@ type LoadState =
 
 /** System-admin editor for the platform's own support contact - shown read-only to school/branch admins. */
 export function AdminSupportContactPage() {
+  const canManage = useAdminCan()("SUPPORT_CONTACT_MANAGE");
   const [state, setState] = useState<LoadState>({ kind: "loading" });
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -93,35 +99,39 @@ export function AdminSupportContactPage() {
       />
 
       <Card>
-        <form className="space-y-4" onSubmit={handleSubmit}>
-          {saveError && <Alert variant="error">{saveError}</Alert>}
-          {saved && <Alert variant="success">Support contact updated.</Alert>}
+        <form onSubmit={handleSubmit}>
+          <fieldset disabled={!canManage} className="space-y-4">
+            {saveError && <Alert variant="error">{saveError}</Alert>}
+            {saved && <Alert variant="success">Support contact updated.</Alert>}
 
-          <FormField label="Support email" htmlFor="support-email">
-            <Input
-              id="support-email"
-              type="email"
-              value={contact.supportEmail ?? ""}
-              onChange={(event) => updateField("supportEmail", event.target.value)}
-            />
-          </FormField>
-          <FormField label="Support phone" htmlFor="support-phone">
-            <Input
-              id="support-phone"
-              value={contact.supportPhone ?? ""}
-              onChange={(event) => updateField("supportPhone", event.target.value)}
-            />
-          </FormField>
-          <FormField label="WhatsApp number" htmlFor="support-whatsapp">
-            <Input
-              id="support-whatsapp"
-              value={contact.whatsappNumber ?? ""}
-              onChange={(event) => updateField("whatsappNumber", event.target.value)}
-            />
-          </FormField>
-          <Button type="submit" disabled={saving}>
-            {saving ? "Saving…" : "Save changes"}
-          </Button>
+            <FormField label="Support email" htmlFor="support-email">
+              <Input
+                id="support-email"
+                type="email"
+                value={contact.supportEmail ?? ""}
+                onChange={(event) => updateField("supportEmail", event.target.value)}
+              />
+            </FormField>
+            <FormField label="Support phone" htmlFor="support-phone">
+              <Input
+                id="support-phone"
+                value={contact.supportPhone ?? ""}
+                onChange={(event) => updateField("supportPhone", event.target.value)}
+              />
+            </FormField>
+            <FormField label="WhatsApp number" htmlFor="support-whatsapp">
+              <Input
+                id="support-whatsapp"
+                value={contact.whatsappNumber ?? ""}
+                onChange={(event) => updateField("whatsappNumber", event.target.value)}
+              />
+            </FormField>
+            {canManage && (
+              <Button type="submit" disabled={saving}>
+                {saving ? "Saving…" : "Save changes"}
+              </Button>
+            )}
+          </fieldset>
         </form>
       </Card>
     </div>

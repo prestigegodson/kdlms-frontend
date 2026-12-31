@@ -3,6 +3,7 @@ import { useNavigate, useParams } from "react-router";
 import { ApiError } from "@/api/client";
 import { type CreatorAdminView, deleteCreator, getCreator } from "@/api/creators";
 import { activateSchool, suspendSchool } from "@/api/schools";
+import { useAdminCan } from "@/auth/useAdminCan";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -11,7 +12,10 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Spinner } from "@/components/ui/Spinner";
 import { CreatorReportCard } from "@/features/creators/admin/CreatorReportCard";
-import { CREATOR_STATUS_LABEL, CREATOR_STATUS_VARIANT } from "@/features/creators/admin/creatorStatus";
+import {
+  CREATOR_STATUS_LABEL,
+  CREATOR_STATUS_VARIANT,
+} from "@/features/creators/admin/creatorStatus";
 import { ImpersonateDialog } from "@/features/schools/components/ImpersonateDialog";
 import { FeatureGrantsCard, SubscriptionCard } from "@/features/schools/SchoolDetailPage";
 import { formatInstant } from "@/utils/date";
@@ -27,6 +31,7 @@ type LoadState =
  * impersonation all reuse the school endpoints unchanged; deletion is creator-specific.
  */
 export function CreatorDetailPage() {
+  const adminCan = useAdminCan();
   const { schoolId } = useParams<{ schoolId: string }>();
   const [state, setState] = useState<LoadState>({ kind: "loading" });
   const [actionError, setActionError] = useState<string | null>(null);
@@ -40,7 +45,10 @@ export function CreatorDetailPage() {
     getCreator(schoolId)
       .then((creator) => setState({ kind: "loaded", creator }))
       .catch((error: unknown) =>
-        setState({ kind: "error", message: error instanceof ApiError ? error.message : "Failed to load tutor" }),
+        setState({
+          kind: "error",
+          message: error instanceof ApiError ? error.message : "Failed to load tutor",
+        }),
       );
   }
 
@@ -85,7 +93,11 @@ export function CreatorDetailPage() {
         title={creator.businessName}
         description={`${creator.firstName} ${creator.lastName}`}
         backTo="/admin/tutors"
-        actions={<Badge variant={CREATOR_STATUS_VARIANT[creator.status]}>{CREATOR_STATUS_LABEL[creator.status]}</Badge>}
+        actions={
+          <Badge variant={CREATOR_STATUS_VARIANT[creator.status]}>
+            {CREATOR_STATUS_LABEL[creator.status]}
+          </Badge>
+        }
       />
 
       {actionError && <Alert variant="error">{actionError}</Alert>}
@@ -118,22 +130,25 @@ export function CreatorDetailPage() {
           <dd className="whitespace-pre-line text-slate-900">{creator.bio ?? "—"}</dd>
         </dl>
         <div className="mt-4 flex flex-wrap gap-2">
-          {creator.status === "SUSPENDED" && (
+          {adminCan("SCHOOL_STATUS_CHANGE") && creator.status === "SUSPENDED" && (
             <Button variant="secondary" onClick={activate}>
               Resume
             </Button>
           )}
-          {creator.status === "ACTIVE" && (
+          {adminCan("SCHOOL_STATUS_CHANGE") && creator.status === "ACTIVE" && (
             <Button variant="secondary" onClick={() => setConfirmSuspend(true)}>
               Suspend
             </Button>
           )}
-          {creator.status === "ACTIVE" && creator.userId && creator.email && (
-            <Button variant="secondary" onClick={() => setImpersonating(true)}>
-              Impersonate
-            </Button>
-          )}
-          {creator.status !== "ARCHIVED" && (
+          {adminCan("USER_IMPERSONATE") &&
+            creator.status === "ACTIVE" &&
+            creator.userId &&
+            creator.email && (
+              <Button variant="secondary" onClick={() => setImpersonating(true)}>
+                Impersonate
+              </Button>
+            )}
+          {adminCan("TUTOR_DELETE") && creator.status !== "ARCHIVED" && (
             <Button variant="danger" onClick={() => setConfirmDelete(true)}>
               Delete tutor
             </Button>
@@ -141,16 +156,20 @@ export function CreatorDetailPage() {
         </div>
       </Card>
 
-      <SubscriptionCard schoolId={creator.schoolId} audience="CREATOR" />
-      <FeatureGrantsCard schoolId={creator.schoolId} audience="CREATOR" />
+      {adminCan("SCHOOL_SUBSCRIPTION_VIEW") && (
+        <>
+          <SubscriptionCard schoolId={creator.schoolId} audience="CREATOR" />
+          <FeatureGrantsCard schoolId={creator.schoolId} audience="CREATOR" />
+        </>
+      )}
 
       {confirmSuspend && (
         <ConfirmDialog
           title="Suspend this tutor?"
           message={
             <>
-              <strong>{creator.businessName}</strong> will lose access to the tutor portal until resumed. This
-              does not affect their data.
+              <strong>{creator.businessName}</strong> will lose access to the tutor portal until
+              resumed. This does not affect their data.
             </>
           }
           confirmLabel="Suspend"
@@ -168,9 +187,10 @@ export function CreatorDetailPage() {
           title="Delete this tutor?"
           message={
             <>
-              <strong>{creator.businessName}</strong> will be permanently deleted. Their login is removed, their
-              name and contact details are erased, their classes are archived and upcoming sessions cancelled, and
-              their plan stops renewing. Payment records are kept. This cannot be undone.
+              <strong>{creator.businessName}</strong> will be permanently deleted. Their login is
+              removed, their name and contact details are erased, their classes are archived and
+              upcoming sessions cancelled, and their plan stops renewing. Payment records are kept.
+              This cannot be undone.
             </>
           }
           confirmLabel="Delete tutor"

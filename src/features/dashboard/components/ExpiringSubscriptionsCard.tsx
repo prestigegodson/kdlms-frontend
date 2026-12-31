@@ -1,9 +1,17 @@
 import { CalendarClock } from "lucide-react";
 import type { AdminDashboardExpiringSchool } from "@/api/dashboard";
+import { useAdminCan } from "@/auth/useAdminCan";
 import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { Table, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from "@/components/ui/Table";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeaderCell,
+  TableRow,
+} from "@/components/ui/Table";
 import { formatLongDate } from "@/utils/date";
 
 const DANGER_THRESHOLD_DAYS = 14;
@@ -30,6 +38,7 @@ interface ExpiringSubscriptionsCardProps {
  * links into that school's own detail page.
  */
 export function ExpiringSubscriptionsCard({ schools }: ExpiringSubscriptionsCardProps) {
+  const adminCan = useAdminCan();
   return (
     <Card className="p-0">
       <h2 className="p-6 pb-0 text-sm font-semibold text-slate-900">
@@ -56,7 +65,10 @@ export function ExpiringSubscriptionsCard({ schools }: ExpiringSubscriptionsCard
             </TableHead>
             <TableBody>
               {schools.map((school) => (
-                <TableRow key={school.schoolId} to={`/admin/schools/${school.schoolId}`}>
+                <TableRow
+                  key={school.schoolId}
+                  to={adminCan("SCHOOL_VIEW") ? `/admin/schools/${school.schoolId}` : undefined}
+                >
                   <TableCell label="School">{school.schoolName}</TableCell>
                   <TableCell label="Package">{school.packageName}</TableCell>
                   <TableCell label="Ends">{formatLongDate(school.endDate)}</TableCell>

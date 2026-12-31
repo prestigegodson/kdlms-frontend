@@ -10,6 +10,7 @@ import {
 } from "@/api/packages";
 import { ApiError } from "@/api/client";
 import { Package } from "lucide-react";
+import { useAdminCan } from "@/auth/useAdminCan";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -51,6 +52,8 @@ function limitText(limit: number | null): string {
  * packages and creator plans on their own tabs (creators Phase C3).
  */
 export function PackagesPage() {
+  const adminCan = useAdminCan();
+  const canManage = adminCan("PACKAGE_MANAGE");
   const [audience, setAudience] = useState<PackageAudience>("SCHOOL");
   const [state, setState] = useState<ListState>({ kind: "loading" });
   const [createOpen, setCreateOpen] = useState(false);
@@ -104,12 +107,23 @@ export function PackagesPage() {
       <PageHeader
         title="Packages"
         description="Plans schools and tutors can subscribe to."
-        actions={<Button onClick={() => setCreateOpen(true)}>{isCreator ? "Add tutor plan" : "Add package"}</Button>}
+        actions={
+          canManage && (
+            <Button onClick={() => setCreateOpen(true)}>
+              {isCreator ? "Add tutor plan" : "Add package"}
+            </Button>
+          )
+        }
       />
 
-      <Tabs ariaLabel="Package audience" value={audience} onChange={switchAudience} items={AUDIENCE_TABS} />
+      <Tabs
+        ariaLabel="Package audience"
+        value={audience}
+        onChange={switchAudience}
+        items={AUDIENCE_TABS}
+      />
 
-      {isCreator && <TutorCurrenciesCard />}
+      {isCreator && adminCan("TUTOR_CURRENCY_VIEW") && <TutorCurrenciesCard />}
 
       {actionError && <Alert variant="error">{actionError}</Alert>}
 
@@ -167,7 +181,8 @@ export function PackagesPage() {
                         {pkg.prices.map((price) => (
                           <span key={`${price.currency}-${price.billingCycle}`}>
                             {formatMoney(fromMinor(price.amountMinor), price.currency)}
-                            {cyclesOf(pkg).length > 1 && (price.billingCycle === "ANNUAL" ? " / yr" : " / mo")}
+                            {cyclesOf(pkg).length > 1 &&
+                              (price.billingCycle === "ANNUAL" ? " / yr" : " / mo")}
                           </span>
                         ))}
                       </div>
@@ -176,7 +191,9 @@ export function PackagesPage() {
                   {isCreator ? (
                     <>
                       <TableCell label="Classes">{limitText(pkg.maxClasses)}</TableCell>
-                      <TableCell label="Learners per class">{limitText(pkg.maxStudentsPerClass)}</TableCell>
+                      <TableCell label="Learners per class">
+                        {limitText(pkg.maxStudentsPerClass)}
+                      </TableCell>
                     </>
                   ) : (
                     <>
@@ -202,7 +219,9 @@ export function PackagesPage() {
                       {pkg.interactiveVideo && <Badge variant="neutral">Interactive video</Badge>}
                       {pkg.studentLogins && <Badge variant="neutral">Student logins</Badge>}
                       {pkg.guardianAccess && <Badge variant="neutral">Guardian access</Badge>}
-                      {pkg.platformVideo && <Badge variant="neutral">Platform Video Conferencing</Badge>}
+                      {pkg.platformVideo && (
+                        <Badge variant="neutral">Platform Video Conferencing</Badge>
+                      )}
                       {pkg.staffAttendance && <Badge variant="brand">Staff clock-in</Badge>}
                       {pkg.studentInsights && <Badge variant="brand">Student insights</Badge>}
                       {pkg.aiRemarks && <Badge variant="brand">AI remarks</Badge>}
@@ -211,25 +230,29 @@ export function PackagesPage() {
                     </div>
                   </TableCell>
                   <TableCell label="Status">
-                    <Badge variant={pkg.status === "ACTIVE" ? "success" : "neutral"}>{pkg.status}</Badge>
+                    <Badge variant={pkg.status === "ACTIVE" ? "success" : "neutral"}>
+                      {pkg.status}
+                    </Badge>
                   </TableCell>
                   <TableCell label="Actions">
-                    <div className="flex justify-end gap-3 sm:justify-start">
-                      <button
-                        type="button"
-                        className="inline-flex mobile:min-h-11 items-center px-1 text-brand-500 hover:text-brand-600"
-                        onClick={() => setEditing(pkg)}
-                      >
-                        Edit
-                      </button>
-                      <button
-                        type="button"
-                        className="inline-flex mobile:min-h-11 items-center px-1 text-slate-500 hover:text-slate-700"
-                        onClick={() => toggleStatus(pkg)}
-                      >
-                        {pkg.status === "ACTIVE" ? "Retire" : "Reactivate"}
-                      </button>
-                    </div>
+                    {canManage && (
+                      <div className="flex justify-end gap-3 sm:justify-start">
+                        <button
+                          type="button"
+                          className="inline-flex mobile:min-h-11 items-center px-1 text-brand-500 hover:text-brand-600"
+                          onClick={() => setEditing(pkg)}
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          className="inline-flex mobile:min-h-11 items-center px-1 text-slate-500 hover:text-slate-700"
+                          onClick={() => toggleStatus(pkg)}
+                        >
+                          {pkg.status === "ACTIVE" ? "Retire" : "Reactivate"}
+                        </button>
+                      </div>
+                    )}
                   </TableCell>
                 </TableRow>
               ))}
