@@ -8,6 +8,7 @@ jobs:
   # Report-only: nothing depends on this job, so findings never block a deploy.
   # Emails the report to OSV_REPORT_ADMIN_EMAILS (repo variable, comma-separated,
   # since the GitHub API doesn't expose admins' addresses) and the pusher.
+  # A clean scan produces no report and no email; a failed one still emails.
   osv-scan:
     name: OSV-Scanner
     runs-on: ubuntu-latest
@@ -21,17 +22,8 @@ jobs:
 
       # The scanner exits non-zero when it finds vulnerabilities, so a step
       # failure proves nothing: a failed scan is one that wrote no results file.
-      - name: Scan (HTML report)
-        uses: google/osv-scanner-action/osv-scanner-action@0a65f82af05cd58cf587827b0bb0489548c18346 # v2.7.0
-        continue-on-error: true
-        with:
-          scan-args: |-
-            --format=html
-            --output=osv-report.html
-            -r
-            ./
-
       - name: Scan (JSON summary)
+        id: scan
         uses: google/osv-scanner-action/osv-scanner-action@0a65f82af05cd58cf587827b0bb0489548c18346 # v2.7.0
         continue-on-error: true
         with:
@@ -41,11 +33,38 @@ jobs:
             -r
             ./
 
+      # Clean means the scan succeeded and its results list nothing. Both are needed:
+      # the action also reports success when it found no packages to scan.
+      - name: Check for vulnerabilities
+        id: check
+        env:
+          SCAN_OUTCOME: ${{ steps.scan.outcome }}
+        run: |
+          clean=false
+          if [ "$SCAN_OUTCOME" = success ] && jq -e '
+              type == "object" and ([.results[]?.packages[]?.groups[]?] | length == 0)
+            ' osv-results.json > /dev/null 2>&1; then
+            clean=true
+            echo "No vulnerabilities found, skipping the report and email."
+          fi
+          echo "clean=$clean" >> "$GITHUB_OUTPUT"
+
+      - name: Scan (HTML report)
+        if: ${{ steps.check.outputs.clean != 'true' }}
+        uses: google/osv-scanner-action/osv-scanner-action@0a65f82af05cd58cf587827b0bb0489548c18346 # v2.7.0
+        continue-on-error: true
+        with:
+          scan-args: |-
+            --format=html
+            --output=osv-report.html
+            -r
+            ./
+
       # Chrome prints a copy of the report. The overrides expand the collapsed
       # tables, keep the dark theme and drop the interactive controls. This step
       # gets no secrets: Chrome runs unsandboxed and loads the template's CDN assets.
       - name: Render PDF report
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.check.outputs.clean != 'true' }}
         continue-on-error: true
         run: |
           if [ ! -s osv-report.html ]; then
@@ -79,7 +98,7 @@ jobs:
           fi
 
       - name: Upload results
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.check.outputs.clean != 'true' }}
         uses: actions/upload-artifact@v4
         with:
           name: osv-scanner-report
@@ -94,7 +113,7 @@ jobs:
       # (scripts, CDN stylesheets) that mail clients won't render. The HTML stays
       # in the Actions artifact.
       - name: Email report
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.check.outputs.clean != 'true' }}
         env:
           ZEPTOMAIL_API_KEY: ${{ secrets.ZEPTOMAIL_API_KEY }}
           ADMIN_EMAILS: ${{ vars.OSV_REPORT_ADMIN_EMAILS }}
@@ -177,7 +196,7 @@ jobs:
           if [ "$scan_ok" = false ]; then
             headline="scan FAILED"
           elif [ "$vuln_count" -eq 0 ]; then
-            headline="no vulnerabilities"
+            headline="no vulnerabilities found, but the scan reported errors"
           else
             vuln_word="vulnerabilities"
             package_word="packages"

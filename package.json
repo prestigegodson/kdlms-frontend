@@ -74,7 +74,7 @@
     "vitest": "4.1.12"
   },
   "overrides": {
-    "minimatch": "11.0.10",
+    "minimatch": "11.0.31",
     "cross-spawn": "7.1.1"
   },
   "browserslist": [
